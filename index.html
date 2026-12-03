@@ -264,6 +264,13 @@
   .planner-message-edit summary{cursor:pointer;color:var(--ink);font-size:13px;}
   .planner-message-edit textarea{margin-top:8px;}
   .planner-preview-title{justify-self:center;}
+  .planner-mural-options:not([hidden]){display:grid;gap:8px;}
+  .planner-mural-options input[type="checkbox"]{width:18px;height:18px;min-height:0;}
+  .planner-mural-options label:has(input[type="checkbox"]){flex-direction:row;align-items:center;}
+  .planner-mural-files{display:flex;gap:8px;flex-wrap:wrap;}
+  .planner-mural-files button{position:relative;width:54px;height:60px;padding:0;background:var(--paper);border:1px solid var(--line);border-radius:6px;cursor:pointer;}
+  .planner-mural-files img{width:100%;height:100%;object-fit:cover;border-radius:5px;}
+  .planner-mural-files span{position:absolute;right:0;top:0;background:#30241b;color:#fff;padding:0 4px;border-radius:0 5px 0 4px;}
   .planner-preview-stage{
     position:relative;width:min(100%,380px);justify-self:center;
     border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--line);
@@ -3053,6 +3060,7 @@
   /* ================= PLANEJAMENTO DE POSTAGENS ================= */
   const PLANNER_KEY = 'trama_planejamento_postagens_v1';
   const plannerPosts = document.getElementById('plannerPosts');
+  const plannerMuralFiles = new Map();
   const plannerDay = document.getElementById('plannerDay');
   let plannerOffset = 0;
   const plannerWhats = document.getElementById('plannerWhatsapp');
@@ -3143,7 +3151,7 @@
     return {
       ...template, key, text:template.prompts[serialWeek % template.prompts.length],
       model:'', pieceId:'', pieceBId:'', logo:'small', artStyle:'auto', artFont:'auto',
-      messageBackdrop:'auto', messagePosition:null, published:false, ...plannerState.posts[key]
+      messageBackdrop:'auto', messagePosition:null, muralIncludeExtras:true, published:false, ...plannerState.posts[key]
     };
   }
 
@@ -3245,6 +3253,10 @@
               <option value="classic">Clássico</option><option value="minimal">Minimalista</option>
               <option value="romantic">Romântico</option><option value="modern">Moderno</option>
             </optgroup>
+            <optgroup label="Modelos com composição">
+              <option value="note">Bilhete da loja</option><option value="botanic">Vitrine botânica</option>
+              <option value="mural">Mural de fotos</option>
+            </optgroup>
             <optgroup label="Estilos já disponíveis">
               <option value="ivory">Editorial Marfim</option><option value="terra">Vitrine Terracota</option>
               <option value="duel">Batalha de Looks</option>
@@ -3273,6 +3285,12 @@
           <button type="button" class="btn btn-secondary" data-action="poll" hidden>Copiar enquete</button>
           <button type="button" class="btn btn-secondary" data-action="link">Copiar link</button>
           <button type="button" class="btn btn-secondary" data-action="status"></button>
+        </div>
+        <div class="planner-mural-options" hidden>
+          <label><input type="checkbox" data-field="muralIncludeExtras"> Usar também as fotos extras das peças do catálogo</label>
+          <label>Adicionar fotos da galeria <input type="file" class="planner-mural-input" accept="image/*" multiple></label>
+          <p>O mural usa até cinco fotos. As fotos da galeria ficam disponíveis enquanto esta página estiver aberta.</p>
+          <div class="planner-mural-files"></div>
         </div>
         <h2 class="planner-preview-title">Prévia da postagem</h2>
         <p class="planner-art-status" role="status"></p>
@@ -3307,7 +3325,12 @@
         pieces.forEach(piece=>options.appendChild(makePlannerPieceOption(piece,id)));
         updatePlannerPieceSummary(picker,pieces.find(piece=>String(piece.id) === id));
       }
-      for(const field of card.querySelectorAll('[data-field]')) field.value = post[field.dataset.field];
+      for(const field of card.querySelectorAll('[data-field]')){
+        if(field.type === 'checkbox') field.checked = Boolean(post[field.dataset.field]);
+        else field.value = post[field.dataset.field];
+      }
+      card.querySelector('.planner-mural-options').hidden = post.artStyle !== 'mural';
+      renderPlannerMuralFiles(card,post.key);
       card.querySelector('[data-field="kind"]').parentElement.hidden = isBattle;
       const messageChoice = card.querySelector('.planner-message-choice');
       const storyStyle = plannerArtStyles[post.artStyle];
@@ -3364,7 +3387,7 @@
         const storyStyle = plannerArtStyles[post.artStyle];
         plannerState.posts[post.key] = {...plannerState.posts[post.key],model:field.value,format:storyStyle?.storyPhrase ? 'status' : format,kind,cta,text:storyStyle?.storyPhrase || text};
       }else{
-        plannerState.posts[post.key] = {pieceId:post.pieceId,pieceBId:post.pieceBId,logo:post.logo,artStyle:post.artStyle,artFont:post.artFont,messageBackdrop:post.messageBackdrop,messagePosition:post.messagePosition,published:post.published};
+        plannerState.posts[post.key] = {pieceId:post.pieceId,pieceBId:post.pieceBId,logo:post.logo,artStyle:post.artStyle,artFont:post.artFont,messageBackdrop:post.messageBackdrop,messagePosition:post.messagePosition,muralIncludeExtras:post.muralIncludeExtras,published:post.published};
         const storyStyle = plannerArtStyles[post.artStyle];
         if(storyStyle?.storyPhrase) Object.assign(plannerState.posts[post.key],{format:'status',text:storyStyle.storyPhrase});
       }
@@ -3373,7 +3396,7 @@
       plannerPosts.querySelector('[data-offset="' + post.offset + '"] [data-field="model"]')?.focus();
       return;
     }
-    plannerState.posts[post.key] = {...plannerState.posts[post.key], [field.dataset.field]:field.value};
+    plannerState.posts[post.key] = {...plannerState.posts[post.key], [field.dataset.field]:field.type === 'checkbox' ? field.checked : field.value};
     updatePlannerLinkControls(card,field.dataset.field === 'cta' ? field.value : post.cta);
     savePlanner();
     queuePlannerPreview(card);
@@ -3456,7 +3479,13 @@
     romantic:{font:'italic',backdrop:'none',top:'#f7e6dc',bottom:'#d5ac9d',tint:'132,72,60',anchor:.5,
       storyLabel:'Romântico',storyPhrase:'Delicadeza que encanta em cada detalhe.',ink:'#60392f',line:'#ad7767',radius:130},
     modern:{font:'sans',backdrop:'none',top:'#5b3b2d',bottom:'#2b1b17',tint:'63,33,27',anchor:.5,
-      storyLabel:'Moderno',storyPhrase:'Tendências que expressam quem você é.',ink:'#fff4e4',line:'#c4966a',radius:24}
+      storyLabel:'Moderno',storyPhrase:'Tendências que expressam quem você é.',ink:'#fff4e4',line:'#c4966a',radius:24},
+    note:{font:'serif',backdrop:'clear',top:'#f5ede2',bottom:'#deb8a6',tint:'96,65,43',anchor:.5,
+      storyLabel:'Bilhete da loja',storyPhrase:'Um novo look pode mudar o ritmo do dia.',ink:'#472d26',line:'#a47855',radius:30},
+    botanic:{font:'serif',backdrop:'none',top:'#f7ead9',bottom:'#e3c1ac',tint:'92,63,48',anchor:.5,
+      storyLabel:'Vitrine botânica',storyPhrase:'Novidades para renovar seu estilo.',ink:'#37241c',line:'#a8815e',radius:2},
+    mural:{font:'italic',backdrop:'none',top:'#faf3e7',bottom:'#e6d4bf',tint:'96,65,43',anchor:.5,
+      storyLabel:'Mural de fotos',storyPhrase:'Um olhar sobre os detalhes.',ink:'#473127',line:'#9f7653',radius:3}
   };
   const plannerArtFonts = {
     serif:'600 SIZEpx "Playfair Display", Georgia, serif',
@@ -3614,7 +3643,65 @@
     ctx.drawImage(layer,498,0);
   }
 
+  function drawPlannerPaperDetails(ctx,style,height){
+    if(!['note','botanic','mural'].includes(style.key)) return;
+    ctx.save();
+    ctx.fillStyle = style.key === 'mural' ? 'rgba(164,129,93,.11)' : 'rgba(166,115,92,.17)';
+    ctx.beginPath();
+    ctx.ellipse(1010,240,340,460,-.4,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(45,height-210,410,260,.3,0,Math.PI*2);
+    ctx.fill();
+    if(style.key === 'botanic'){
+      ctx.strokeStyle = 'rgba(111,74,46,.45)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();ctx.moveTo(26,height*.82);ctx.quadraticCurveTo(130,height*.66,120,height*.52);ctx.stroke();
+      ctx.fillStyle = 'rgba(111,74,46,.30)';
+      for(let i=0;i<5;i++){
+        ctx.beginPath();
+        ctx.ellipse(89+i*8,height*(.77-i*.045),30,9,i%2 ? -.74 : .65,0,Math.PI*2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function paintPlannerMural(ctx,photos,y,height,previewOnly){
+    const slots = [
+      [.5,.50,.52,.79,-.035],
+      [.22,.31,.30,.42,-.13],
+      [.78,.25,.29,.40,.12],
+      [.23,.76,.29,.37,.14],
+      [.77,.72,.30,.41,-.11]
+    ];
+    const count = previewOnly && !photos.length ? slots.length : photos.length;
+    for(let i=0;i<count;i++){
+      const [x,p,w,h,angle]=slots[i];
+      const width = (count === 1 ? .66 : w)*1080;
+      const frameHeight = height*h;
+      ctx.save();
+      ctx.translate(1080*x,y+height*p);
+      ctx.rotate(count === 1 ? -.025 : angle);
+      ctx.fillStyle = '#fff9ed';
+      ctx.shadowColor = 'rgba(54,32,22,.24)';
+      ctx.shadowBlur = 15;
+      ctx.shadowOffsetY = 7;
+      ctx.fillRect(-width/2,-frameHeight/2,width,frameHeight);
+      ctx.shadowColor = 'transparent';
+      ctx.fillStyle = '#ead8c5';
+      ctx.fillRect(-width/2+11,-frameHeight/2+11,width-22,frameHeight-28);
+      if(photos[i]) drawPlannerImage(ctx,photos[i],-width/2+11,-frameHeight/2+11,width-22,frameHeight-28);
+      ctx.beginPath();ctx.arc(0,-frameHeight/2+14,12,0,Math.PI*2);
+      ctx.fillStyle = '#a37b54';ctx.fill();
+      ctx.strokeStyle = '#f9ecda';ctx.lineWidth = 2;ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function paintStoryPhotoFrame(ctx,style,photos,y,height,previewOnly){
+    if(style.key === 'mural'){paintPlannerMural(ctx,photos,y,height,previewOnly);return;}
+    if(style.key === 'note' && !photos.length) return;
     const x=82,w=916;
     ctx.save();
     ctx.beginPath();
@@ -3656,6 +3743,12 @@
     const wantsPhoto = isStoryPreset || isBattle || post.kind === 'product';
     const selected = wantsPhoto ? [first,second].filter(Boolean) : [];
     const withPhotos = selected.filter(piece=>piece.photo);
+    const sources = withPhotos.map(piece=>piece.photo);
+    if(style.key === 'mural'){
+      sources.push(...(plannerMuralFiles.get(post.key) || []));
+      if(post.muralIncludeExtras) selected.forEach(piece=>sources.push(...(piece.photos || []).filter(Boolean)));
+    }
+    const uniqueSources = [...new Set(sources)].slice(0,style.key === 'mural' ? 5 : 2);
     const battleReady = isBattle && withPhotos.length === 2 && post.pieceId !== post.pieceBId;
     const photoHint = isBattle && !battleReady ? 'Escolha duas peças diferentes com foto para completar a Batalha de Looks.'
       : wantsPhoto && ((!isStoryPreset && !selected.length) || withPhotos.length !== selected.length)
@@ -3668,7 +3761,7 @@
     const showLogo = post.logo !== 'none';
     const [brand,...photos] = await Promise.all([
       showLogo ? loadPlannerImage(watermark ? plannerWatermarkSource : plannerLogoSource) : null,
-      ...withPhotos.map(piece=>loadPlannerImage(piece.photo))
+      ...uniqueSources.map(src=>loadPlannerImage(src))
     ]);
     if(document.fonts){
       try{await document.fonts.load(plannerArtFonts[style.font].replace('SIZE',64));}catch(_){}
@@ -3687,6 +3780,7 @@
     backdrop.addColorStop(1,style.bottom);
     ctx.fillStyle = backdrop;
     ctx.fillRect(0,0,1080,h);
+    drawPlannerPaperDetails(ctx,style,contentHeight);
 
     if(hasPhoto && !isStoryPreset){
       drawPlannerEditorialPhotos(ctx,photos,contentHeight);
@@ -3731,7 +3825,11 @@
       ctx.font = plannerArtFonts[style.font].replace('SIZE',92);
       ctx.fillText(style.storyLabel,540,titleY,870);
       textTop = titleY + 55;
-      textHeight = 148;
+      textHeight = style.key === 'note' && !hasPhoto ? contentHeight - textTop - 120 : 148;
+      if(style.key === 'note' && !hasPhoto){
+        ctx.fillStyle = 'rgba(181,143,109,.24)';
+        ctx.fillRect(468,textTop+textHeight/2-126,144,24);
+      }
       const frameTop = titleY+245;
       paintStoryPhotoFrame(ctx,style,photos,frameTop,contentHeight-frameTop-95,previewOnly);
     }
@@ -3784,12 +3882,55 @@
     }
   }
 
+  function renderPlannerMuralFiles(card,key){
+    const list = card.querySelector('.planner-mural-files');
+    list.replaceChildren();
+    (plannerMuralFiles.get(key) || []).forEach((src,index)=>{
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.removeMural = index;
+      button.setAttribute('aria-label','Remover foto ' + (index+1) + ' da galeria');
+      const image = document.createElement('img');
+      image.alt = '';
+      image.src = src;
+      const label = document.createElement('span');
+      label.textContent = '×';
+      button.append(image,label);
+      list.appendChild(button);
+    });
+  }
+
+  plannerPosts.addEventListener('change',event=>{
+    const input = event.target;
+    if(!input.matches('.planner-mural-input')) return;
+    const card = input.closest('.planner-post');
+    const post = getPlannerPost(Number(card.dataset.offset));
+    const files = (plannerMuralFiles.get(post.key) || []).slice();
+    for(const image of Array.from(input.files)){
+      if(files.length >= 5) break;
+      if(image.type.startsWith('image/')) files.push(URL.createObjectURL(image));
+    }
+    plannerMuralFiles.set(post.key,files);
+    input.value = '';
+    renderPlannerMuralFiles(card,post.key);
+    queuePlannerPreview(card);
+  });
+
   plannerDay.addEventListener('change',()=>{plannerOffset = Number(plannerDay.value);renderPlanner();});
   plannerPosts.addEventListener('input',updatePlannerField);
   plannerPosts.addEventListener('click',event=>{
     const card = event.target.closest('.planner-post');
     if(!card) return;
     const post = getPlannerPost(Number(card.dataset.offset));
+    const removePhoto = event.target.closest('[data-remove-mural]');
+    if(removePhoto){
+      const files = plannerMuralFiles.get(post.key) || [];
+      const [src] = files.splice(Number(removePhoto.dataset.removeMural),1);
+      if(src) URL.revokeObjectURL(src);
+      renderPlannerMuralFiles(card,post.key);
+      queuePlannerPreview(card);
+      return;
+    }
     const option = event.target.closest('[data-piece]');
     if(option){
       const pieceId = option.dataset.piece;
