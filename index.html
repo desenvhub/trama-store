@@ -244,6 +244,21 @@
     gap:14px;
     margin-bottom:26px;
   }
+  .sales-header-actions{
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:8px;
+  }
+  .sales-header-actions[hidden]{display:none;}
+  #salesPeriodFilter{align-items:center;}
+  #page-vendas .totals-grid{grid-template-columns:repeat(3, minmax(0, 1fr));}
+  @media (max-width:800px){
+    #page-vendas .totals-grid{grid-template-columns:repeat(2, minmax(0, 1fr));}
+  }
+  #formTitle{scroll-margin-top:76px;}
+  .pending-due{font-size:12.5px;}
+  .pending-due.overdue{color:var(--danger);font-weight:600;}
   .page-title{
     font-family:'Playfair Display',serif;
     font-weight:600;
@@ -888,27 +903,6 @@
     color:var(--ink);
   }
 
-  /* ---- gráfico de vendas por período ---- */
-  .chart-period-toggle{
-    display:flex;
-    border:1px solid var(--line);
-    border-radius:5px;
-    overflow:hidden;
-    height:34px;
-  }
-  .chart-period-btn{
-    background:var(--card);
-    border:none;
-    padding:0 12px;
-    font-family:'Jost',sans-serif;
-    font-size:12px;
-    color:var(--ink-soft);
-    cursor:pointer;
-    transition:background .15s,color .15s;
-  }
-  .chart-period-btn + .chart-period-btn{ border-left:1px solid var(--line); }
-  .chart-period-btn.active{ background:var(--bronze); color:#fff; }
-
   /* ---- botões de alternância (usados em Promoção e em outras telas) ---- */
   .toggles{
     display:flex;
@@ -1083,7 +1077,7 @@
   .pending-row-info{ display:flex; flex-direction:column; gap:2px; }
   .pending-row-customer{ font-weight:600; color:var(--ink); font-size:14px; }
   .pending-row-meta{ font-size:12px; color:var(--muted); }
-  .pending-row-right{ display:flex; align-items:center; gap:14px; margin-left:auto; }
+  .pending-row-right{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-left:auto; }
   .pending-row-value{ font-weight:700; color:var(--danger); font-size:15px; white-space:nowrap; }
   .pending-group{
     display:flex;
@@ -1774,7 +1768,26 @@
             <h1 class="page-title">Vendas</h1>
             <div class="page-title-sub">Cadastre as vendas, controle o total e exporte quando quiser.</div>
           </div>
-          <button class="btn btn-primary" id="btnExportExcel">Exportar planilha (Excel)</button>
+          <div class="sales-header-actions">
+            <button type="button" class="btn btn-primary" id="btnNewSale">+ Nova venda</button>
+            <button type="button" class="btn btn-secondary" id="btnExportExcel">Exportar planilha (Excel)</button>
+          </div>
+        </div>
+
+        <div class="filters-row" id="salesPeriodFilter">
+          <label for="salesPeriod">Período</label>
+          <select id="salesPeriod">
+            <option value="all">Todo o período</option>
+            <option value="7d">Últimos 7 dias</option>
+            <option value="30d">Últimos 30 dias</option>
+            <option value="month">Este mês</option>
+            <option value="12m">Últimos 12 meses</option>
+            <option value="custom">Personalizado</option>
+          </select>
+          <div id="customSalesPeriod" class="sales-header-actions" hidden>
+            <label>De <input type="date" id="filterFrom"></label>
+            <label>Até <input type="date" id="filterTo"></label>
+          </div>
         </div>
 
         <!-- Totais -->
@@ -1806,15 +1819,6 @@
               <div class="t-label">Ticket médio</div>
               <div class="t-value" id="totalAvg">R$ 0,00</div>
               <div class="t-sub" id="totalAvgSub">baseado em 0 venda</div>
-            </div>
-          </div>
-          <div class="total-card dash-card t-card-month">
-            <div class="t-icon t-icon-4">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
-            </div>
-            <div class="t-info">
-              <div class="t-label">Vendido este mês</div>
-              <div class="t-value" id="totalMonth">R$ 0,00</div>
             </div>
           </div>
         </div>
@@ -1850,11 +1854,6 @@
               <span class="t-icon t-icon-2" style="width:34px;height:34px;border-radius:9px;"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6"/><rect x="12.5" y="8" width="3" height="10"/><rect x="18" y="5" width="3" height="13"/></svg></span>
               Vendas por período
             </span>
-            <div class="chart-period-toggle" id="chartPeriodToggle">
-              <button type="button" class="chart-period-btn active" data-period="7d">7 dias</button>
-              <button type="button" class="chart-period-btn" data-period="30d">30 dias</button>
-              <button type="button" class="chart-period-btn" data-period="12m">12 meses</button>
-            </div>
           </div>
           <div id="salesChartWrap" style="margin-top:12px;"></div>
         </div>
@@ -1919,7 +1918,7 @@
             </div>
             <div class="price-table-content">
               <p class="price-table-title">Pendentes de pagamento</p>
-              <p class="price-table-sub">Vendas ainda não marcadas como pagas.</p>
+              <p class="price-table-sub">Pendências da venda mais antiga à mais recente, agrupadas por cliente.</p>
               <div class="pending-list" id="pendingList"></div>
             </div>
           </div>
@@ -1938,7 +1937,7 @@
           </div>
           <div class="form-grid collapsible-hidden" id="saleForm">
             <div class="f-field">
-              <label>Cliente</label>
+              <label for="fCustomer">Cliente</label>
               <input type="text" id="fCustomer" placeholder="Nome do cliente" list="customerNamesList" autocomplete="off">
               <datalist id="customerNamesList"></datalist>
             </div>
@@ -1981,6 +1980,10 @@
             <div class="f-field">
               <label>Data</label>
               <input type="date" id="fDate">
+            </div>
+            <div class="f-field" id="fDueDateField" hidden>
+              <label for="fDueDate">Vencimento (opcional)</label>
+              <input type="date" id="fDueDate">
             </div>
             <div class="f-field f-field-photo">
               <label>Foto da peça (opcional — só para consulta)</label>
@@ -2043,8 +2046,7 @@
                   <option value="pago">Pago</option>
                   <option value="pendente">Pendente</option>
                 </select>
-                <input type="date" id="filterFrom" title="De">
-                <input type="date" id="filterTo" title="Até">
+                <span id="salesListPeriod" class="hint"></span>
               </div>
 
               <div class="table-wrap">
@@ -2738,7 +2740,7 @@
         <label>Data do pagamento</label>
         <input type="date" id="paymentModalDate">
       </div>
-      <div id="paymentModalPreview" style="font-size:12.5px;color:var(--muted);display:none;"></div>
+      <div id="paymentModalPreview" aria-live="polite" style="font-size:12.5px;color:var(--muted);display:none;"></div>
       <button type="button" class="btn-mark-paid" id="paymentModalSubmit" style="width:100%;padding:10px;font-size:13px;">Registrar pagamento</button>
     </div>
   </div>
@@ -3245,8 +3247,7 @@
     const [y,m,d] = iso.split('-');
     return `${d}/${m}/${y}`;
   }
-  function todayISO(){
-    const d = new Date();
+  function todayISO(d = new Date()){
     const off = d.getTimezoneOffset();
     const local = new Date(d.getTime() - off*60000);
     return local.toISOString().slice(0,10);
@@ -3265,10 +3266,19 @@
   const fPaymentOther = document.getElementById('fPaymentOther');
   const fPaidToggle = document.getElementById('fPaidToggle');
   const fDate = document.getElementById('fDate');
+  const fDueDate = document.getElementById('fDueDate');
+  const fDueDateField = document.getElementById('fDueDateField');
   let currentPaidStatus = 'pago';
+
+  function showSaleForm(focusTarget){
+    openSaleForm(true);
+    focusTarget.focus({preventScroll:true});
+    document.getElementById('formTitle').scrollIntoView({block:'start'});
+  }
 
   function setPaidStatus(status){
     currentPaidStatus = status;
+    fDueDateField.hidden = status !== 'pendente';
     fPaidToggle.querySelectorAll('.pay-status-btn').forEach(btn=>{
       btn.classList.toggle('active', btn.dataset.status === status);
     });
@@ -4090,6 +4100,7 @@
     fPaymentOtherField.style.display = 'none';
     setPaidStatus('pago');
     fDate.value = todayISO();
+    fDueDate.value = '';
     currentPhotoData = null;
     fPhotoThumb.classList.remove('has-photo');
     fPhotoThumb.style.backgroundImage = '';
@@ -4108,6 +4119,11 @@
     btnCancelEdit.style.display = 'none';
   }
 
+  document.getElementById('btnNewSale').addEventListener('click', ()=>{
+    if(editingId && !confirm('Descartar as alterações da venda em edição?')) return;
+    if(editingId) resetForm();
+    showSaleForm(fCustomer);
+  });
   btnClearForm.addEventListener('click', resetForm);
   btnCancelEdit.addEventListener('click', resetForm);
 
@@ -4121,6 +4137,7 @@
     const paymentOther = payment === 'Outro' ? fPaymentOther.value.trim() : '';
     const paid = currentPaidStatus === 'pago';
     const date = fDate.value || todayISO();
+    const dueDate = paid ? null : (fDueDate.value || null);
 
     if(!customer || !item || isNaN(value) || value <= 0){
       showToast('Preencha cliente, peça e um valor válido.');
@@ -4195,7 +4212,7 @@
           renderCatalogAll();
         }
         const novoAmountPaid = paid ? totalValue : Math.min(Number(sales[idx].amountPaid) || 0, totalValue);
-        sales[idx] = { ...sales[idx], customer, item: displayItem, value: totalValue, payment, paymentOther, paid, date, photo: currentPhotoData, catalogId: finalCatalogId, catalogSize: finalCatalogSize, items: extraItemsData.map(({originalCatalogId, ...rest}) => rest), amountPaid: novoAmountPaid };
+        sales[idx] = { ...sales[idx], customer, item: displayItem, value: totalValue, payment, paymentOther, paid, date, dueDate, photo: currentPhotoData, catalogId: finalCatalogId, catalogSize: finalCatalogSize, items: extraItemsData.map(({originalCatalogId, ...rest}) => rest), amountPaid: novoAmountPaid };
         // atualiza snapshot de custo se o vínculo de catálogo mudou
         if(selectedCatalogId && currentCatalogSelection){
           sales[idx].costSnapshot = Number(currentCatalogSelection.cost) || 0;
@@ -4215,7 +4232,7 @@
       }
       sales.push({
         id: uid(),
-        customer, item: displayItem, value: totalValue, payment, paymentOther, paid, date,
+        customer, item: displayItem, value: totalValue, payment, paymentOther, paid, date, dueDate,
         amountPaid: paid ? totalValue : 0,
         photo: currentPhotoData,
         catalogId: selectedCatalogId,
@@ -4235,7 +4252,6 @@
     const sale = sales.find(s=>s.id === id);
     if(!sale) return;
     document.getElementById('salesListModal').classList.remove('visible');
-    openSaleForm(true);
     editingId = id;
     fCustomer.value = sale.customer;
     fItem.value = sale.item;
@@ -4247,6 +4263,7 @@
     fPaymentOther.value = sale.paymentOther || '';
     setPaidStatus(isSalePaid(sale) ? 'pago' : 'pendente');
     fDate.value = sale.date;
+    fDueDate.value = sale.dueDate || '';
     fSizeField.style.display = 'none';
     fSize.innerHTML = '';
     autoSizeValue = null;
@@ -4274,7 +4291,7 @@
     formTitle.textContent = 'Editar venda';
     btnSaveSale.textContent = 'Salvar alterações';
     btnCancelEdit.style.display = 'inline';
-    document.querySelector('.card').scrollIntoView({ behavior:'smooth', block:'start' });
+    showSaleForm(fCustomer);
   }
 
   function deleteSale(id){
@@ -4310,6 +4327,26 @@
   const filterStatus = document.getElementById('filterStatus');
   const filterFrom = document.getElementById('filterFrom');
   const filterTo = document.getElementById('filterTo');
+  const salesPeriod = document.getElementById('salesPeriod');
+  const customSalesPeriod = document.getElementById('customSalesPeriod');
+  salesPeriod.addEventListener('change', ()=>{
+    customSalesPeriod.hidden = salesPeriod.value !== 'custom';
+    renderAll();
+  });
+
+  function getSalesPeriod(){
+    const period = salesPeriod.value;
+    if(period === 'custom') return {from:filterFrom.value, to:filterTo.value};
+    if(period === 'all') return {from:'', to:''};
+    const start = new Date();
+    if(period === 'month' || period === '12m'){
+      start.setDate(1);
+      if(period === '12m') start.setMonth(start.getMonth() - 11);
+    } else {
+      start.setDate(start.getDate() - (period === '30d' ? 29 : 6));
+    }
+    return {from:todayISO(start), to:todayISO()};
+  }
   [filterSearch, filterPayment, filterStatus, filterFrom, filterTo].forEach(el=>{
     el.addEventListener('input', renderAll);
     el.addEventListener('change', renderAll);
@@ -4340,8 +4377,7 @@
     const q = filterSearch.value.trim().toLowerCase();
     const pay = filterPayment.value;
     const status = filterStatus.value;
-    const from = filterFrom.value;
-    const to = filterTo.value;
+    const {from, to} = getSalesPeriod();
     return sales
       .filter(s=>{
         if(q){
@@ -4352,11 +4388,11 @@
         if(pay && s.payment !== pay) return false;
         if(status === 'pago' && !isSalePaid(s)) return false;
         if(status === 'pendente' && isSalePaid(s)) return false;
-        if(from && s.date < from) return false;
-        if(to && s.date > to) return false;
+        if(from && (!s.date || s.date < from)) return false;
+        if(to && (!s.date || s.date > to)) return false;
         return true;
       })
-      .sort((a,b)=> b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+      .sort((a,b)=> (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt);
   }
 
   /* ================= RENDER TABELA ================= */
@@ -4500,8 +4536,7 @@
     document.getElementById('totalStockCost').textContent = formatCurrency(stockCost);
     document.getElementById('totalCostAll').textContent = formatCurrency(costTotal + stockCost);
 
-    const now = new Date();
-    const ym = now.toISOString().slice(0,7);
+    const ym = todayISO().slice(0,7);
     const monthTotal = sales
       .filter(s=> s.date && s.date.slice(0,7) === ym)
       .reduce((sum,s)=> sum + s.value, 0);
@@ -4509,15 +4544,13 @@
     document.getElementById('totalRevenue').textContent = formatCurrency(total);
     document.getElementById('totalCount').textContent = count;
     document.getElementById('totalAvg').textContent = formatCurrency(avg);
-    document.getElementById('totalMonth').textContent = formatCurrency(monthTotal);
 
     document.getElementById('totalAvgSub').textContent = 'baseado em ' + count + (count === 1 ? ' venda' : ' vendas');
     const filtrosAtivos = !!(
       document.getElementById('filterSearch').value.trim() ||
       document.getElementById('filterPayment').value ||
       document.getElementById('filterStatus').value ||
-      document.getElementById('filterFrom').value ||
-      document.getElementById('filterTo').value
+      getSalesPeriod().from || getSalesPeriod().to
     );
     document.getElementById('totalCountSub').style.display = filtrosAtivos ? '' : 'none';
 
@@ -4559,45 +4592,42 @@
   });
 
   /* ================= GRÁFICO DE VENDAS POR PERÍODO ================= */
-  let currentChartPeriod = '7d';
-  const MONTH_ABBR_PT = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
-
-  function buildSalesBuckets(period){
-    const now = new Date();
-    const buckets = [];
-    if(period === '12m'){
-      for(let i = 11; i >= 0; i--){
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-        buckets.push({ key, label: MONTH_ABBR_PT[d.getMonth()], value: 0 });
-      }
-      sales.forEach(s=>{
-        if(!s.date) return;
-        const key = s.date.slice(0, 7);
-        const b = buckets.find(b=> b.key === key);
-        if(b) b.value += s.value;
-      });
-    } else {
-      const days = period === '30d' ? 30 : 7;
-      for(let i = days - 1; i >= 0; i--){
-        const d = new Date(now);
-        d.setDate(d.getDate() - i);
-        const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-        const label = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
-        buckets.push({ key, label, value: 0 });
-      }
-      sales.forEach(s=>{
-        if(!s.date) return;
-        const b = buckets.find(b=> b.key === s.date);
-        if(b) b.value += s.value;
-      });
+  function buildSalesBuckets(filtered, from, to){
+    const dated = filtered.filter(s=> /^\d{4}-\d{2}-\d{2}$/.test(s.date));
+    const first = from || dated.at(-1)?.date;
+    const last = to || dated[0]?.date;
+    const buckets = new Map();
+    const undatedValue = filtered.reduce((total,s)=> /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? total : total + s.value, 0);
+    const undated = undatedValue ? [{label:"Sem data", value:undatedValue}] : [];
+    if(!first || !last || first > last) return undated;
+    const start = new Date(first + 'T12:00:00');
+    const end = new Date(last + 'T12:00:00');
+    const monthSpan = (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth();
+    const daily = (end - start) / 86400000 < 31;
+    const yearly = monthSpan > 23;
+    const keyLength = daily ? 10 : yearly ? 4 : 7;
+    if(!daily) start.setDate(1);
+    if(yearly) start.setMonth(0);
+    for(const day = start; day <= end;){
+      const date = todayISO(day);
+      const key = date.slice(0,keyLength);
+      const label = daily ? date.slice(8,10) + '/' + date.slice(5,7)
+        : yearly ? key : date.slice(5,7) + '/' + date.slice(2,4);
+      buckets.set(key, {label, value:0});
+      if(daily) day.setDate(day.getDate() + 1);
+      else if(yearly) day.setFullYear(day.getFullYear() + 1);
+      else day.setMonth(day.getMonth() + 1);
     }
-    return buckets;
+    dated.forEach(s=>{
+      const bucket = buckets.get(s.date.slice(0,keyLength));
+      if(bucket) bucket.value += s.value;
+    });
+    return Array.from(buckets.values()).concat(undated);
   }
 
-  function renderSalesChart(period){
-    if(period) currentChartPeriod = period;
-    const buckets = buildSalesBuckets(currentChartPeriod);
+  function renderSalesChart(){
+    const {from, to} = getSalesPeriod();
+    const buckets = buildSalesBuckets(getFilteredSales(), from, to);
     const wrap = document.getElementById('salesChartWrap');
     if(!wrap) return;
     const hasSales = buckets.some(b=> b.value > 0);
@@ -4618,14 +4648,6 @@
     wrap.innerHTML = html;
   }
 
-  document.getElementById('chartPeriodToggle').addEventListener('click', (e)=>{
-    const btn = e.target.closest('.chart-period-btn');
-    if(!btn) return;
-    document.querySelectorAll('.chart-period-btn').forEach(b=> b.classList.remove('active'));
-    btn.classList.add('active');
-    renderSalesChart(btn.dataset.period);
-  });
-
   /* ================= LISTA DE VENDAS (DETALHAR) ================= */
   const salesListModal = document.getElementById('salesListModal');
   const btnOpenSalesList = document.getElementById('btnOpenSalesList');
@@ -4640,7 +4662,10 @@
   salesListModal.addEventListener('click', (e)=>{ if(e.target === salesListModal) salesListModal.classList.remove('visible'); });
 
   function updateSalesListCount(){
-    salesListCount.textContent = sales.length;
+    salesListCount.textContent = getFilteredSales().length;
+    const {from, to} = getSalesPeriod();
+    const dates = [from ? 'De ' + formatDateBR(from) : '', to ? 'até ' + formatDateBR(to) : ''].filter(Boolean);
+    document.getElementById('salesListPeriod').textContent = dates.join(' ') || 'Todo o período';
   }
 
   /* ================= PENDENTES DE PAGAMENTO ================= */
@@ -4676,10 +4701,15 @@
     }
     const row = document.createElement('div');
     row.className = 'pending-row';
+    const overdue = sale.dueDate && sale.dueDate < todayISO();
+    const dueLabel = sale.dueDate
+      ? (overdue ? 'Vencido em ' : 'Vencimento em ') + formatDateBR(sale.dueDate)
+      : 'Sem vencimento';
     row.innerHTML = `
       <div class="pending-row-info">
         <span class="pending-row-customer">${escapeHtml(sale.customer)}</span>
         <span class="pending-row-meta">${metaParts.join(' · ')}</span>
+        <span class="pending-due${overdue ? ' overdue' : ''}">${escapeHtml(dueLabel)}</span>
         ${histLines.length ? `<span class="pending-row-meta" style="color:var(--muted);">Pagamentos: ${histLines.map(escapeHtml).join(' · ')}</span>` : ''}
       </div>
       <div class="pending-row-right">
@@ -4718,15 +4748,43 @@
       });
       row.querySelector('.pending-row-right').appendChild(detBtn);
     }
+    const dueEditor = document.createElement('div');
+    dueEditor.className = 'sales-header-actions';
+    dueEditor.hidden = true;
+    dueEditor.innerHTML = '<label>Vencimento <input type="date"></label><button type="button" class="pending-group-toggle">Salvar</button>';
+    const dueInput = dueEditor.querySelector('input');
+    dueInput.value = sale.dueDate || '';
+    dueEditor.querySelector('button').addEventListener('click', ()=>{
+      const current = sales.find(s=>s.id === sale.id);
+      if(!current || isSalePaid(current)) return;
+      current.dueDate = dueInput.value || null;
+      saveSales(sales);
+      renderPending();
+    });
+    row.querySelector('.pending-row-info').appendChild(dueEditor);
+    const dueBtn = document.createElement('button');
+    dueBtn.type = 'button';
+    dueBtn.className = 'pending-group-toggle';
+    dueBtn.textContent = 'Editar vencimento';
+    dueBtn.setAttribute('aria-expanded','false');
+    dueBtn.addEventListener('click', ()=>{
+      dueEditor.hidden = !dueEditor.hidden;
+      dueBtn.setAttribute('aria-expanded', String(!dueEditor.hidden));
+      if(!dueEditor.hidden) dueInput.focus();
+    });
+    row.querySelector('.pending-row-right').appendChild(dueBtn);
+
     const payBtn = document.createElement('button');
-    payBtn.className = 'pending-group-toggle';
-    payBtn.textContent = 'Registrar pagamento';
+    payBtn.type = 'button';
+    payBtn.className = 'btn-mark-paid';
+    payBtn.textContent = 'Registrar pagamento parcial';
     payBtn.addEventListener('click', ()=> openPaymentModal(sale.id));
     row.querySelector('.pending-row-right').appendChild(payBtn);
 
     const btn = document.createElement('button');
-    btn.className = 'btn-mark-paid';
-    btn.textContent = 'Quitar tudo';
+    btn.type = 'button';
+    btn.className = 'pending-group-toggle';
+    btn.textContent = 'Quitar saldo';
     btn.title = 'Marcar o valor restante inteiro como pago';
     btn.addEventListener('click', ()=> togglePaid(sale.id));
     row.querySelector('.pending-row-right').appendChild(btn);
@@ -4734,9 +4792,7 @@
   }
 
   function renderPending(){
-    const pending = sales
-      .filter(s=> !isSalePaid(s))
-      .sort((a,b)=> a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+    const pending = sortPendingOldestFirst(sales.filter(s=> !isSalePaid(s)));
 
     const total = pending.reduce((sum,s)=> sum + getSaleRemaining(s), 0);
     pendingTotalValue.textContent = formatCurrency(total);
@@ -4750,7 +4806,7 @@
     // Agrupa por cliente (nome normalizado, pra "Mariana" e "mariana " caírem
     // juntos), mantendo a ordem de quem tem a pendência mais antiga primeiro.
     const groups = [];
-    const groupByKey = {};
+    const groupByKey = Object.create(null);
     pending.forEach(sale=>{
       const customerName = (sale.customer || '').trim() || 'Sem nome';
       const key = customerName.toLowerCase();
@@ -4765,6 +4821,7 @@
     groups.forEach(group=>{
       const groupTotal = group.sales.reduce((sum,s)=> sum + getSaleRemaining(s), 0);
       const groupKey = group.customer.toLowerCase();
+      const overdueCount = group.sales.filter(s=> s.dueDate && s.dueDate < todayISO()).length;
 
       // Cliente com uma única venda pendente: mostra a linha direto, sem
       // cabeçalho de grupo nem botão de detalhar (não tem o que resumir).
@@ -4779,7 +4836,9 @@
       const header = document.createElement('div');
       header.className = 'pending-group-header';
       header.innerHTML = `
-        <span class="pending-group-customer">${escapeHtml(group.customer)}<span class="pending-group-count">${group.sales.length} peças pendentes</span></span>
+        <span class="pending-group-customer">${escapeHtml(group.customer)}<span class="pending-group-count">${group.sales.length} vendas pendentes</span>
+          ${overdueCount ? `<span class="pending-due overdue">${overdueCount} ${overdueCount === 1 ? 'vencida' : 'vencidas'}</span>` : ''}
+        </span>
         <div class="pending-group-right">
           <span class="pending-group-value">${formatCurrency(groupTotal)}</span>
           <button type="button" class="btn-mark-paid pending-group-receive">Receber pagamento</button>
@@ -4964,7 +5023,7 @@
     return withName ? lines.map(l=> `${sale.item}: ${l}`) : lines;
   }
   function sortPendingOldestFirst(list){
-    return list.sort((a,b)=> a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+    return list.sort((a,b)=> (a.date || '9999').localeCompare(b.date || '9999') || (a.createdAt || 0) - (b.createdAt || 0));
   }
   function showPaymentModal(list, title, subtitle){
     paymentModalSaleIds = list.map(s=>s.id);
@@ -5002,10 +5061,18 @@
     paymentModalSaleIds = [];
   }
   function updatePaymentPreview(){
-    if(paymentModalSaleIds.length < 2){ paymentModalPreview.style.display = 'none'; return; }
     const amount = Number(String(paymentModalAmount.value).replace(',', '.'));
     if(!amount || amount <= 0){ paymentModalPreview.style.display = 'none'; return; }
     const list = paymentModalSaleIds.map(id=> sales.find(s=>s.id === id)).filter(Boolean);
+    if(list.length === 1){
+      const remaining = getSaleRemaining(list[0]);
+      const balance = Math.round((remaining - amount) * 100) / 100;
+      paymentModalPreview.textContent = balance < 0 ? 'O valor informado excede o saldo.'
+        : balance === 0 ? 'Este pagamento quita o saldo.'
+        : 'Saldo após o pagamento: ' + formatCurrency(balance);
+      paymentModalPreview.style.display = '';
+      return;
+    }
     const plan = allocatePayment(list, amount);
     paymentModalPreview.innerHTML = '<div style="font-weight:600;margin-bottom:2px;">Como será distribuído</div>' +
       plan.map(({sale, apply})=>{
