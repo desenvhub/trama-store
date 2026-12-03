@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Trama Store">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -264,11 +264,20 @@
   .planner-message-edit summary{cursor:pointer;color:var(--ink);font-size:13px;}
   .planner-message-edit textarea{margin-top:8px;}
   .planner-preview-title{justify-self:center;}
-  .planner-art-preview{
-    width:min(100%,380px);height:auto;justify-self:center;border:1px solid var(--line);
-    border-radius:10px;background:#f4eee5;
+  .planner-preview-stage{
+    position:relative;width:min(100%,380px);justify-self:center;
+    border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--line);
   }
-  .planner-art-preview[hidden]{display:none;}
+  .planner-art-preview{display:block;width:100%;height:auto;background:#f4eee5;}
+  .planner-art-preview[hidden],.planner-message-handle[hidden]{display:none;}
+  .planner-message-handle{
+    position:absolute;appearance:none;background:transparent;border:0;cursor:grab;
+    touch-action:none;padding:0;border-radius:8px;
+  }
+  .planner-message-handle:hover,.planner-message-handle:focus-visible{outline:2px dashed #b98a61;outline-offset:2px;}
+  .planner-message-handle:active{cursor:grabbing;}
+  .planner-preview-tools{justify-content:center;}
+  .planner-preview-guide{text-align:center;}
   .planner-art-status:empty{display:none;}
   #page-arte{
     height:100%;
@@ -3133,7 +3142,8 @@
     const serialWeek = Math.floor(Date.UTC(plannerMonday.getFullYear(),plannerMonday.getMonth(),plannerMonday.getDate()) / 604800000);
     return {
       ...template, key, text:template.prompts[serialWeek % template.prompts.length],
-      model:'', pieceId:'', pieceBId:'', logo:'small', published:false, ...plannerState.posts[key]
+      model:'', pieceId:'', pieceBId:'', logo:'small', artStyle:'auto', artFont:'auto',
+      messageBackdrop:'auto', messagePosition:null, published:false, ...plannerState.posts[key]
     };
   }
 
@@ -3229,6 +3239,18 @@
             <summary><img alt="" hidden><span>Adicionar segunda peça (opcional)</span></summary>
             <div class="planner-piece-options"></div>
           </details>
+          <label>Estilo visual<select data-field="artStyle">
+            <option value="auto">Sugestão do modelo</option><option value="ivory">Editorial Marfim</option>
+            <option value="terra">Vitrine Terracota</option><option value="duel">Batalha de Looks</option>
+          </select></label>
+          <label>Fonte da mensagem<select data-field="artFont">
+            <option value="auto">Fonte do estilo</option><option value="serif">Playfair Display</option>
+            <option value="italic">Cormorant Garamond itálica</option><option value="sans">Jost</option>
+          </select></label>
+          <label>Fundo da mensagem<select data-field="messageBackdrop">
+            <option value="auto">Fundo do estilo</option><option value="clear">Claro translúcido</option>
+            <option value="dark">Escuro translúcido</option><option value="none">Sem fundo</option>
+          </select></label>
           <label>Logo na arte<select data-field="logo"><option value="small">Logo completa pequena</option><option value="watermark">Marca-d’água TR</option><option value="none">Sem logo</option></select></label>
           <label>Espaço para link<select data-field="cta"><option value="whatsapp">WhatsApp</option><option value="catalog">Catálogo</option><option value="none">Sem espaço reservado</option></select></label>
         </div>
@@ -3247,7 +3269,14 @@
         </div>
         <h2 class="planner-preview-title">Prévia da postagem</h2>
         <p class="planner-art-status" role="status"></p>
-        <canvas class="planner-art-preview" aria-label="Prévia da postagem" hidden></canvas>`;
+        <div class="planner-preview-stage">
+          <canvas class="planner-art-preview" aria-label="Prévia da postagem" hidden></canvas>
+          <button type="button" class="planner-message-handle" aria-label="Mover mensagem na arte. Use as setas do teclado ou arraste." hidden></button>
+        </div>
+        <p class="planner-preview-guide">Arraste a mensagem na prévia para deixar a peça livre.</p>
+        <div class="planner-actions planner-preview-tools">
+          <button type="button" class="btn btn-secondary" data-action="reset-position">Restaurar posição da mensagem</button>
+        </div>`;
       const day = plannerDate(post.offset);
       card.querySelector('h2').textContent = day.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
       const model = plannerModels[post.model];
@@ -3289,6 +3318,7 @@
       card.querySelector('[data-action="status"]').textContent = post.published ? 'Marcar como pendente' : 'Marcar como publicada';
       updatePlannerLinkControls(card,post.cta);
       plannerPosts.appendChild(card);
+      setupPlannerMessageDrag(card);
       queuePlannerPreview(card);
     }
   }
@@ -3313,7 +3343,7 @@
         const {format,kind,cta,text} = model;
         plannerState.posts[post.key] = {...plannerState.posts[post.key],model:field.value,format,kind,cta,text};
       }else{
-        plannerState.posts[post.key] = {pieceId:post.pieceId,pieceBId:post.pieceBId,logo:post.logo,published:post.published};
+        plannerState.posts[post.key] = {pieceId:post.pieceId,pieceBId:post.pieceBId,logo:post.logo,artStyle:post.artStyle,artFont:post.artFont,messageBackdrop:post.messageBackdrop,messagePosition:post.messagePosition,published:post.published};
       }
       savePlanner();
       renderPlanner();
@@ -3349,6 +3379,7 @@
 
   function queuePlannerPreview(card){
     clearTimeout(plannerPreviewTimers.get(card));
+    card.querySelector('.planner-message-handle').disabled = true;
     plannerPreviewVersions.set(card,(plannerPreviewVersions.get(card) || 0) + 1);
     plannerPreviewTimers.set(card,setTimeout(()=>{
       if(card.isConnected) showPlannerArt(card,getPlannerPost(Number(card.dataset.offset)),false);
@@ -3391,22 +3422,139 @@
     return lines;
   }
 
-  function drawPlannerMessage(ctx,text,y,height,withPhoto,color){
-    const width = 860;
-    let size = withPhoto ? 57 : 76;
+  const plannerArtStyles = {
+    ivory:{font:'italic',backdrop:'clear',top:'#f8f0e4',bottom:'#d9c3ac',tint:'99,64,45',anchor:.42},
+    terra:{font:'serif',backdrop:'none',top:'#aa6547',bottom:'#603628',tint:'92,40,28',anchor:.5},
+    duel:{font:'sans',backdrop:'dark',top:'#956958',bottom:'#472d26',tint:'54,30,26',anchor:.5}
+  };
+  const plannerArtFonts = {
+    serif:'600 SIZEpx "Playfair Display", Georgia, serif',
+    italic:'italic 600 SIZEpx "Cormorant Garamond", Georgia, serif',
+    sans:'700 SIZEpx Jost, sans-serif'
+  };
+
+  function getPlannerArtStyle(post){
+    const key = plannerArtStyles[post.artStyle] ? post.artStyle : post.model === 'battle' ? 'duel' : post.kind === 'product' ? 'terra' : 'ivory';
+    const style = plannerArtStyles[key];
+    return {
+      ...style,key,
+      font:plannerArtFonts[post.artFont] ? post.artFont : style.font,
+      backdrop:post.messageBackdrop && post.messageBackdrop !== 'auto' ? post.messageBackdrop : style.backdrop
+    };
+  }
+
+  function layoutPlannerMessage(ctx,text,y,height,withPhoto,style,contentHeight){
+    const width = 840;
+    const padding = style.backdrop === 'none' ? 16 : 27;
+    let size = withPhoto ? 67 : 82;
     let lines;
     do{
-      ctx.font = '600 ' + size + 'px "Playfair Display", Georgia, serif';
+      ctx.font = plannerArtFonts[style.font].replace('SIZE',size);
       lines = wrapPlannerText(ctx,text,width);
-      if(lines.length * size * 1.22 <= height || size <= 18) break;
+      if(lines.length * size * 1.14 <= height || size <= 18) break;
       size -= 2;
     }while(true);
-    const step = size * 1.22;
-    const top = y + (height - lines.length * step)/2 + step/2;
-    ctx.fillStyle = color;
+    const step = size * 1.14;
+    const boxWidth = Math.ceil(Math.min(width,Math.max(0,...lines.map(line=>ctx.measureText(line).width)))) + padding*2;
+    return {
+      text,lines,step,padding,font:ctx.font,boxWidth,boxHeight:lines.length*step + padding*2,contentHeight,
+      color:style.backdrop === 'clear' || (style.backdrop === 'none' && !withPhoto && style.key === 'ivory') ? '#38261f' : '#fffaf5',
+      backdrop:style.backdrop,defaultX:style.anchor,defaultY:(y+height/2)/contentHeight
+    };
+  }
+
+  function plannerMessageBounds(layout,position){
+    const margin = 30;
+    const x = Math.max(layout.boxWidth/2+margin,Math.min(1080-layout.boxWidth/2-margin,(position?.x ?? layout.defaultX)*1080));
+    const y = Math.max(layout.boxHeight/2+margin,Math.min(layout.contentHeight-layout.boxHeight/2-margin,(position?.y ?? layout.defaultY)*layout.contentHeight));
+    return {x,y,left:x-layout.boxWidth/2,top:y-layout.boxHeight/2,width:layout.boxWidth,height:layout.boxHeight};
+  }
+
+  function paintPlannerMessage(ctx,layout,position){
+    const bounds = plannerMessageBounds(layout,position);
+    if(!layout.text) return bounds;
+    if(layout.backdrop !== 'none'){
+      ctx.beginPath();
+      if(ctx.roundRect) ctx.roundRect(bounds.left,bounds.top,bounds.width,bounds.height,layout.backdrop === 'dark' ? 24 : 14);
+      else ctx.rect(bounds.left,bounds.top,bounds.width,bounds.height);
+      ctx.fillStyle = layout.backdrop === 'clear' ? 'rgba(255,246,233,.90)' : 'rgba(49,27,24,.77)';
+      ctx.fill();
+    }
+    ctx.font = layout.font;
+    ctx.fillStyle = layout.color;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    lines.forEach((line,i)=>ctx.fillText(line,540,top+i*step,width));
+    layout.lines.forEach((line,i)=>ctx.fillText(line,bounds.x,bounds.top+layout.padding+(i+.5)*layout.step,840));
+    return bounds;
+  }
+
+  const plannerDragArt = new WeakMap();
+
+  function renderPlannerPreview(card,artwork,position){
+    const preview = card.querySelector('canvas');
+    const context = preview.getContext('2d');
+    context.clearRect(0,0,preview.width,preview.height);
+    context.drawImage(artwork.canvas,0,0);
+    const bounds = paintPlannerMessage(context,artwork.layout,position);
+    const handle = card.querySelector('.planner-message-handle');
+    handle.hidden = !artwork.layout.text;
+    handle.disabled = false;
+    Object.assign(handle.style,{
+      left:(100*bounds.left/preview.width)+'%',top:(100*bounds.top/preview.height)+'%',
+      width:(100*bounds.width/preview.width)+'%',height:(100*bounds.height/preview.height)+'%'
+    });
+    return bounds;
+  }
+
+  function setupPlannerMessageDrag(card){
+    const handle = card.querySelector('.planner-message-handle');
+    const preview = card.querySelector('canvas');
+    let drag = null;
+    function moveTo(artwork,x,y){
+      const pos = {x:x/1080,y:y/artwork.layout.contentHeight};
+      const bounds = renderPlannerPreview(card,artwork,pos);
+      artwork.position = {x:bounds.x/1080,y:bounds.y/artwork.layout.contentHeight};
+    }
+    function persist(artwork){
+      const post = getPlannerPost(Number(card.dataset.offset));
+      plannerState.posts[post.key] = {...plannerState.posts[post.key],messagePosition:artwork.position};
+      savePlanner();
+    }
+    handle.addEventListener('pointerdown',event=>{
+      const artwork = plannerDragArt.get(card);
+      if(!artwork || !event.isPrimary || event.button !== 0) return;
+      const rect = preview.getBoundingClientRect();
+      if(!rect.width || !rect.height) return;
+      event.preventDefault();
+      clearTimeout(plannerPreviewTimers.get(card));
+      plannerPreviewVersions.set(card,(plannerPreviewVersions.get(card) || 0) + 1);
+      const bounds = plannerMessageBounds(artwork.layout,artwork.position);
+      drag = {id:event.pointerId,artwork,rect,startX:event.clientX,startY:event.clientY,x:bounds.x,y:bounds.y};
+      handle.setPointerCapture(event.pointerId);
+    });
+    handle.addEventListener('pointermove',event=>{
+      if(!drag || drag.id !== event.pointerId) return;
+      moveTo(drag.artwork,drag.x+(event.clientX-drag.startX)*preview.width/drag.rect.width,
+        drag.y+(event.clientY-drag.startY)*preview.height/drag.rect.height);
+    });
+    function finish(event){
+      if(!drag || drag.id !== event.pointerId) return;
+      if(drag.artwork.position) persist(drag.artwork);
+      drag = null;
+    }
+    handle.addEventListener('pointerup',finish);
+    handle.addEventListener('pointercancel',finish);
+    handle.addEventListener('lostpointercapture',finish);
+    handle.addEventListener('keydown',event=>{
+      const arrows = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]};
+      const direction = arrows[event.key];
+      const artwork = plannerDragArt.get(card);
+      if(!artwork || !direction) return;
+      event.preventDefault();
+      const bounds = plannerMessageBounds(artwork.layout,artwork.position);
+      moveTo(artwork,bounds.x+direction[0]*16,bounds.y+direction[1]*16);
+      persist(artwork);
+    });
   }
 
   function drawPlannerCover(ctx,image,x,y,w,h){
@@ -3456,7 +3604,10 @@
       showLogo ? loadPlannerImage(watermark ? plannerWatermarkSource : plannerLogoSource) : null,
       ...withPhotos.map(piece=>loadPlannerImage(piece.photo))
     ]);
-    if(document.fonts) await document.fonts.ready;
+    const style = getPlannerArtStyle(post);
+    if(document.fonts){
+      try{await document.fonts.load(plannerArtFonts[style.font].replace('SIZE',64));}catch(_){}
+    }
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
     canvas.height = post.format === 'feed' ? 1350 : 1920;
@@ -3467,28 +3618,29 @@
     const footerHeight = reserveLink ? (post.format === 'feed' ? 175 : 258) : 0;
     const contentHeight = h - footerHeight;
     const backdrop = ctx.createLinearGradient(0,0,0,h);
-    backdrop.addColorStop(0,'#f7efe5');
-    backdrop.addColorStop(1,'#d8bdab');
+    backdrop.addColorStop(0,style.top);
+    backdrop.addColorStop(1,style.bottom);
     ctx.fillStyle = backdrop;
     ctx.fillRect(0,0,1080,h);
 
     if(hasPhoto){
       drawPlannerEditorialPhotos(ctx,photos,contentHeight);
       const overlay = ctx.createLinearGradient(0,0,0,contentHeight);
-      overlay.addColorStop(0,'rgba(51,29,26,.78)');
-      overlay.addColorStop(.28,'rgba(73,42,38,.58)');
-      overlay.addColorStop(.56,'rgba(111,70,57,.19)');
-      overlay.addColorStop(.79,'rgba(94,51,44,.12)');
-      overlay.addColorStop(1, isBattle ? 'rgba(51,29,26,.82)' : 'rgba(96,54,43,.28)');
+      const tint = alpha=>'rgba('+style.tint+','+alpha+')';
+      overlay.addColorStop(0,tint(style.key === 'ivory' ? .42 : .78));
+      overlay.addColorStop(.28,tint(style.key === 'ivory' ? .32 : .56));
+      overlay.addColorStop(.56,tint(.17));
+      overlay.addColorStop(.79,tint(.10));
+      overlay.addColorStop(1,tint(isBattle ? .82 : .28));
       ctx.fillStyle = overlay;
       ctx.fillRect(0,0,1080,contentHeight);
       if(footerHeight){
         const edge = ctx.createLinearGradient(0,contentHeight-105,0,contentHeight);
-        edge.addColorStop(0,'rgba(217,190,173,0)');
-        edge.addColorStop(1,'#d9bead');
+        edge.addColorStop(0,style.bottom+'00');
+        edge.addColorStop(1,style.bottom);
         ctx.fillStyle = edge;
         ctx.fillRect(0,contentHeight-105,1080,105);
-        ctx.fillStyle = '#d9bead';
+        ctx.fillStyle = style.bottom;
         ctx.fillRect(0,contentHeight,1080,footerHeight);
       }
     }
@@ -3507,7 +3659,15 @@
     const textHeight = hasPhoto
       ? Math.min(Math.round(contentHeight * .36),message.length > 240 ? 445 : 315)
       : contentHeight - textTop - 90;
-    drawPlannerMessage(ctx,message,textTop,textHeight,hasPhoto,hasPhoto ? '#fffaf5' : '#382922');
+    if(!battleReady && style.key === 'terra'){
+      const y = Math.min(contentHeight-85,textTop+textHeight+12);
+      ctx.fillStyle = 'rgba(255,235,207,.85)';
+      ctx.fillRect(414,y,110,2);
+      ctx.fillRect(556,y,110,2);
+      ctx.beginPath();
+      ctx.moveTo(540,y-8);ctx.lineTo(548,y+1);ctx.lineTo(540,y+10);ctx.lineTo(532,y+1);
+      ctx.closePath();ctx.fill();
+    }
     if(battleReady){
       ctx.fillStyle = '#fffaf5';
       ctx.font = '700 43px "Jost", sans-serif';
@@ -3517,7 +3677,8 @@
       ctx.fillText('LOOK A',270,labelY);
       ctx.fillText('LOOK B',810,labelY);
     }
-    return {canvas,hint:photoHint || (!message ? 'Escreva uma mensagem para completar a arte.' : '')};
+    const layout = layoutPlannerMessage(ctx,message,textTop,textHeight,hasPhoto,style,contentHeight-(battleReady ? 170 : 0));
+    return {canvas,layout,position:post.messagePosition,hint:photoHint || (!message ? 'Escreva uma mensagem para completar a arte.' : '')};
   }
 
   async function showPlannerArt(card,post,download){
@@ -3527,20 +3688,21 @@
     plannerPreviewVersions.set(card,version);
     status.textContent = 'Montando a arte…';
     try{
-      const {canvas,hint} = await buildPlannerCanvas(post,!download);
+      const artwork = await buildPlannerCanvas(post,!download);
       if(!card.isConnected || plannerPreviewVersions.get(card) !== version) return;
       const preview = card.querySelector('canvas');
-      preview.width = canvas.width;
-      preview.height = canvas.height;
-      preview.getContext('2d').drawImage(canvas,0,0);
+      preview.width = artwork.canvas.width;
+      preview.height = artwork.canvas.height;
+      plannerDragArt.set(card,artwork);
+      renderPlannerPreview(card,artwork,artwork.position);
       preview.hidden = false;
       if(download){
         const anchor = document.createElement('a');
         anchor.download = 'trama-store-' + post.key + '-' + (post.format === 'feed' ? 'feed' : 'stories') + '.png';
-        anchor.href = canvas.toDataURL('image/png');
+        anchor.href = preview.toDataURL('image/png');
         anchor.click();
       }
-      status.textContent = download ? 'Imagem preparada para download.' : hint;
+      status.textContent = download ? 'Imagem preparada para download.' : artwork.hint;
     }catch(error){
       if(plannerPreviewVersions.get(card) === version) status.textContent = error.message || 'Não foi possível montar a arte.';
     }
@@ -3582,6 +3744,11 @@
       copyPlannerText(post.cta === 'whatsapp' ? 'https://wa.me/' + links.whatsapp : links.catalog);
     }
     if(button.dataset.action === 'download') showPlannerArt(card,post,true);
+    if(button.dataset.action === 'reset-position'){
+      plannerState.posts[post.key] = {...plannerState.posts[post.key],messagePosition:null};
+      savePlanner();
+      queuePlannerPreview(card);
+    }
     if(button.dataset.action === 'status'){
       plannerState.posts[post.key] = {...plannerState.posts[post.key],published:!post.published};
       savePlanner();
