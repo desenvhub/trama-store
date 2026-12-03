@@ -365,6 +365,61 @@
     .dashboard-grid .t-value{ font-size:18px; }
   }
 
+  /* Vendas: mantenha valores completos e controles fáceis de tocar. */
+  #page-vendas .dashboard-grid .t-value{
+    color:var(--ink);
+    font-variant-numeric:tabular-nums;
+    white-space:normal;
+    overflow:visible;
+    overflow-wrap:anywhere;
+  }
+  #page-vendas .dashboard-grid .accent .t-value{
+    font-size:clamp(24px, 3vw, 34px);
+  }
+  #salesPeriodFilter{
+    padding:10px 14px;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+  }
+  #salesPeriodFilter label{font-weight:600;font-size:13px;}
+  #salesPeriodFilter select, #salesPeriodFilter input{min-height:44px;}
+  #salesChartWrap .chart-bar-col{min-width:34px;}
+  #salesChartWrap .chart-bar-label{font-size:11px;}
+  @media (max-width:820px){
+    #page-vendas .page-header{gap:12px;margin-bottom:16px;}
+    #page-vendas .page-header .sales-header-actions{width:100%;}
+    #page-vendas .page-header .btn{
+      flex:1 1 130px;
+      min-height:44px;
+      line-height:1.25;
+      white-space:normal;
+    }
+    #page-vendas .dashboard-grid{gap:10px;margin-bottom:18px;}
+    #page-vendas .dashboard-grid .total-card{padding:12px;gap:8px;}
+    #page-vendas .dashboard-grid .accent{grid-column:1 / -1;}
+    #page-vendas .dashboard-grid .accent .t-value{font-size:clamp(26px, 8vw, 36px);}
+    #page-vendas .dashboard-grid .total-card:not(.accent){
+      align-items:flex-start;
+      flex-direction:column;
+    }
+    #page-vendas .dashboard-grid .total-card:not(.accent) .t-icon{
+      width:30px;height:30px;border-radius:8px;
+    }
+    #salesPeriod{flex:1;min-width:0;}
+    #customSalesPeriod:not([hidden]){
+      display:grid;
+      width:100%;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+    }
+    #customSalesPeriod label, #customSalesPeriod input{display:block;width:100%;min-width:0;}
+    #customSalesPeriod input{margin-top:4px;padding-inline:6px;}
+    #pendingModal .pending-group-right{flex-wrap:wrap;gap:8px;margin-left:0;}
+    #pendingModal .pending-row-right{margin-left:0;}
+    #pendingModal button.pending-group-toggle, #pendingModal button.btn-mark-paid{min-height:44px;}
+    #pendingModal .pending-row-value, #pendingModal .pending-group-value{font-variant-numeric:tabular-nums;}
+  }
+
   /* ---- variante compacta (totais do catálogo) ---- */
   .totals-grid-compact{
     gap:10px;
