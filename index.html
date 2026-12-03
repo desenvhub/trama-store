@@ -3240,8 +3240,15 @@
             <div class="planner-piece-options"></div>
           </details>
           <label>Estilo visual<select data-field="artStyle">
-            <option value="auto">Sugestão do modelo</option><option value="ivory">Editorial Marfim</option>
-            <option value="terra">Vitrine Terracota</option><option value="duel">Batalha de Looks</option>
+            <option value="auto">Sugestão do modelo</option>
+            <optgroup label="Frases para Stories">
+              <option value="classic">Clássico</option><option value="minimal">Minimalista</option>
+              <option value="romantic">Romântico</option><option value="modern">Moderno</option>
+            </optgroup>
+            <optgroup label="Estilos já disponíveis">
+              <option value="ivory">Editorial Marfim</option><option value="terra">Vitrine Terracota</option>
+              <option value="duel">Batalha de Looks</option>
+            </optgroup>
           </select></label>
           <label>Fonte da mensagem<select data-field="artFont">
             <option value="auto">Fonte do estilo</option><option value="serif">Playfair Display</option>
@@ -3303,7 +3310,10 @@
       for(const field of card.querySelectorAll('[data-field]')) field.value = post[field.dataset.field];
       card.querySelector('[data-field="kind"]').parentElement.hidden = isBattle;
       const messageChoice = card.querySelector('.planner-message-choice');
-      const suggested = [...new Set([model?.text,...template.prompts].filter(Boolean))];
+      const storyStyle = plannerArtStyles[post.artStyle];
+      const storyPhrase = storyStyle?.storyPhrase;
+      const suggested = [...new Set([storyPhrase,model?.text,...template.prompts].filter(Boolean))];
+      card.querySelector('[data-field="format"]').disabled = Boolean(storyPhrase);
       suggested.forEach(text=>messageChoice.add(new Option(text,text)));
       messageChoice.value = suggested.includes(post.text) ? post.text : '';
       card.querySelector('.planner-message-edit').open = !messageChoice.value;
@@ -3337,13 +3347,26 @@
       chooser.value = Array.from(chooser.options).some(option=>option.value === field.value) ? field.value : '';
     }
     const post = getPlannerPost(Number(card.dataset.offset));
+    if(field.dataset.field === 'artStyle'){
+      const style = plannerArtStyles[field.value];
+      const updates = {artStyle:field.value,messagePosition:null};
+      if(style?.storyPhrase) Object.assign(updates,{format:'status',text:style.storyPhrase});
+      plannerState.posts[post.key] = {...plannerState.posts[post.key],...updates};
+      savePlanner();
+      renderPlanner();
+      plannerPosts.querySelector('[data-field="artStyle"]')?.focus();
+      return;
+    }
     if(field.dataset.field === 'model'){
       const model = plannerModels[field.value];
       if(model){
         const {format,kind,cta,text} = model;
-        plannerState.posts[post.key] = {...plannerState.posts[post.key],model:field.value,format,kind,cta,text};
+        const storyStyle = plannerArtStyles[post.artStyle];
+        plannerState.posts[post.key] = {...plannerState.posts[post.key],model:field.value,format:storyStyle?.storyPhrase ? 'status' : format,kind,cta,text:storyStyle?.storyPhrase || text};
       }else{
         plannerState.posts[post.key] = {pieceId:post.pieceId,pieceBId:post.pieceBId,logo:post.logo,artStyle:post.artStyle,artFont:post.artFont,messageBackdrop:post.messageBackdrop,messagePosition:post.messagePosition,published:post.published};
+        const storyStyle = plannerArtStyles[post.artStyle];
+        if(storyStyle?.storyPhrase) Object.assign(plannerState.posts[post.key],{format:'status',text:storyStyle.storyPhrase});
       }
       savePlanner();
       renderPlanner();
@@ -3425,7 +3448,15 @@
   const plannerArtStyles = {
     ivory:{font:'italic',backdrop:'clear',top:'#f8f0e4',bottom:'#d9c3ac',tint:'99,64,45',anchor:.42},
     terra:{font:'serif',backdrop:'none',top:'#aa6547',bottom:'#603628',tint:'92,40,28',anchor:.5},
-    duel:{font:'sans',backdrop:'dark',top:'#956958',bottom:'#472d26',tint:'54,30,26',anchor:.5}
+    duel:{font:'sans',backdrop:'dark',top:'#956958',bottom:'#472d26',tint:'54,30,26',anchor:.5},
+    classic:{font:'serif',backdrop:'none',top:'#fbf3e6',bottom:'#e0cbb0',tint:'96,65,43',anchor:.5,
+      storyLabel:'Clássico',storyPhrase:'Elegância que nunca sai de moda.',ink:'#3b261d',line:'#a98255',radius:5},
+    minimal:{font:'sans',backdrop:'none',top:'#faf7f2',bottom:'#eae1d5',tint:'92,63,48',anchor:.5,
+      storyLabel:'Minimalista',storyPhrase:'Menos excessos, mais personalidade.',ink:'#322720',line:'#a7907b',radius:0},
+    romantic:{font:'italic',backdrop:'none',top:'#f7e6dc',bottom:'#d5ac9d',tint:'132,72,60',anchor:.5,
+      storyLabel:'Romântico',storyPhrase:'Delicadeza que encanta em cada detalhe.',ink:'#60392f',line:'#ad7767',radius:130},
+    modern:{font:'sans',backdrop:'none',top:'#5b3b2d',bottom:'#2b1b17',tint:'63,33,27',anchor:.5,
+      storyLabel:'Moderno',storyPhrase:'Tendências que expressam quem você é.',ink:'#fff4e4',line:'#c4966a',radius:24}
   };
   const plannerArtFonts = {
     serif:'600 SIZEpx "Playfair Display", Georgia, serif',
@@ -3458,7 +3489,7 @@
     const boxWidth = Math.ceil(Math.min(width,Math.max(0,...lines.map(line=>ctx.measureText(line).width)))) + padding*2;
     return {
       text,lines,step,padding,font:ctx.font,boxWidth,boxHeight:lines.length*step + padding*2,contentHeight,
-      color:style.backdrop === 'clear' || (style.backdrop === 'none' && !withPhoto && style.key === 'ivory') ? '#38261f' : '#fffaf5',
+      color:style.backdrop === 'clear' ? '#38261f' : style.backdrop === 'dark' ? '#fffaf5' : style.ink || (!withPhoto && style.key === 'ivory' ? '#38261f' : '#fffaf5'),
       backdrop:style.backdrop,defaultX:style.anchor,defaultY:(y+height/2)/contentHeight
     };
   }
@@ -3583,16 +3614,51 @@
     ctx.drawImage(layer,498,0);
   }
 
+  function paintStoryPhotoFrame(ctx,style,photos,y,height,previewOnly){
+    const x=82,w=916;
+    ctx.save();
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(x,y,w,height,style.radius);
+    else ctx.rect(x,y,w,height);
+    ctx.fillStyle = '#f8efe4';
+    ctx.fill();
+    ctx.clip();
+    if(photos.length === 1) drawPlannerImage(ctx,photos[0],x+10,y+10,w-20,height-20);
+    if(photos.length === 2){
+      drawPlannerImage(ctx,photos[0],x+10,y+10,w/2-16,height-20);
+      drawPlannerImage(ctx,photos[1],x+w/2+6,y+10,w/2-16,height-20);
+    }
+    if(previewOnly && !photos.length){
+      ctx.font = '500 32px Jost, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#775c49';
+      ctx.fillText('Espaço para a foto da peça',540,y+height/2);
+    }
+    ctx.restore();
+    ctx.beginPath();
+    if(ctx.roundRect) ctx.roundRect(x,y,w,height,style.radius);
+    else ctx.rect(x,y,w,height);
+    ctx.strokeStyle = style.line;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    if(style.key === 'classic'){
+      ctx.strokeRect(x-8,y-8,w+16,height+16);
+    }
+  }
+
   async function buildPlannerCanvas(post,previewOnly = false){
     const first = plannerPiece(post);
     const second = plannerPiece(post,'pieceBId');
-    const isBattle = post.model === 'battle';
-    const wantsPhoto = isBattle || post.kind === 'product';
+    const style = getPlannerArtStyle(post);
+    const isStoryPreset = Boolean(style.storyPhrase);
+    const isBattle = post.model === 'battle' && !isStoryPreset;
+    const wantsPhoto = isStoryPreset || isBattle || post.kind === 'product';
     const selected = wantsPhoto ? [first,second].filter(Boolean) : [];
     const withPhotos = selected.filter(piece=>piece.photo);
     const battleReady = isBattle && withPhotos.length === 2 && post.pieceId !== post.pieceBId;
     const photoHint = isBattle && !battleReady ? 'Escolha duas peças diferentes com foto para completar a Batalha de Looks.'
-      : wantsPhoto && (!selected.length || withPhotos.length !== selected.length)
+      : wantsPhoto && ((!isStoryPreset && !selected.length) || withPhotos.length !== selected.length)
         ? 'Selecione peças com foto ou escolha Mensagem com logo.' : '';
     const names = selected.map(piece=>piece.name).join(' e ');
     const message = post.text.replaceAll('[peça]',()=>names || 'uma peça da Trama Store').trim();
@@ -3604,7 +3670,6 @@
       showLogo ? loadPlannerImage(watermark ? plannerWatermarkSource : plannerLogoSource) : null,
       ...withPhotos.map(piece=>loadPlannerImage(piece.photo))
     ]);
-    const style = getPlannerArtStyle(post);
     if(document.fonts){
       try{await document.fonts.load(plannerArtFonts[style.font].replace('SIZE',64));}catch(_){}
     }
@@ -3623,7 +3688,7 @@
     ctx.fillStyle = backdrop;
     ctx.fillRect(0,0,1080,h);
 
-    if(hasPhoto){
+    if(hasPhoto && !isStoryPreset){
       drawPlannerEditorialPhotos(ctx,photos,contentHeight);
       const overlay = ctx.createLinearGradient(0,0,0,contentHeight);
       const tint = alpha=>'rgba('+style.tint+','+alpha+')';
@@ -3655,10 +3720,21 @@
     }else if(brand){
       drawPlannerImage(ctx,brand,(1080-brandSize)/2,logoY,brandSize,brandSize);
     }
-    const textTop = logoY + (brand && !watermark ? brandSize : 22) + (hasPhoto ? 24 : 90);
-    const textHeight = hasPhoto
+    let textTop = logoY + (brand && !watermark ? brandSize : 22) + (hasPhoto ? 24 : 90);
+    let textHeight = hasPhoto
       ? Math.min(Math.round(contentHeight * .36),message.length > 240 ? 445 : 315)
       : contentHeight - textTop - 90;
+    if(isStoryPreset){
+      const titleY = logoY + (brand && !watermark ? brandSize + 64 : 54);
+      ctx.textAlign = 'center';ctx.textBaseline = 'middle';
+      ctx.fillStyle = style.ink;
+      ctx.font = plannerArtFonts[style.font].replace('SIZE',92);
+      ctx.fillText(style.storyLabel,540,titleY,870);
+      textTop = titleY + 55;
+      textHeight = 148;
+      const frameTop = titleY+245;
+      paintStoryPhotoFrame(ctx,style,photos,frameTop,contentHeight-frameTop-95,previewOnly);
+    }
     if(!battleReady && style.key === 'terra'){
       const y = Math.min(contentHeight-85,textTop+textHeight+12);
       ctx.fillStyle = 'rgba(255,235,207,.85)';
