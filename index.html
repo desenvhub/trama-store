@@ -250,6 +250,8 @@
   .planner-piece-picker summary img[hidden],.planner-piece-option img[hidden]{display:none;}
   .planner-piece-options{display:grid;gap:4px;max-height:260px;overflow:auto;margin-top:5px;}
   .planner-piece-option:hover,.planner-piece-option[aria-pressed="true"]{border-color:var(--bronze);}
+  .planner-model-note{font-size:13px;color:var(--muted);}
+  .planner-piece-picker[hidden], #page-planejamento :is(button,label)[hidden]{display:none;}
   .planner-art-preview{
     width:min(100%,320px);height:auto;justify-self:center;border:1px solid var(--line);
     border-radius:10px;background:#f4eee5;
@@ -3047,6 +3049,33 @@
     ]}
   ];
 
+  const plannerModels = {
+    battle: {title:'Batalha de Looks',format:'status',kind:'product',cta:'none',
+      text:'Batalha de Looks! Qual você usaria hoje: Look A ou Look B?',
+      note:'Escolha duas peças diferentes. Use a enquete do Instagram com as opções Look A e Look B.'},
+    fabric: {title:'Zoom no tecido e acabamento',format:'feed',kind:'product',cta:'catalog',
+      text:'De perto dá para ver a diferença. Olha os detalhes de [peça]!',
+      note:'Dê preferência a uma foto que mostre a textura, os botões ou a costura.'},
+    styling: {title:'Guia da terceira peça',format:'feed',kind:'product',cta:'catalog',
+      text:'Um look básico ganha outra proposta com [peça]. Você usaria com tênis ou sandália?',
+      note:'Mostre a peça em uma composição simples para copiar.'},
+    sizes: {title:'Guia dos tamanhos',format:'status',kind:'product',cta:'whatsapp',
+      text:'Em dúvida sobre o tamanho de [peça]? A gente te ajuda a escolher.',
+      note:'Use a legenda para acrescentar medidas ou explicar como a peça veste.'},
+    back: {title:'Alerta de reposição',format:'status',kind:'product',cta:'whatsapp',
+      text:'Está de volta! [peça] voltou para a vitrine. Qual cor você quer ver?',
+      note:'Use quando a peça realmente tiver voltado ao estoque.'},
+    gifts: {title:'Ideia de presente',format:'feed',kind:'product',cta:'catalog',
+      text:'Procurando um presente? [peça] é uma ideia para surpreender quem ama moda.',
+      note:'Escolha uma peça e, se quiser, inclua a faixa de preço no texto.'},
+    care: {title:'Como cuidar da peça',format:'status',kind:'product',cta:'none',
+      text:'Quer que [peça] dure mais? Confira a etiqueta antes de lavar e siga as instruções da peça.',
+      note:'Adapte a dica às instruções de lavagem da peça selecionada.'},
+    question: {title:'Caixa de perguntas de moda',format:'status',kind:'message',cta:'none',
+      text:'Qual é seu maior dilema na hora de montar um look?',
+      note:'Depois de postar, adicione a caixinha de perguntas no Instagram.'}
+  };
+
   function getPlannerState(){
     try{ return JSON.parse(localStorage.getItem(PLANNER_KEY)) || {}; }
     catch(_){ return {}; }
@@ -3087,17 +3116,22 @@
     const serialWeek = Math.floor(Date.UTC(plannerMonday.getFullYear(),plannerMonday.getMonth(),plannerMonday.getDate()) / 604800000);
     return {
       ...template, key, text:template.prompts[serialWeek % template.prompts.length],
-      pieceId:'', published:false, ...plannerState.posts[key]
+      model:'', pieceId:'', pieceBId:'', published:false, ...plannerState.posts[key]
     };
   }
 
-  function plannerPiece(post){
-    return window.getAllCatalogPieces().find(piece=>String(piece.id) === post.pieceId);
+  function plannerPiece(post, field = 'pieceId'){
+    return window.getAllCatalogPieces().find(piece=>String(piece.id) === post[field]);
   }
 
   function getPlannerText(post){
     const piece = plannerPiece(post);
-    const body = post.text.replaceAll('[peça]',()=>piece ? piece.name : 'uma peça da Trama Store');
+    let body = post.text.replaceAll('[peça]',()=>piece ? piece.name : 'uma peça da Trama Store');
+    if(post.model === 'battle'){
+      const second = plannerPiece(post,'pieceBId');
+      body += '\n\nLook A: ' + (piece ? plannerPieceLabel(piece) : 'a definir')
+        + '\nLook B: ' + (second ? plannerPieceLabel(second) : 'a definir');
+    }
     const links = plannerLinks();
     if(post.cta === 'whatsapp') return body + '\n\nQuer consultar tamanhos ou fazer um pedido? Chama no WhatsApp.\nhttps://wa.me/' + links.whatsapp;
     if(post.cta === 'catalog') return body + '\n\nConfira as peças disponíveis no catálogo.\n' + links.catalog;
@@ -3130,9 +3164,10 @@
     return option;
   }
 
-  function updatePlannerPieceSummary(card,piece){
-    const summary = card.querySelector('.planner-piece-picker summary');
-    summary.querySelector('span').textContent = plannerPieceLabel(piece);
+  function updatePlannerPieceSummary(picker,piece){
+    const summary = picker.querySelector('summary');
+    const prefix = picker.dataset.label ? picker.dataset.label + ' · ' : '';
+    summary.querySelector('span').textContent = prefix + plannerPieceLabel(piece);
     setPlannerThumbnail(summary.querySelector('img'),piece);
   }
 
@@ -3151,15 +3186,21 @@
       card.dataset.offset = post.offset;
       card.innerHTML = `<header><h2></h2><span class="planner-chip"></span></header>
         <p class="planner-topic"></p>
+        <label>Modelo de postagem<select data-field="model"><option value="">Sugestão da semana</option></select></label>
+        <p class="planner-model-note" hidden></p>
         <div class="planner-fields">
           <label>Formato<select data-field="format"><option value="status">Stories</option><option value="feed">Feed</option></select></label>
           <label>Tipo de arte<select data-field="kind"><option value="message">Mensagem com logo</option><option value="product">Mensagem + foto da peça</option></select></label>
           <div>
-            <details class="planner-piece-picker">
+            <details class="planner-piece-picker" data-slot="pieceId">
               <summary><img alt="" hidden><span>Selecionar peça do catálogo</span></summary>
               <div class="planner-piece-options"></div>
             </details>
           </div>
+          <details class="planner-piece-picker" data-slot="pieceBId" data-label="Look B" hidden>
+            <summary><img alt="" hidden><span>Escolher Look B</span></summary>
+            <div class="planner-piece-options"></div>
+          </details>
           <label>Chamada<select data-field="cta"><option value="whatsapp">Chamar no WhatsApp</option><option value="catalog">Ver catálogo</option><option value="none">Sem chamada</option></select></label>
         </div>
         <label>Texto da postagem<textarea data-field="text" maxlength="650"></textarea></label>
@@ -3167,6 +3208,7 @@
           <button type="button" class="btn btn-secondary" data-action="preview">Ver prévia</button>
           <button type="button" class="btn btn-primary" data-action="download">Baixar imagem</button>
           <button type="button" class="btn btn-secondary" data-action="copy">Copiar texto</button>
+          <button type="button" class="btn btn-secondary" data-action="poll" hidden>Copiar enquete</button>
           <button type="button" class="btn btn-secondary" data-action="link">Copiar link</button>
           <button type="button" class="btn btn-secondary" data-action="status"></button>
         </div>
@@ -3174,15 +3216,31 @@
         <canvas class="planner-art-preview" aria-label="Prévia da postagem" hidden></canvas>`;
       const day = plannerDate(post.offset);
       card.querySelector('h2').textContent = day.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
-      card.querySelector('.planner-topic').textContent = template.title;
+      const model = plannerModels[post.model];
+      const isBattle = post.model === 'battle';
+      card.querySelector('.planner-topic').textContent = model?.title || template.title;
+      const chooser = card.querySelector('[data-field="model"]');
+      Object.entries(plannerModels).forEach(([key,item])=>chooser.add(new Option(item.title,key)));
+      const note = card.querySelector('.planner-model-note');
+      note.hidden = !model;
+      note.textContent = model?.note || '';
+      card.querySelector('[data-action="poll"]').hidden = !isBattle;
       const badge = card.querySelector('.planner-chip');
       badge.textContent = post.published ? 'Publicada' : 'Pendente';
       badge.classList.toggle('is-published',post.published);
-      const options = card.querySelector('.planner-piece-options');
-      options.appendChild(makePlannerPieceOption(null,post.pieceId));
-      pieces.forEach(piece=>options.appendChild(makePlannerPieceOption(piece,post.pieceId)));
-      updatePlannerPieceSummary(card,pieces.find(piece=>String(piece.id) === post.pieceId));
+      for(const picker of card.querySelectorAll('.planner-piece-picker')){
+        const isSecond = picker.dataset.slot === 'pieceBId';
+        picker.hidden = isSecond && !isBattle;
+        if(picker.hidden) continue;
+        if(isBattle && !isSecond) picker.dataset.label = 'Look A';
+        const id = post[picker.dataset.slot];
+        const options = picker.querySelector('.planner-piece-options');
+        options.appendChild(makePlannerPieceOption(null,id));
+        pieces.forEach(piece=>options.appendChild(makePlannerPieceOption(piece,id)));
+        updatePlannerPieceSummary(picker,pieces.find(piece=>String(piece.id) === id));
+      }
       for(const field of card.querySelectorAll('[data-field]')) field.value = post[field.dataset.field];
+      card.querySelector('[data-field="kind"]').parentElement.hidden = isBattle;
       card.querySelector('[data-action="status"]').textContent = post.published ? 'Marcar como pendente' : 'Marcar como publicada';
       card.querySelector('[data-action="link"]').disabled = post.cta === 'none';
       plannerPosts.appendChild(card);
@@ -3194,6 +3252,19 @@
     if(!field.dataset.field) return;
     const card = field.closest('.planner-post');
     const post = getPlannerPost(Number(card.dataset.offset));
+    if(field.dataset.field === 'model'){
+      const model = plannerModels[field.value];
+      if(model){
+        const {format,kind,cta,text} = model;
+        plannerState.posts[post.key] = {...plannerState.posts[post.key],model:field.value,format,kind,cta,text};
+      }else{
+        plannerState.posts[post.key] = {pieceId:post.pieceId,pieceBId:post.pieceBId,published:post.published};
+      }
+      savePlanner();
+      renderPlanner();
+      plannerPosts.querySelector('[data-offset="' + post.offset + '"] [data-field="model"]')?.focus();
+      return;
+    }
     plannerState.posts[post.key] = {...plannerState.posts[post.key], [field.dataset.field]:field.value};
     card.querySelector('[data-action="link"]').disabled = field.dataset.field === 'cta'
       ? field.value === 'none' : post.cta === 'none';
@@ -3279,15 +3350,40 @@
     lines.forEach((line,i)=>ctx.fillText(line,540,top+i*step,width));
   }
 
+  function drawPlannerBattle(ctx,product,second,piece,other,photoTop,photoHeight){
+    const options = [
+      {photo:product,piece,label:'LOOK A',x:90},
+      {photo:second,piece:other,label:'LOOK B',x:554}
+    ];
+    for(const option of options){
+      ctx.fillStyle = '#fffaf3';
+      ctx.fillRect(option.x,photoTop,436,photoHeight);
+      drawPlannerImage(ctx,option.photo,option.x+12,photoTop+10,412,photoHeight-105);
+      ctx.fillStyle = '#30241b';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 32px "Jost", sans-serif';
+      ctx.fillText(option.label,option.x+218,photoTop+photoHeight-64);
+      ctx.font = '400 24px "Jost", sans-serif';
+      ctx.fillText(plannerPieceLabel(option.piece),option.x+218,photoTop+photoHeight-28,405);
+    }
+  }
+
   async function buildPlannerCanvas(post){
     const piece = plannerPiece(post);
-    const withPhoto = post.kind === 'product';
+    const isBattle = post.model === 'battle';
+    const other = isBattle ? plannerPiece(post,'pieceBId') : null;
+    const withPhoto = isBattle || post.kind === 'product';
+    if(isBattle && (!piece?.photo || !other?.photo || post.pieceId === post.pieceBId)){
+      throw new Error('Escolha duas peças diferentes, com foto, para o Look A e o Look B.');
+    }
     if(withPhoto && !piece?.photo) throw new Error('Selecione uma peça com foto ou escolha Mensagem com logo.');
     const message = post.text.replaceAll('[peça]',()=>piece ? piece.name : 'uma peça da Trama Store').trim();
     if(!message) throw new Error('Escreva a mensagem que deve aparecer na arte.');
-    const [brand,product] = await Promise.all([
+    const [brand,product,second] = await Promise.all([
       loadPlannerImage(plannerLogoSource),
-      withPhoto ? loadPlannerImage(piece.photo) : null
+      withPhoto ? loadPlannerImage(piece.photo) : null,
+      other ? loadPlannerImage(other.photo) : null
     ]);
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
@@ -3306,9 +3402,13 @@
       const photoTop = message.length > 320 ? 855 : message.length > 170 ? 755 : 675;
       const photoHeight = h - photoTop - 115;
       drawPlannerMessage(ctx,message,434,photoTop-452,true);
-      ctx.fillStyle = '#fffaf3';
-      ctx.fillRect(98,photoTop,884,photoHeight);
-      drawPlannerImage(ctx,product,112,photoTop+14,856,photoHeight-28);
+      if(isBattle){
+        drawPlannerBattle(ctx,product,second,piece,other,photoTop,photoHeight);
+      }else{
+        ctx.fillStyle = '#fffaf3';
+        ctx.fillRect(98,photoTop,884,photoHeight);
+        drawPlannerImage(ctx,product,112,photoTop+14,856,photoHeight-28);
+      }
     }else{
       drawPlannerMessage(ctx,message,450,h-560,false);
     }
@@ -3348,12 +3448,14 @@
     const option = event.target.closest('[data-piece]');
     if(option){
       const pieceId = option.dataset.piece;
-      const kind = pieceId ? 'product' : 'message';
-      plannerState.posts[post.key] = {...plannerState.posts[post.key],pieceId,kind};
-      updatePlannerPieceSummary(card,window.getAllCatalogPieces().find(piece=>String(piece.id) === pieceId));
-      card.querySelector('.planner-piece-picker').open = false;
+      const picker = option.closest('.planner-piece-picker');
+      const kind = post.model === 'battle' || pieceId ? 'product' : 'message';
+      plannerState.posts[post.key] = {...plannerState.posts[post.key],[picker.dataset.slot]:pieceId,kind};
+      const piece = window.getAllCatalogPieces().find(item=>String(item.id) === pieceId);
+      updatePlannerPieceSummary(picker,piece);
+      picker.open = false;
       card.querySelector('[data-field="kind"]').value = kind;
-      card.querySelectorAll('[data-piece]').forEach(item=>item.setAttribute('aria-pressed',String(item.dataset.piece === pieceId)));
+      picker.querySelectorAll('[data-piece]').forEach(item=>item.setAttribute('aria-pressed',String(item.dataset.piece === pieceId)));
       savePlanner();
       clearPlannerPreview(card);
       return;
@@ -3361,6 +3463,7 @@
     const button = event.target.closest('[data-action]');
     if(!button) return;
     if(button.dataset.action === 'copy') copyPlannerText(getPlannerText(post));
+    if(button.dataset.action === 'poll') copyPlannerText('Qual look você usaria?\nLook A\nLook B');
     if(button.dataset.action === 'link'){
       const links = plannerLinks();
       copyPlannerText(post.cta === 'whatsapp' ? 'https://wa.me/' + links.whatsapp : links.catalog);
