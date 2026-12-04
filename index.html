@@ -2960,8 +2960,8 @@
             <h2>Prévia</h2>
             <div class="pl-stage"><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
             <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Arrastar textos e fotos na arte</span></label>
-            <p class="pl-note" id="plHint">Toque num texto para editar. Com “arrastar” ligado, mova textos e enquadre as fotos com o dedo ou o mouse.
-              <button type="button" id="plResetPos" class="pl-link">Reposicionar tudo</button></p>
+            <p class="pl-note" id="plHint">Toque num texto para editar. Com “arrastar” ligado, mova textos e enquadre as fotos com o dedo ou o mouse.</p>
+            <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
             <p class="pl-status" id="plStatus" role="status"></p>
             <div class="pl-actions">
               <button type="button" id="plDownload" class="btn btn-primary" disabled>Baixar imagem</button>
@@ -3538,15 +3538,25 @@
       return {lines,size,w:Math.min(widest,maxW),lh,h:lines.length*lh};
     }
     function colorOf(P,name){return name==='accent'?P.th.accent:name==='soft'?P.th.soft:P.th.ink;}
+    function boundedOffset(P,key,x,y,w,h){
+      const off=P.d.offsets[key];
+      const axis=(value,size,start,length)=>{
+        const margin=Math.min(12,Math.max(0,(size-length)/2));
+        const min=Math.min(0,margin-start),max=Math.max(0,size-margin-start-length);
+        return clamp((Number(value)||0)*size,min,max);
+      };
+      return {ox:axis(off?.x,P.W,x,w),oy:axis(off?.y,P.H,y,h)};
+    }
     function drawTextBlock(P,f,L,cx,top,color,o){
-      o=o||{};const c=P.c,off=P.d.offsets[f.k]||{x:0,y:0},ox=off.x*P.W,oy=off.y*P.H;
+      o=o||{};const c=P.c;
+      const {ox,oy}=boundedOffset(P,f.k,cx-L.w/2-16,top-8,L.w+32,L.h+16);
       c.save();
       c.font=FONT[f.f](L.size);c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';
       if(f.f==='caps' && 'letterSpacing' in c) c.letterSpacing=Math.round(L.size*.2)+'px';
       const dy=f.f==='script'&&scriptOK?L.size*.02:0;
       L.lines.forEach((line,i)=>c.fillText(line,cx+ox+(f.f==='caps'?L.size*.1:0),top+oy+(i+.5)*L.lh+dy,o.maxW||1e4));
       c.restore();
-      P.hits.push({key:f.k,x:cx+ox-L.w/2-16,y:top+oy-8,w:L.w+32,h:L.h+16});
+      P.hits.push({key:f.k,x:cx+ox-L.w/2-16,y:top+oy-8,w:L.w+32,h:L.h+16,ox,oy});
     }
     function measure(P,it,w,k){
       const c=P.c;
@@ -3731,14 +3741,14 @@
             const y=top+i*(rh+gap);
             const size=34*k;c.save();c.font=FONT.sans(size);
             const tw=Math.min(c.measureText(r.v).width,w-130*k),bw=tw+rh+48*k;
-            const off=P.d.offsets[r.f.k]||{x:0,y:0},ox=off.x*W,oy=off.y*H;
+            const {ox,oy}=boundedOffset(P,r.f.k,cx-bw/2,y,bw,rh);
             const bx=cx-bw/2+ox,by=y+oy;
             rr(c,bx,by,bw,rh,rh/2);c.fillStyle=th.dark?th.accent:'#1d1713';c.fill();
             const col=th.dark?'#1d1713':'#f6ead9';
             const ic=tint(r.icon,col),is=rh*.5;c.drawImage(ic,bx+rh*.4,by+(rh-is)/2,is,is*ic.height/ic.width);
             c.fillStyle=col;c.textAlign='left';c.textBaseline='middle';c.fillText(r.v,bx+rh*.4+is+16*k,by+rh/2+1,tw);
             c.restore();
-            P.hits.push({key:r.f.k,x:bx,y:by,w:bw,h:rh});
+            P.hits.push({key:r.f.k,x:bx,y:by,w:bw,h:rh,ox,oy});
           });}};
       };
       const textMid=[{t:'text',f:P.field('title'),c:'ink'},{t:'text',f:P.field('sub'),c:'soft',gb:18}];
@@ -4144,7 +4154,7 @@
       if(!th&&!ph) {if(activeKey){activeKey=null;paintNow();}return;}
       const canDrag=ui.plMove.checked||e.pointerType!=='touch';
       gesture={id:e.pointerId,x:e.clientX,y:e.clientY,pt,moved:false,canDrag,
-        kind:th?'text':'photo',key:th?.key,hit:ph||null,orig:th?{...(p.offsets[th.key]||{x:0,y:0})}:{...(p.photos[ph.i]||{})}};
+        kind:th?'text':'photo',key:th?.key,hit:ph||null,orig:th?{x:th.ox/canvas.width,y:th.oy/canvas.height}:{...(p.photos[ph.i]||{})}};
       if(th){activeKey=th.key;paintNow();}
       if(canDrag){canvas.setPointerCapture(e.pointerId);e.preventDefault();}
     });
@@ -4284,7 +4294,14 @@
       showToast(suggestions.length+' postagem(ns) sugerida(s). Ajuste os textos e as fotos como quiser.');
     });
     ui.plResetText.addEventListener('click',()=>{const p=cur();if(!p) return;p.texts={};p.offsets={};persist();syncFieldValues(p);paintNow();refreshThumbs();later('post-thumb',saveThumb,400);});
-    ui.plResetPos.addEventListener('click',()=>{const p=cur();if(!p) return;p.offsets={};p.photos.forEach(r=>{r.fx=.5;r.fy=.35;});persist();paintNow();refreshThumbs();later('post-thumb',saveThumb,400);});
+    ui.plResetPos.addEventListener('click',()=>{
+      const p=cur();if(!p) return;
+      p.offsets={};
+      p.photos.forEach(ref=>{ref.fx=.5;ref.fy=.35;});
+      activeKey=null;
+      persist();paintNow();refreshThumbs();later('post-thumb',saveThumb,400);
+      showToast('Posições padrão restauradas.');
+    });
     ui.plTabCat.addEventListener('click',()=>setTab('cat'));
     ui.plTabGal.addEventListener('click',()=>setTab('gal'));
     ui.plSearch.addEventListener('input',()=>{catLimit=48;const p=cur();if(p) renderCatalogPicker(p);});
