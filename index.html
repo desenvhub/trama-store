@@ -323,6 +323,7 @@
   .pl-status:empty{display:none;}
   .pl-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
   .pl-actions[hidden]{display:none;}
+  .pl-caption textarea{box-sizing:border-box;width:100%;min-height:120px;resize:vertical;}
   .pl-actions .btn{min-height:44px;}
   .pl-actions-sub{gap:20px;}
   .pl-actions-sub .pl-link{margin:0;}
@@ -2982,6 +2983,22 @@
               <button type="button" id="plShare" class="btn btn-secondary" hidden>Compartilhar</button>
               <button type="button" id="plPublished" class="btn btn-secondary">Marcar como publicada</button>
             </div>
+            <details class="pl-appearance pl-caption">
+              <summary>Legenda para copiar</summary>
+              <div class="pl-appearance-content">
+                <label class="pl-group">Legenda editável<textarea id="plCaption" class="input" rows="5"></textarea></label>
+                <div class="pl-actions">
+                  <button type="button" id="plCopyCaption" class="btn btn-primary">Copiar legenda</button>
+                  <button type="button" id="plResetCaption" class="btn btn-secondary">Atualizar do catálogo</button>
+                </div>
+              </div>
+            </details>
+            <div class="pl-actions" id="plFeedActions" hidden>
+              <select id="plFeedFormat" class="input" aria-label="Formato da versão para o Feed">
+                <option value="portrait">Feed 4:5</option><option value="square">Feed 1:1</option>
+              </select>
+              <button type="button" id="plMakeFeed" class="btn btn-secondary">Criar versão para o Feed</button>
+            </div>
             <div class="pl-actions pl-actions-sub">
               <button type="button" id="plDuplicate" class="pl-link">Duplicar postagem</button>
               <button type="button" id="plDelete" class="pl-link danger">Excluir postagem</button>
@@ -3247,6 +3264,8 @@
         F('script','Destaque manuscrito','Novidades por aqui!','script',160,3),
         F('sub','Frase de apoio','Descubra seus próximos favoritos.','sans',42,3)],
         toggles:[{k:'tag',l:'Etiqueta com a logo',d:true}]},
+      {id:'batalha', name:'Batalha de looks', engine:'battle', max:2, fields:[
+        F('question','Pergunta da enquete','Qual look você usaria?','serif',76,3)]},
       {id:'mural', name:'Mural de fotos', engine:'mural', max:5, fields:[
         F('caption','Legenda','Novidades da semana','script',118,2),
         F('handle','Rodapé','@tramastore_','caps',30,1)]},
@@ -3688,6 +3707,30 @@
       column(P,cx0,cw,y0,y1,P.vertical?hdr:hdr,mid,ftr);
     };
 
+    ENGINES.battle = function(P){
+      const {c,W,H,th}=P,pad=58,gap=20,w=(W-pad*2-gap)/2;
+      const hdr=flow(P,[{t:'logo',w:165},{t:'text',f:P.field('question'),c:'ink',gb:18}],W-pad*2,1);
+      const top=(P.story?P.safeTop:48);
+      hdr.draw(W/2,top);
+      const photoY=top+hdr.h+30;
+      const photoBottom=P.story?H*(P.d.link==='none'?.76:.66):H-115;
+      for(let i=0;i<2;i++){
+        const x=pad+i*(w+gap);
+        slot(P,i,{x,y:photoY,w,h:Math.max(160,photoBottom-photoY)},{r:16});
+        c.fillStyle=th.ink;c.font=FONT.sans(42);c.textAlign='center';c.textBaseline='middle';
+        c.fillText(i===0?'Look A':'Look B',x+w/2,photoBottom+43);
+      }
+      if(P.story&&P.mode==='edit'){
+        const y=H*(P.d.link==='none'?.84:.75);
+        c.save();
+        rr(c,W*.2,y,W*.6,H*.075,24);
+        c.strokeStyle=th.accent;c.lineWidth=3;c.setLineDash([12,8]);c.stroke();
+        c.fillStyle=th.ink;c.font=FONT.sans(30);c.textAlign='center';c.textBaseline='middle';
+        c.fillText('Espaço para a enquete do Instagram',W/2,y+H*.0375);
+        c.restore();
+      }
+    };
+
     ENGINES.mural = function(P){
       const {c,W,H,th}=P,pad=44;
       const header=flow(P,[{t:'logo',w:P.story?190:150}],W-120,1);
@@ -3887,7 +3930,7 @@
     ['plPrev','plNext','plWeekLabel','plToday','plAuto','plDays','plDayPosts','plEmpty','plEmptyText','plEmptyNew','plWorkspace',
      'plTemplates','plFields','plResetText','plPhotoCount','plPhotoNote','plSelected','plTabCat','plTabGal','plPaneCat','plPaneGal',
      'plSearch','plCatGrid','plCatMore','plGalGrid','plFiles','plBases','plFormats','plSideWrap','plSide','plToggles','plLogo','plScale','plScaleVal',
-     'plLink','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plZoom','plZoomValue','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition'
+     'plLink','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plZoom','plZoomValue','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed'
     ].forEach(id=>ui[id]=$(id));
     const canvas=ui.plCanvas,ctx=canvas.getContext('2d');
     ui.plAppearance.open = !window.matchMedia('(max-width:860px)').matches;
@@ -3938,7 +3981,7 @@
       const row=el('div',{class:'pl-chips'});
       posts.forEach(p=>row.appendChild(el('button',{type:'button',class:'pl-chip'+(p.id===state.sel.id?' sel':''),onclick:()=>selectPost(p.id)},
         p.thumb?el('img',{src:p.thumb,alt:''}):null,
-        el('span',{text:(TPL[p.tpl]||TEMPLATES[0]).name+(p.published?' ✓':'')}))));
+        el('span',{text:(TPL[p.tpl]||TEMPLATES[0]).name+(p.format==='story'?' · Stories':' · '+(FORMATS[p.format]?.name||'Feed'))+(p.published?' ✓':'')}))));
       row.appendChild(el('button',{type:'button',class:'pl-chip add',onclick:()=>createPost(day),text:'＋ Nova postagem'}));
       ui.plDayPosts.appendChild(row);
     }
@@ -3977,7 +4020,7 @@
         const multi=f.multi || f.f==='sans' && f.lines>2;
         const input=multi?el('textarea',{rows:2,maxlength:160}):el('input',{type:'text',maxlength:80});
         input.addEventListener('input',()=>{
-          const cp=cur();if(!cp) return;cp.texts[f.k]=input.value;persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,700);
+          const cp=cur();if(!cp) return;cp.texts[f.k]=input.value;if(cp.captionDraft==null)syncCaption(cp);persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,700);
         });
         input.addEventListener('focus',()=>{activeKey=f.k;paintNow();});
         input.addEventListener('blur',()=>{if(activeKey===f.k){activeKey=null;paintNow();}});
@@ -4009,6 +4052,39 @@
       Object.entries(map).forEach(([k,v])=>container.appendChild(el('button',{type:'button',class:'pl-seg'+(getVal()===k?' sel':''),'aria-pressed':String(getVal()===k),
         onclick:()=>{onPick(k);}},v.name||v.l||v)));
     }
+    function buildCaption(post,pieces,link){
+      const byId=new Map(pieces.map(piece=>[String(piece.id),piece]));
+      const ids=new Set(post.photos.slice(0,TPL[post.tpl].max).filter(ref=>ref.k==='c').map(ref=>String(ref.id)));
+      const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+      const validPrice=value=>value!=null&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0;
+      const lines=[];
+      for(const id of ids){
+        const piece=byId.get(id);if(!piece)continue;
+        const sizes=(piece.sizes||[]).filter(row=>Number(row.qty)>0).map(row=>row.size).filter(Boolean);
+        const card=validPrice(piece.priceCard)?piece.priceCard:piece.price;
+        const block=[piece.name,
+          sizes.length?'Tamanhos: '+[...new Set(sizes)].join(', '):'',
+          piece.color?'Cores: '+piece.color:'',
+          validPrice(piece.price)?'💵 '+money.format(Number(piece.price))+' à vista no Pix ou dinheiro':'',
+          validPrice(card)?'💳 '+money.format(Number(card))+' no cartão':''];
+        lines.push(block.filter(Boolean).join('\n'));
+      }
+      if(!lines.length){
+        for(const field of TPL[post.tpl].fields){
+          if(!['title','question','script','caption'].includes(field.k)) continue;
+          const headline=String(post.texts[field.k]??field.d).replace(/{w+}/g,'').trim();
+          if(headline){lines.push(headline);break;}
+        }
+      }
+      lines.push('Confira as peças no catálogo da Trama Store:\n'+link);
+      return lines.join('\n\n');
+    }
+    function syncCaption(p){
+      ui.plCaption.value=p.captionDraft??buildCaption(p,catalog(),catalogLink());
+      ui.plFeedActions.hidden=p.format!=='story';
+    }
+    function catalogLink(){return state.links.catalog||'https://desenvhub.github.io/catalogotramastore/';}
+
     function fillEditor(){
       const p=cur();if(!p) return;
       const t=TPL[p.tpl];
@@ -4030,6 +4106,7 @@
       ui.plLinkPositionWrap.hidden=p.format!=='story'||p.link==='none';
       updateUndo(p);
       updatePhotoControls(p);
+      syncCaption(p);
       ui.plDate.value=p.date;
       ui.plPublished.textContent=p.published?'✓ Publicada':'Marcar como publicada';ui.plPublished.setAttribute('aria-pressed',String(!!p.published));
       ui.plPublished.classList.toggle('on',!!p.published);
@@ -4100,7 +4177,7 @@
       });
       renderCatalogPicker(p);renderGalleryPicker(p);
     }
-    function photosChanged(){renderPhotos();syncFieldValues(cur());loadScene();}
+    function photosChanged(){const p=cur();if(!p)return;renderPhotos();syncFieldValues(p);syncCaption(p);loadScene();}
     function addRef(ref){
       const p=cur();if(!p) return;
       if(replacement?.post===p){
@@ -4448,7 +4525,7 @@
     ui.plLinkPosition.addEventListener('change',()=>{const p=cur();if(p){p.linkPosition=ui.plLinkPosition.value;saveComposition();}});
     ui.plCopyLink.addEventListener('click',async()=>{
       const p=cur();if(!p||p.link==='none') return;
-      const link=p.link==='whatsapp'?'https://wa.me/'+(state.links.whatsapp||'5532984701509'):(state.links.catalog||'https://desenvhub.github.io/catalogotramastore/');
+      const link=p.link==='whatsapp'?'https://wa.me/'+(state.links.whatsapp||'5532984701509'):catalogLink();
       try{await navigator.clipboard.writeText(link);showToast('Link copiado.');}catch(_){ui.plStatus.textContent=link;}
     });
     ui.plDate.addEventListener('change',()=>{
@@ -4456,6 +4533,29 @@
       p.date=ui.plDate.value;state.sel.day=p.date;weekStart=mondayOf(p.date);persist(true);renderAll();
     });
     ui.plPublished.addEventListener('click',()=>{const p=cur();p.published=!p.published;persist(true);fillEditor();renderWeek();renderDayPosts();});
+    ui.plCaption.addEventListener('input',()=>{
+      const p=cur();if(p){p.captionDraft=ui.plCaption.value;persist();}
+    });
+    ui.plResetCaption.addEventListener('click',()=>{
+      const p=cur();if(!p) return;
+      delete p.captionDraft;syncCaption(p);persist();
+    });
+    ui.plCopyCaption.addEventListener('click',async()=>{
+      ui.plCaption.select();
+      try{
+        if(navigator.clipboard?.writeText) await navigator.clipboard.writeText(ui.plCaption.value);
+        else if(!document.execCommand('copy')) throw new Error('copy');
+        showToast('Legenda copiada.');
+      }catch(_){showToast('Legenda selecionada. Use a opção Copiar do seu aparelho.');}
+    });
+    ui.plMakeFeed.addEventListener('click',()=>{
+      const p=cur(),format=ui.plFeedFormat.value;
+      if(!p||p.format!=='story'||!['portrait','square'].includes(format))return;
+      const copy=JSON.parse(JSON.stringify(p));
+      Object.assign(copy,{id:uid(),format,offsets:{},thumb:null,published:false});
+      state.posts.push(copy);state.sel.id=copy.id;activeKey=null;persist(true);renderAll();
+      showToast('Versão para o Feed criada.');
+    });
     ui.plDuplicate.addEventListener('click',()=>{
       const p=cur();if(!p) return;
       const c=JSON.parse(JSON.stringify(p));c.id=uid();c.published=false;state.posts.push(c);state.sel.id=c.id;persist(true);renderAll();showToast('Postagem duplicada.');
