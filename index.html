@@ -269,6 +269,10 @@
   .pl-fields{display:grid;gap:10px;}
   .pl-field{display:grid;gap:4px;font-size:12.5px;color:var(--muted);}
   .pl-field[hidden]{display:none;}
+  .pl-text-style summary{cursor:pointer;color:var(--bronze-deep);padding:7px 0;}
+  .pl-text-style-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:8px;}
+  .pl-text-style-controls button{justify-self:start;}
+  .pl-text-style-controls input[type=color]{cursor:pointer;padding:4px;}
   .pl-selected{display:flex;gap:8px;flex-wrap:wrap;min-width:0;}
   .pl-selected:empty{display:none;}
   .pl-sel{position:relative;box-sizing:border-box;flex:0 0 70px;margin:0;width:70px;height:88px;border-radius:8px;overflow:hidden;border:1px solid var(--line);background:var(--paper-deep);}
@@ -3296,8 +3300,16 @@
       script: s=>scriptOK ? '400 '+s+'px "Mrs Saint Delafield", "Playfair Display", Georgia, serif'
                           : 'italic 500 '+Math.round(s*.56)+'px "Playfair Display", Georgia, serif',
       sans:   s=>'400 '+s+'px Jost, "Helvetica Neue", Arial, sans-serif',
+      editorial:s=>'600 '+s+'px "Cormorant Garamond", Georgia, serif',
+      italic: s=>'italic 600 '+s+'px "Cormorant Garamond", Georgia, serif',
+      bold:   s=>'700 '+s+'px Jost, Arial, sans-serif',
       caps:   s=>'500 '+s+'px Jost, "Helvetica Neue", Arial, sans-serif'
     };
+    const FONT_LABELS={serif:'Playfair Display',script:'Manuscrita',sans:'Jost',caps:'Jost espaçada',
+      editorial:'Cormorant Garamond',italic:'Cormorant Itálica',bold:'Jost Negrito'};
+    const TEXT_COLORS={'#2b1f18':'Café','#8a5f3f':'Bronze','#bd765b':'Terracota','#f6ead9':'Creme','#ffffff':'Branco','#161210':'Preto'};
+    const validTextColor=color=>typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color);
+    const textColor=(P,key,fallback)=>validTextColor(P.d.textStyles?.[key]?.color)?P.d.textStyles[key].color:fallback;
     const lineH = f => f==='script' ? (scriptOK?.78:1.02) : f==='serif' ? 1.1 : f==='caps' ? 1.2 : 1.24;
 
     /* ---------- estado ---------- */
@@ -3489,7 +3501,10 @@
           return v!==undefined ? v : String(f.d).replace(/\{(\w+)\}/g,(m,t)=>tok[t]||'');
         },
         opt(k){const t=(tpl.toggles||[]).find(x=>x.k===k);return d.opts[k]!==undefined?d.opts[k]:(t?t.d:false);},
-        field(k){return tpl.fields.find(x=>x.k===k);}
+        field(k){
+          const f=tpl.fields.find(x=>x.k===k),font=d.textStyles?.[k]?.font;
+          return f&&Object.hasOwn(FONT_LABELS,font)?{...f,f:font}:f;
+        }
       };
       return P;
     }
@@ -3584,7 +3599,7 @@
       o=o||{};const c=P.c;
       const {ox,oy}=boundedOffset(P,f.k,cx-L.w/2-16,top-8,L.w+32,L.h+16);
       c.save();
-      c.font=FONT[f.f](L.size);c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';
+      c.font=FONT[f.f](L.size);c.fillStyle=textColor(P,f.k,color);c.textAlign='center';c.textBaseline='middle';
       if(f.f==='caps' && 'letterSpacing' in c) c.letterSpacing=Math.round(L.size*.2)+'px';
       const dy=f.f==='script'&&scriptOK?L.size*.02:0;
       L.lines.forEach((line,i)=>c.fillText(line,cx+ox+(f.f==='caps'?L.size*.1:0),top+oy+(i+.5)*L.lh+dy,o.maxW||1e4));
@@ -3623,10 +3638,10 @@
         const v=P.text(it.f.k);if(!String(v).trim()) return null;
         const L=layoutText(P,it.f,v,w-80,k),px=34*k,py=16*k,bw=L.w+px*2,bh=L.h+py*2;
         return {h:bh,draw:(cx,top)=>{
-          const off=P.d.offsets[it.f.k]||{x:0,y:0},ox=off.x*P.W,oy=off.y*P.H;
-          c.save();rr(c,cx+ox-bw/2,top+oy,bw,bh,bh/2);c.strokeStyle=P.th.ink;c.lineWidth=2;c.stroke();c.restore();
+          const {ox,oy}=boundedOffset(P,it.f.k,cx-bw/2,top,bw,bh);
+          c.save();rr(c,cx+ox-bw/2,top+oy,bw,bh,bh/2);c.strokeStyle=textColor(P,it.f.k,P.th.ink);c.lineWidth=2;c.stroke();c.restore();
           drawTextBlock(P,it.f,L,cx,top+py,P.th.ink,{maxW:w});
-          P.hits[P.hits.length-1]={key:it.f.k,x:cx+ox-bw/2,y:top+oy,w:bw,h:bh};}};
+          P.hits[P.hits.length-1]={key:it.f.k,x:cx+ox-bw/2,y:top+oy,w:bw,h:bh,ox,oy};}};
       }
       return null;
     }
@@ -3759,14 +3774,14 @@
       c.fillStyle='#0d0b09';rr(c,sx+sw/2-su*14,sy+su*3,su*28,su*7.5,su*3.75);c.fill();
       const handle=String(P.text('handle')).replace(/^@/,'')||'tramastore_';
       c.textBaseline='middle';c.textAlign='left';c.fillStyle='#1d1814';
-      c.font='600 '+su*5.6+'px Jost, Arial, sans-serif';c.fillText(handle,sx+su*6,sy+su*17,su*70);
+      c.fillStyle=textColor(P,'handle','#1d1814');c.font=P.d.textStyles?.handle?.font?FONT[P.field('handle').f](su*5.6):'600 '+su*5.6+'px Jost, Arial, sans-serif';c.fillText(handle,sx+su*6,sy+su*17,su*70);
       c.fillStyle='#1d1814';c.textAlign='right';c.font='600 '+su*6+'px Jost, Arial, sans-serif';c.fillText('···',sx+su*94,sy+su*16.5);
       const ay=sy+su*30,ar=su*10.5;
       c.beginPath();c.arc(sx+su*18,ay,ar+su*2,0,Math.PI*2);c.strokeStyle=th.accent;c.lineWidth=su*1.1;c.stroke();
       c.beginPath();c.arc(sx+su*18,ay,ar,0,Math.PI*2);c.fillStyle=th.c1;c.fill();
       const mono=tint('mono','#2b1f18'),ms=ar*1.25;c.drawImage(mono,sx+su*18-ms/2,ay-ms/2,ms,ms);
       c.textAlign='left';c.fillStyle='#1d1814';c.font='600 '+su*5.2+'px Jost, Arial, sans-serif';c.fillText('Trama Store',sx+su*34,ay-su*4,su*60);
-      c.fillStyle='#6b5d51';c.font='400 '+su*4.3+'px Jost, Arial, sans-serif';c.fillText(String(P.text('bio')),sx+su*34,ay+su*3.6,su*60);
+      c.fillStyle=textColor(P,'bio','#6b5d51');c.font=FONT[P.field('bio').f](su*4.3);c.fillText(String(P.text('bio')),sx+su*34,ay+su*3.6,su*60);
       const by=sy+su*45;rr(c,sx+su*6,by,su*88,su*9.5,su*2.2);c.fillStyle=th.c2;c.fill();
       c.fillStyle='#2b1f18';c.textAlign='center';c.font='600 '+su*4.6+'px Jost, Arial, sans-serif';c.fillText('Seguir',sx+su*50,by+su*4.9);
       const gy=sy+su*60,gap=su*.7,tw=(sw-gap*2)/3,tl=tw*1.28,imgs=P.R.photos.filter(Boolean);
@@ -3796,12 +3811,12 @@
         return {h,draw:(cx,top)=>{
           rows.forEach((r,i)=>{
             const y=top+i*(rh+gap);
-            const size=34*k;c.save();c.font=FONT.sans(size);
+            const size=34*k;c.save();c.font=FONT[r.f.f](size);
             const tw=Math.min(c.measureText(r.v).width,w-130*k),bw=tw+rh+48*k;
             const {ox,oy}=boundedOffset(P,r.f.k,cx-bw/2,y,bw,rh);
             const bx=cx-bw/2+ox,by=y+oy;
             rr(c,bx,by,bw,rh,rh/2);c.fillStyle=th.dark?th.accent:'#1d1713';c.fill();
-            const col=th.dark?'#1d1713':'#f6ead9';
+            const col=textColor(P,r.f.k,th.dark?'#1d1713':'#f6ead9');
             const ic=tint(r.icon,col),is=rh*.5;c.drawImage(ic,bx+rh*.4,by+(rh-is)/2,is,is*ic.height/ic.width);
             c.fillStyle=col;c.textAlign='left';c.textBaseline='middle';c.fillText(r.v,bx+rh*.4+is+16*k,by+rh/2+1,tw);
             c.restore();
@@ -4008,7 +4023,7 @@
         const cv=el('canvas',{width:132,height:132,'aria-hidden':'true'});
         const b=el('button',{type:'button',class:'pl-tpl','data-id':t.id,'aria-label':'Modelo '+t.name,onclick:()=>{
           const p=cur();if(!p||p.tpl===t.id) return;
-          p.tpl=t.id;p.texts={};p.offsets={};p.opts={};p.side=null;activeKey=null;persist();
+          p.tpl=t.id;p.texts={};p.textStyles={};p.offsets={};p.opts={};p.side=null;activeKey=null;persist();
           fillEditor();loadScene();
         }},cv,el('span',{text:t.name}));
         ui.plTemplates.appendChild(b);
@@ -4024,8 +4039,39 @@
         });
         input.addEventListener('focus',()=>{activeKey=f.k;paintNow();});
         input.addEventListener('blur',()=>{if(activeKey===f.k){activeKey=null;paintNow();}});
-        const wrap=el('label',{class:'pl-field','data-k':f.k},el('span',{text:f.l}),input);
-        if(f.needs) wrap.hidden=!p.opts[f.needs];
+        const style=p.textStyles?.[f.k]||{};
+        const font=el('select',{'aria-label':'Fonte de '+f.l},
+          el('option',{value:'',text:'Fonte do modelo'}),
+          Object.entries(FONT_LABELS).map(([value,text])=>el('option',{value,text})));
+        const palette=el('select',{'aria-label':'Cor de '+f.l},
+          el('option',{value:'',text:'Cor do modelo'}),
+          Object.entries(TEXT_COLORS).map(([value,text])=>el('option',{value,text})),
+          el('option',{value:'custom',text:'Personalizada'}));
+        const picker=el('input',{type:'color','aria-label':'Cor personalizada de '+f.l});
+        font.value=Object.hasOwn(FONT_LABELS,style.font)?style.font:'';
+        picker.value=validTextColor(style.color)?style.color:'#2b1f18';
+        palette.value=validTextColor(style.color)?(Object.hasOwn(TEXT_COLORS,style.color)?style.color:'custom'):'';
+        function applyStyle(color){
+          const post=cur();if(post!==p)return;
+          post.textStyles??={};
+          if(font.value||color)post.textStyles[f.k]={font:font.value,color};
+          else delete post.textStyles[f.k];
+          persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,400);
+        }
+        font.addEventListener('change',()=>applyStyle(palette.value==='custom'?picker.value:palette.value));
+        palette.addEventListener('change',()=>{
+          if(validTextColor(palette.value))picker.value=palette.value;
+          applyStyle(palette.value==='custom'?picker.value:palette.value);
+        });
+        picker.addEventListener('input',()=>{palette.value='custom';applyStyle(picker.value);});
+        const wrap=el('div',{class:'pl-field','data-k':f.k},
+          el('label',{class:'pl-field'},el('span',{text:f.l}),input),
+          el('details',{class:'pl-text-style'},el('summary',{text:'Fonte e cor'}),
+            el('div',{class:'pl-text-style-controls'},
+              el('label',{class:'pl-field'},'Fonte',font),
+              el('label',{class:'pl-field'},'Cor',palette),
+              el('label',{class:'pl-field'},'Cor personalizada',picker))));
+        if(f.needs) wrap.hidden=!(p.opts[f.needs]??t.toggles?.find(option=>option.k===f.needs)?.d);
         fieldInputs[f.k]=input;ui.plFields.appendChild(wrap);
       });
       ui.plToggles.replaceChildren();
@@ -4033,7 +4079,7 @@
         const cb=el('input',{type:'checkbox'});cb.checked=p.opts[tg.k]!==undefined?p.opts[tg.k]:tg.d;
         cb.addEventListener('change',()=>{
           const cp=cur();cp.opts[tg.k]=cb.checked;persist();
-          t.fields.filter(f=>f.needs===tg.k).forEach(f=>{fieldInputs[f.k].closest('label').hidden=!cb.checked;});
+          t.fields.filter(f=>f.needs===tg.k).forEach(f=>{fieldInputs[f.k].closest('[data-k]').hidden=!cb.checked;});
           paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,700);
         });
         ui.plToggles.appendChild(el('label',{class:'pl-check'},cb,el('span',{text:tg.l})));
@@ -4242,8 +4288,9 @@
     async function loadFonts(){
       try{
         const r=await Promise.all([document.fonts.load('500 40px "Playfair Display"'),document.fonts.load('400 40px Jost'),
-          document.fonts.load('500 40px Jost'),document.fonts.load('400 60px "Mrs Saint Delafield"')]);
-        scriptOK=r[3].length>0;
+          document.fonts.load('500 40px Jost'),document.fonts.load('700 40px Jost'),
+          document.fonts.load('600 40px "Cormorant Garamond"'),document.fonts.load('italic 600 40px "Cormorant Garamond"'),document.fonts.load('400 60px "Mrs Saint Delafield"')]);
+        scriptOK=r[r.length-1].length>0;
       }catch(_){}
     }
     async function loadScene(){
@@ -4278,7 +4325,7 @@
       const f=FORMATS[p.format]||FORMATS.square,s=tw/f.w;
       target.width=Math.round(tw);target.height=Math.round(f.h*s);
       const c=target.getContext('2d');c.setTransform(s,0,0,s,0,0);
-      const d=Object.assign({},p,{tpl:tplId,texts:{},offsets:{},opts:{},side:null});
+      const d=Object.assign({},p,{tpl:tplId,texts:{},textStyles:{},offsets:{},opts:{},side:null});
       drawScene(c,f.w,f.h,d,{photos:scene.photos,tok:scene.tok},'thumb');
     }
     function refreshThumbs(){
@@ -4468,7 +4515,7 @@
       state.sel.day=first.date;state.sel.id=first.id;persist(true);renderAll();
       showToast(suggestions.length+' postagem(ns) sugerida(s). Ajuste os textos e as fotos como quiser.');
     });
-    ui.plResetText.addEventListener('click',()=>{const p=cur();if(!p) return;p.texts={};p.offsets={};persist();syncFieldValues(p);paintNow();refreshThumbs();later('post-thumb',saveThumb,400);});
+    ui.plResetText.addEventListener('click',()=>{const p=cur();if(!p) return;p.texts={};p.textStyles={};p.offsets={};persist();buildFields(p);syncFieldValues(p);paintNow();refreshThumbs();later('post-thumb',saveThumb,400);});
     ui.plResetPos.addEventListener('click',()=>{
       const p=cur();if(!p) return;
       p.offsets={};
