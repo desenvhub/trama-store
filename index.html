@@ -321,8 +321,20 @@
   .pl-actions-sub{gap:20px;}
   .pl-actions-sub .pl-link{margin:0;}
   #plPublished.on{border-color:var(--ok);color:var(--ok);}
+  .pl-quick{display:none;}
+  .pl-appearance{border-top:1px solid var(--line);padding-top:10px;}
+  .pl-appearance summary{cursor:pointer;color:var(--ink);font-weight:600;}
+  .pl-appearance-content{display:grid;gap:12px;margin-top:12px;}
+  .pl-appearance:not([open]) .pl-appearance-content{display:none;}
+  #plModelsSection,#plPhotosSection,#plCanvas{scroll-margin-top:76px;}
   @media(max-width:860px){
-    .pl-workspace{grid-template-columns:1fr;}
+    .pl-workspace{grid-template-columns:1fr;gap:12px;}
+    .pl-quick{
+      display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+      position:sticky;top:0;z-index:8;order:-2;padding:7px;
+      border:1px solid var(--line);border-radius:9px;background:var(--card);
+    }
+    .pl-quick .btn{min-height:44px;padding:6px;}
     .pl-preview{position:static;order:-1;}
     .pl-actions .btn{flex:1 1 140px;}
     .pl-week{padding:12px 10px;}
@@ -2885,15 +2897,20 @@
         </div>
 
         <div class="pl-workspace" id="plWorkspace" hidden>
+          <nav class="pl-quick" aria-label="Atalhos da postagem">
+            <button type="button" class="btn btn-secondary" id="plQuickModel">Modelo</button>
+            <button type="button" class="btn btn-secondary" id="plQuickPhotos">Fotos</button>
+            <button type="button" class="btn btn-primary" id="plQuickDownload" disabled>Baixar</button>
+          </nav>
           <div class="card pl-editor">
-            <h2>1. Modelo</h2>
+            <h2 id="plModelsSection" tabindex="-1">1. Modelo</h2>
             <div class="pl-templates" id="plTemplates" role="group" aria-label="Modelos de postagem"></div>
 
             <h2>2. Textos <button type="button" id="plResetText" class="pl-link">Restaurar</button></h2>
             <p class="pl-note">Edite os campos abaixo, ou toque num texto direto na arte. Deixe um campo vazio para ocultá-lo.</p>
             <div class="pl-fields" id="plFields"></div>
 
-            <h2>3. Fotos <span id="plPhotoCount" class="pl-count"></span></h2>
+            <h2 id="plPhotosSection" tabindex="-1">3. Fotos <span id="plPhotoCount" class="pl-count"></span></h2>
             <p class="pl-note" id="plPhotoNote"></p>
             <div class="pl-selected" id="plSelected"></div>
             <div class="pl-tabs" role="tablist">
@@ -2912,7 +2929,9 @@
               <div class="pl-grid" id="plGalGrid"></div>
             </div>
 
-            <h2>4. Aparência</h2>
+            <details class="pl-appearance" id="plAppearance">
+              <summary>4. Aparência e opções</summary>
+              <div class="pl-appearance-content">
             <div class="pl-group"><span class="pl-lbl">Fundo</span><div class="pl-bases" id="plBases"></div></div>
             <div class="pl-group"><span class="pl-lbl">Formato</span><div class="pl-segs" id="plFormats"></div></div>
             <div class="pl-group" id="plSideWrap"><span class="pl-lbl">Posição da foto</span><div class="pl-segs" id="plSide"></div></div>
@@ -2928,6 +2947,8 @@
               <div class="pl-group"><span class="pl-lbl">&nbsp;</span><button type="button" id="plCopyLink" class="btn btn-secondary">Copiar link</button></div>
             </div>
             <label class="pl-group"><span class="pl-lbl">Data da postagem</span><input id="plDate" type="date"></label>
+              </div>
+            </details>
           </div>
 
           <div class="card pl-preview">
@@ -3187,6 +3208,9 @@
     /* ---------- modelos ---------- */
     const F = (k,l,d,f,s,lines,extra)=>Object.assign({k,l,d,f,s,lines:lines||2},extra||{});
     const TEMPLATES = [
+      {id:'mensagem',name:'Mensagem da loja',engine:'message',max:0,fields:[
+        F('title','Título','Um bom look começa com você.','serif',78,3),
+        F('sub','Frase de apoio','Escolha o que combina com o seu dia.','sans',44,3)]},
       {id:'essencia', name:'Seu estilo', engine:'split', max:2, side:'left', fields:[
         F('title','Título','Seu estilo,','serif',78,2),
         F('script','Destaque manuscrito','sua essência!','script',132,2),
@@ -3248,7 +3272,7 @@
     const fmtFull = iso=>toDate(iso).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
 
     function blankPost(o){
-      return Object.assign({id:uid(),date:toISO(new Date()),tpl:'essencia',photos:[],texts:{},offsets:{},base:'nude',format:'square',
+      return Object.assign({id:uid(),date:toISO(new Date()),tpl:'essencia',photos:[],texts:{},offsets:{},base:'nude',format:'story',
         side:null,link:'none',scale:1,logo:true,opts:{},published:false,thumb:null},o||{});
     }
     function migrate(){
@@ -3273,9 +3297,9 @@
     try{state=JSON.parse(localStorage.getItem(KEY));}catch(_){state=null;}
     if(!state || state.v!==2){
       const m=migrate();
-      state={v:2,posts:m.posts,gallery:[],links:m.links,prefs:{base:'nude',format:'square'},sel:{day:null,id:null}};
+      state={v:2,posts:m.posts,gallery:[],links:m.links,prefs:{base:'nude'},sel:{day:null,id:null}};
     }
-    state.posts||=[];state.gallery||=[];state.prefs||={base:'nude',format:'square'};state.sel||={day:null,id:null};state.links||={};
+    state.posts||=[];state.gallery||=[];state.prefs||={base:'nude'};state.sel||={day:null,id:null};state.links||={};
     let persistTimer;
     function persist(now){
       clearTimeout(persistTimer);
@@ -3588,6 +3612,12 @@
     /* ---------- motores de layout ---------- */
     const ENGINES = {};
 
+    ENGINES.message = function(P){
+      const {W,H}=P;
+      column(P,W/2,W-190,70+P.safeTop,H-70-P.safeBottom,
+        [{t:'logo',w:245}],mainItems(P).mid,[{t:'heart',w:200,s:32}]);
+    };
+
     ENGINES.split = function(P){
       const {W,H}=P,side=P.d.side||P.tpl.side||'left',left=side==='left',n=P.n;
       const hdr=[{t:'logo',w:300}],ftr=[{t:'heart',w:230,s:40}],mid=mainItems(P).mid;
@@ -3795,9 +3825,17 @@
     ['plPrev','plNext','plWeekLabel','plToday','plAuto','plDays','plDayPosts','plEmpty','plEmptyText','plEmptyNew','plWorkspace',
      'plTemplates','plFields','plResetText','plPhotoCount','plPhotoNote','plSelected','plTabCat','plTabGal','plPaneCat','plPaneGal',
      'plSearch','plCatGrid','plCatMore','plGalGrid','plFiles','plBases','plFormats','plSideWrap','plSide','plToggles','plLogo','plScale','plScaleVal',
-     'plLink','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint'
+     'plLink','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance'
     ].forEach(id=>ui[id]=$(id));
     const canvas=ui.plCanvas,ctx=canvas.getContext('2d');
+    ui.plAppearance.open = !window.matchMedia('(max-width:860px)').matches;
+    for(const [shortcut,target] of [[ui.plQuickModel,ui.plModelsSection],[ui.plQuickPhotos,ui.plPhotosSection]]){
+      shortcut.addEventListener('click',()=>{
+        target.scrollIntoView({block:'start'});
+        target.focus({preventScroll:true});
+      });
+    }
+    ui.plQuickDownload.addEventListener('click',()=>ui.plDownload.click());
     let weekStart=null,scene=null,sceneVersion=0,activeKey=null,catLimit=48,tab='cat',fieldInputs={},builtFor=null;
     const timers={};
     const later=(name,fn,ms)=>{clearTimeout(timers[name]);timers[name]=setTimeout(fn,ms);};
@@ -3852,7 +3890,7 @@
       const used=new Set(postsOn(date).map(p=>p.tpl));
       const order=['essencia','mural','detalhes','destaque','novidades','estilo','elegancia','redes'];
       const tpl=tplId||order.find(t=>!used.has(t))||'essencia';
-      const p=blankPost(Object.assign({date,tpl,base:state.prefs.base,format:state.prefs.format},extra||{}));
+      const p=blankPost(Object.assign({date,tpl,base:state.prefs.base,format:'story'},extra||{}));
       state.posts.push(p);state.sel.day=date;state.sel.id=p.id;persist(true);
       if(!extra) renderAll();
       return p;
@@ -3919,7 +3957,7 @@
       Object.entries(BASES).forEach(([k,b])=>ui.plBases.appendChild(el('button',{type:'button',class:'pl-swatch'+(p.base===k?' sel':''),title:b.name,'aria-label':'Fundo '+b.name,'aria-pressed':String(p.base===k),
         style:'background:linear-gradient(135deg,'+b.c1+','+b.c2+')',onclick:()=>{p.base=k;state.prefs.base=k;persist();fillEditor();paintNow();refreshThumbs();later('post-thumb',saveThumb,500);}},
         el('span',{text:b.name}))));
-      seg(ui.plFormats,FORMATS,()=>p.format,k=>{p.format=k;state.prefs.format=k;p.offsets={};persist();fillEditor();loadScene();});
+      seg(ui.plFormats,FORMATS,()=>p.format,k=>{p.format=k;p.offsets={};persist();fillEditor();loadScene();});
       const hasSide=['split','arch','tag','phone'].includes(t.engine);
       ui.plSideWrap.hidden=!hasSide;
       if(hasSide) seg(ui.plSide,{left:{l:'Foto à esquerda'},right:{l:'Foto à direita'}},()=>p.side||t.side||'left',k=>{p.side=k;persist();fillEditor();paintNow();refreshThumbs();later('post-thumb',saveThumb,500);});
@@ -3948,7 +3986,7 @@
       const t=TPL[p.tpl],items=await resolveRefs(p);
       if(cur()!==p) return;
       ui.plPhotoCount.textContent=p.photos.length+'/'+MAX_PHOTOS;
-      ui.plPhotoNote.textContent='Este modelo usa '+(t.max===1?'1 foto':'até '+t.max+' fotos')+'. Arraste a foto na arte para enquadrar.';
+      ui.plPhotoNote.textContent=t.max ? 'Este modelo usa '+(t.max===1?'1 foto':'até '+t.max+' fotos')+'. Arraste a foto na arte para enquadrar.' : 'Este modelo exibe texto e logo. As fotos escolhidas ficam disponíveis se você trocar de modelo.';
       ui.plSelected.replaceChildren();
       p.photos.forEach((ref,i)=>{
         const it=items[i],used=i<t.max;
@@ -4024,7 +4062,7 @@
     async function loadScene(){
       const p=cur();if(!p) return;
       const v=++sceneVersion;
-      ui.plDownload.disabled=true;ui.plShare.disabled=true;
+      ui.plDownload.disabled=true;ui.plQuickDownload.disabled=true;ui.plShare.disabled=true;
       await Promise.all([assetsReady,loadFonts()]);
       const refs=await resolveRefs(p);
       const imgs=await Promise.all(refs.map(r=>r?loadImage(r.src).catch(()=>null):null));
@@ -4032,7 +4070,7 @@
       scene={id:p.id,photos:imgs,tok:tokensFor(p)};
       ui.plStatus.textContent=imgs.some((im,i)=>!im&&p.photos[i])?'Uma foto não carregou. Remova-a ou tente de novo.':'';
       paintNow();refreshThumbs();later('post-thumb',saveThumb,400);
-      ui.plDownload.disabled=false;ui.plShare.disabled=!canShare;
+      ui.plDownload.disabled=false;ui.plQuickDownload.disabled=false;ui.plShare.disabled=!canShare;
     }
     let lastP=null;
     function paintNow(){
@@ -4142,21 +4180,46 @@
     ui.plNext.addEventListener('click',()=>{weekStart=addDays(weekStart,7);state.sel.day=addDays(state.sel.day||weekStart,7);selectDay(state.sel.day);});
     ui.plToday.addEventListener('click',()=>{const t=toISO(new Date());weekStart=mondayOf(t);selectDay(t);});
     ui.plEmptyNew.addEventListener('click',()=>createPost(state.sel.day));
-    ui.plAuto.addEventListener('click',()=>{
-      const today=toISO(new Date()),pieces=catalog().filter(x=>photoSources(x).length);
-      if(!pieces.length){showToast('O catálogo ainda não carregou fotos para sugerir.');return;}
-      let cursor=0;
-      const take=n=>{const out=[];for(let i=0;i<n;i++){const piece=pieces[cursor++%pieces.length];out.push({k:'c',id:String(piece.id),i:0,fx:.5,fy:.35});}return out;};
+    function buildWeekSuggestions(availableDays,pieces,usedIds){
       const plan=[['essencia',1],['detalhes',1],['mural',4],['novidades',1],['destaque',1],['estilo',1]];
-      let made=0,first=null;
-      plan.forEach(([tpl,n],i)=>{
-        const iso=addDays(weekStart,i);
-        if(iso<today||postsOn(iso).length) return;
-        const p=createPost(iso,tpl,{photos:take(n)});made++;first=first||p;
+      const seen=new Set(usedIds);
+      const pool=pieces.map(piece=>String(piece.id)).filter(id=>{
+        if(seen.has(id)) return false;
+        seen.add(id);
+        return true;
       });
-      if(!made){showToast('Nenhum dia livre para sugerir nesta semana.');return;}
+      const alternativeMessages=[
+        ['Um bom look começa com você.','Escolha o que combina com o seu dia.'],
+        ['O conforto também pode ser elegante.','Um detalhe muda a produção.'],
+        ['Escolhas simples, looks que funcionam.','Vista o que faz sentido para você.']
+      ];
+      let fallback=0;
+      return availableDays.map(({iso,offset})=>{
+        const [tpl,wanted]=plan[offset];
+        const count=tpl==='mural' && pool.length<2 ? 0 : wanted;
+        const ids=pool.splice(0,count);
+        if(ids.length) return {iso,tpl,photos:ids.map(id=>({k:'c',id,i:0,fx:.5,fy:.35}))};
+        const [title,sub]=alternativeMessages[fallback++%alternativeMessages.length];
+        return {iso,tpl:'mensagem',photos:[],texts:{title,sub}};
+      });
+    }
+
+    ui.plAuto.addEventListener('click',()=>{
+      const today=toISO(new Date());
+      const dates=Array.from({length:7},(_,offset)=>addDays(weekStart,offset));
+      const usedIds=state.posts.filter(p=>dates.includes(p.date))
+        .flatMap(p=>p.photos.slice(0,TPL[p.tpl]?.max ?? MAX_PHOTOS).filter(ref=>ref.k==='c').map(ref=>String(ref.id)));
+      const days=dates.slice(0,6).map((iso,offset)=>({iso,offset})).filter(({iso})=>iso>=today&&!postsOn(iso).length);
+      const pieces=catalog().filter(piece=>photoSources(piece).length);
+      const suggestions=buildWeekSuggestions(days,pieces,usedIds);
+      if(!suggestions.length){showToast('Nenhum dia livre para sugerir nesta semana.');return;}
+      let first=null;
+      for(const {iso,tpl,photos,texts} of suggestions){
+        const p=createPost(iso,tpl,{photos,...(texts?{texts}:{})});
+        first ||= p;
+      }
       state.sel.day=first.date;state.sel.id=first.id;persist(true);renderAll();
-      showToast(made+' postagem(ns) sugerida(s). Ajuste os textos e as fotos como quiser.');
+      showToast(suggestions.length+' postagem(ns) sugerida(s). Ajuste os textos e as fotos como quiser.');
     });
     ui.plResetText.addEventListener('click',()=>{const p=cur();if(!p) return;p.texts={};p.offsets={};persist();syncFieldValues(p);paintNow();refreshThumbs();later('post-thumb',saveThumb,400);});
     ui.plResetPos.addEventListener('click',()=>{const p=cur();if(!p) return;p.offsets={};p.photos.forEach(r=>{r.fx=.5;r.fy=.35;});persist();paintNow();refreshThumbs();later('post-thumb',saveThumb,400);});
