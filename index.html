@@ -312,7 +312,9 @@
   #plToggles{display:contents;}
   .pl-check input{width:18px;height:18px;accent-color:var(--bronze);}
   .pl-row2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;}
-  .pl-stage{width:min(100%,520px);justify-self:center;}
+  .pl-stage{position:relative;width:min(100%,520px);justify-self:center;}
+  .pl-tag-drag{position:absolute;touch-action:none;cursor:grab;}
+  .pl-tag-drag:active{cursor:grabbing;}
   .pl-preview canvas{display:block;width:100%;height:auto;border-radius:8px;background:var(--paper-deep);box-shadow:0 8px 30px rgba(40,25,15,.18);touch-action:none;cursor:default;}
   .pl-preview canvas.pl-pan{touch-action:pan-y;}
   .pl-move{justify-self:center;}
@@ -2956,7 +2958,7 @@
 
           <div class="card pl-preview">
             <h2>Prévia</h2>
-            <div class="pl-stage"><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas></div>
+            <div class="pl-stage"><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
             <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Arrastar textos e fotos na arte</span></label>
             <p class="pl-note" id="plHint">Toque num texto para editar. Com “arrastar” ligado, mova textos e enquadre as fotos com o dedo ou o mouse.
               <button type="button" id="plResetPos" class="pl-link">Reposicionar tudo</button></p>
@@ -3229,7 +3231,8 @@
       {id:'novidades', name:'Novidades', engine:'split', max:2, side:'left', fields:[
         F('title','Título','','serif',70,2),
         F('script','Destaque manuscrito','Novidades por aqui!','script',160,3),
-        F('sub','Frase de apoio','Descubra seus próximos favoritos.','sans',42,3)]},
+        F('sub','Frase de apoio','Descubra seus próximos favoritos.','sans',42,3)],
+        toggles:[{k:'tag',l:'Etiqueta com a logo',d:true}]},
       {id:'mural', name:'Mural de fotos', engine:'mural', max:5, fields:[
         F('caption','Legenda','Novidades da semana','script',118,2),
         F('handle','Rodapé','@tramastore_','caps',30,1)]},
@@ -3629,10 +3632,12 @@
         withFade(P,r,left?'r':'l',170,()=>layoutBoxes(r,n,6).forEach((b,i)=>slot(P,i,b)));
         const x0=left?pw-30:58,x1=left?W-58:W-pw+30;
         column(P,(x0+x1)/2,x1-x0-26,58+P.safeTop,H-58-P.safeBottom,hdr,mid,ftr);
+        if(P.tpl.id==='novidades'&&P.opt('tag')) drawMovableTag(P,left?pw*.66:W-pw*.66,H*.62);
       }else{
         const ph=Math.round(H*.5),r={x:0,y:0,w:W,h:ph};
         withFade(P,r,'b',230,()=>layoutBoxes(r,n,6).forEach((b,i)=>slot(P,i,b)));
         column(P,W/2,W-170,ph-20,H-P.safeBottom-30,[{t:'logo',w:250}],mid,ftr);
+        if(P.tpl.id==='novidades'&&P.opt('tag')) drawMovableTag(P,W*.78,ph*.66);
       }
     };
 
@@ -3758,6 +3763,15 @@
       }
     };
 
+    function drawMovableTag(P,cx,cy){
+      const {W,H,d}=P,w=W*.13;
+      const offset=d.offsets.hangingTag||{x:0,y:0};
+      const home={x:cx,y:cy};
+      cx=clamp(cx+offset.x*W,w*.67,W-w*.67);
+      cy=clamp(cy+offset.y*H,w*1.25,H-w*.9);
+      drawTag(P,cx,cy,-.12,w);
+      P.tagHit={x:cx-w*.62,y:cy-w*1.2,w:w*1.24,h:w*2.05,cx,cy,home};
+    }
     function drawTag(P,cx,cy,ang,w){
       const c=P.c,h=w*1.46;
       c.save();c.translate(cx,cy);c.rotate(ang);
@@ -3781,13 +3795,13 @@
       if(!P.vertical){
         const pw=Math.round(W*.54),r={x:left?0:W-pw,y:0,w:pw,h:H};
         withFade(P,r,left?'r':'l',150,()=>slot(P,0,r));
-        if(showTag) drawTag(P,left?pw*.62:W-pw*.62,H*.6,-.12,Math.round(pw*.46));
+        if(showTag) drawMovableTag(P,left?pw*.62:W-pw*.62,H*.6);
         const x0=left?pw-30:58,x1=left?W-58:W-pw+30;
         column(P,(x0+x1)/2,x1-x0-26,58+P.safeTop,H-58-P.safeBottom,hdr,mid,ftr);
       }else{
         const ph=Math.round(H*.5),r={x:0,y:0,w:W,h:ph};
         withFade(P,r,'b',230,()=>slot(P,0,r));
-        if(showTag) drawTag(P,W*.74,ph*.62,-.12,Math.round(W*.3));
+        if(showTag) drawMovableTag(P,W*.74,ph*.62);
         column(P,W/2,W-170,ph-20,H-P.safeBottom-30,[{t:'logo',w:250}],mid,ftr);
       }
     };
@@ -3828,7 +3842,7 @@
     ['plPrev','plNext','plWeekLabel','plToday','plAuto','plDays','plDayPosts','plEmpty','plEmptyText','plEmptyNew','plWorkspace',
      'plTemplates','plFields','plResetText','plPhotoCount','plPhotoNote','plSelected','plTabCat','plTabGal','plPaneCat','plPaneGal',
      'plSearch','plCatGrid','plCatMore','plGalGrid','plFiles','plBases','plFormats','plSideWrap','plSide','plToggles','plLogo','plScale','plScaleVal',
-     'plLink','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance'
+     'plLink','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance'
     ].forEach(id=>ui[id]=$(id));
     const canvas=ui.plCanvas,ctx=canvas.getContext('2d');
     ui.plAppearance.open = !window.matchMedia('(max-width:860px)').matches;
@@ -4083,6 +4097,12 @@
       canvas.style.aspectRatio=f.w+' / '+f.h;
       ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,f.w,f.h);
       lastP=drawScene(ctx,f.w,f.h,p,{photos:scene.photos,tok:scene.tok,active:activeKey},'edit');
+      const hit=lastP.tagHit;
+      ui.plTagDrag.hidden=!hit;
+      if(hit){
+        Object.assign(ui.plTagDrag.style,{left:100*hit.x/f.w+'%',top:100*hit.y/f.h+'%',
+          width:100*hit.w/f.w+'%',height:100*hit.h/f.h+'%'});
+      }
     }
     function renderTo(target,tw,p,tplId){
       const f=FORMATS[p.format]||FORMATS.square,s=tw/f.w;
@@ -4150,6 +4170,45 @@
     }
     canvas.addEventListener('pointerup',endGesture);
     canvas.addEventListener('pointercancel',e=>{if(gesture&&gesture.id===e.pointerId)gesture=null;});
+
+    function moveTag(p,hit,dx,dy){
+      const {width:W,height:H}=canvas,w=W*.13;
+      const x=clamp(hit.cx+dx,w*.67,W-w*.67);
+      const y=clamp(hit.cy+dy,w*1.25,H-w*.9);
+      p.offsets.hangingTag={x:(x-hit.home.x)/W,y:(y-hit.home.y)/H};
+      paintNow();
+    }
+    const tagControl=ui.plTagDrag;
+    let tagDrag=null;
+    function saveTagPosition(){persist();refreshThumbs();later('post-thumb',saveThumb,400);}
+    tagControl.addEventListener('pointerdown',e=>{
+      const post=cur(),hit=lastP?.tagHit;
+      if(!post||!hit||!e.isPrimary||e.button!==0) return;
+      tagDrag={post,hit,id:e.pointerId,point:canvasPoint(e),moved:false};
+      tagControl.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    tagControl.addEventListener('pointermove',e=>{
+      const drag=tagDrag;
+      if(!drag||drag.id!==e.pointerId||drag.post!==cur()) return;
+      const pt=canvasPoint(e),dx=pt.x-drag.point.x,dy=pt.y-drag.point.y;
+      if(!drag.moved&&Math.hypot(dx,dy)<4*pt.s) return;
+      drag.moved=true;
+      moveTag(drag.post,drag.hit,dx,dy);
+    });
+    tagControl.addEventListener('lostpointercapture',e=>{
+      if(tagDrag?.id!==e.pointerId) return;
+      if(tagDrag.moved) saveTagPosition();
+      tagDrag=null;
+    });
+    tagControl.addEventListener('keydown',e=>{
+      const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+      const p=cur(),hit=lastP?.tagHit;
+      if(!delta||!p||!hit) return;
+      e.preventDefault();
+      moveTag(p,hit,delta[0]*canvas.width*.02,delta[1]*canvas.height*.02);
+      saveTagPosition();
+    });
 
     /* ----- exportação ----- */
     function exportBlob(){
