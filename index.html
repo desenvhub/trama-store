@@ -265,6 +265,10 @@
   .pl-templates{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;}
   .pl-tpl{flex:0 0 auto;width:112px;display:grid;gap:5px;justify-items:center;padding:6px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;scroll-snap-align:start;font:500 12px 'Jost',sans-serif;}
   .pl-tpl[hidden]{display:none;}
+  .pl-chips{display:flex;gap:6px;flex-wrap:wrap;}
+  .pl-chip{padding:6px 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:500 12px 'Jost',sans-serif;cursor:pointer;}
+  .pl-chip[hidden]{display:none;}
+  .pl-chip[aria-pressed=true]{border-color:var(--bronze);background:var(--bronze-light);}
   .pl-tpl canvas{width:100%;height:auto;border-radius:6px;display:block;background:var(--paper-deep);}
   .pl-tpl.sel{border-color:var(--bronze);box-shadow:0 0 0 2px var(--bronze-light);}
   .pl-fields{display:grid;gap:10px;}
@@ -2923,9 +2927,7 @@
           </nav>
           <div class="card pl-editor">
             <h2 id="plModelsSection" tabindex="-1">1. Modelo</h2>
-            <label class="pl-field">Filtrar modelos
-              <select id="plCategory"><option value="all">Todos</option><option value="used">Mais usados</option><option value="sell">Vender</option><option value="show">Mostrar peças</option><option value="interact">Interagir</option><option value="message">Mensagens</option></select>
-            </label>
+            <div class="pl-field"><span>Filtrar modelos</span><div class="pl-chips" id="plChips" role="group" aria-label="Filtrar modelos"></div><select id="plCategory" hidden><option value="all">Todos</option><option value="used">Mais usados</option><option value="sell">Vender</option><option value="show">Mostrar peças</option><option value="interact">Interagir</option><option value="message">Mensagens</option><option value="xmas">Natal</option><option value="newyear">Ano Novo</option><option value="dates">Datas</option><option value="occ" hidden>Da época</option></select></div>
             <div class="pl-templates" id="plTemplates" role="group" aria-label="Modelos de postagem"></div>
 
             <h2>2. Textos <button type="button" id="plResetText" class="pl-link">Restaurar</button></h2>
@@ -3262,6 +3264,12 @@
       terracota: {name:'Terracota', stops:['#e9bd9f','#d29574','#a86446'], ink:'#2a1710', accent:'#4e2415', soft:'#3a2016', dark:false, paper:'#f3dcc9', glow:'rgba(255,225,200,.45)', shade:'rgba(80,30,15,.24)'},
       cafe:      {name:'Café',      stops:['#46372b','#2c2219','#150f0b'], ink:'#f6ead9', accent:'#dbb78c', soft:'#d9c7ae', dark:true,  paper:'#4a3b2c', glow:'rgba(255,220,180,.13)', shade:'rgba(0,0,0,.35)'}
     };
+    Object.assign(BASES,{
+      champanhe: {name:'Champanhe',stops:['#fbf3dc','#efdcae','#d9bc80'], ink:'#2d2212', accent:'#7d5a1e', soft:'#4a3b22', dark:false, paper:'#fffaea', glow:'rgba(255,248,220,.6)', shade:'rgba(130,95,30,.16)'},
+      vinho:     {name:'Vinho',    stops:['#6b2a33','#4a1a22','#2a0d12'], ink:'#fbeee4', accent:'#e2bb85', soft:'#ecd5c4', dark:true,  paper:'#5a2330', glow:'rgba(255,200,170,.14)', shade:'rgba(0,0,0,.38)'},
+      musgo:     {name:'Musgo',    stops:['#46543f','#2f3b2c','#1a231a'], ink:'#f4efe0', accent:'#d9be85', soft:'#dcd8c3', dark:true,  paper:'#3a4835', glow:'rgba(230,230,190,.12)', shade:'rgba(0,0,0,.35)'},
+      noite:     {name:'Noite',    stops:['#26304a','#171d30','#0b0e1a'], ink:'#f3eee2', accent:'#e0c389', soft:'#cfcfd8', dark:true,  paper:'#222a42', glow:'rgba(200,210,255,.12)', shade:'rgba(0,0,0,.4)'}
+    });
     Object.values(BASES).forEach(b=>{b.c1=b.stops[0];b.c2=b.stops[1];b.c3=b.stops[2];});
     const FORMATS = {
       square:   {name:'Feed 1:1',  w:1080, h:1080},
@@ -3271,6 +3279,9 @@
 
     /* ---------- modelos ---------- */
     const F = (k,l,d,f,s,lines,extra)=>Object.assign({k,l,d,f,s,lines:lines||2},extra||{});
+    /* ano da virada: de julho em diante, o "próximo" ano (ex.: dez/2026 → 2027) */
+    const NY = (d=>d.getMonth()>=6?d.getFullYear()+1:d.getFullYear())(new Date());
+    const DIAS_VIRADA = Math.round((new Date(NY,0,1,12)-(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),12))(new Date()))/864e5);
     const TEMPLATES = [
       {id:'mensagem',name:'Mensagem da loja',engine:'message',max:0,fields:[
         F('title','Título','Um bom look começa com você.','serif',78,3),
@@ -3343,6 +3354,94 @@
         F('title','Título','Looks da virada','serif',84,2),
         F('script','Destaque manuscrito','para celebrar','script',112,2),
         F('sub','Frase de apoio','Encontre seu look para a noite de Ano Novo.','sans',39,3)]},
+      /* ----- felicitações: Natal ----- */
+      {id:'natal_feliz',name:'Feliz Natal',engine:'felicita',deco:'natal',style:'moldura',max:1,accent:'#8b453c',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','TRAMA STORE','caps',27,1),
+        F('title','Título','Feliz Natal','serif',110,2),
+        F('script','Destaque manuscrito','com muito amor','script',128,2),
+        F('sub','Mensagem','Que a magia desta data traga paz, carinho e união para o seu lar.','sans',40,4)]},
+      {id:'natal_festas',name:'Boas Festas',engine:'felicita',deco:'natal',style:'cartao',max:1,accent:'#8b453c',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','NATAL TRAMA','caps',26,1),
+        F('title','Título','Boas Festas','serif',108,2),
+        F('script','Destaque manuscrito','cheias de amor','script',126,2),
+        F('sub','Mensagem','Gratidão por caminhar com a gente. Que a ceia seja farta e o coração, leve.','sans',38,4)]},
+      {id:'natal_foto',name:'Feliz Natal com foto',engine:'overlay',pos:'center',max:1,mid:['kicker','script','~','sub'],fields:[
+        F('kicker','Chamada','NATAL TRAMA','caps',28,1),
+        F('script','Destaque manuscrito','Feliz Natal!','script',190,2),
+        F('sub','Mensagem','Que seu dia seja cheio de luz, estilo e momentos especiais.','sans',42,3)]},
+      {id:'natal_frase',name:'Mensagem de Natal',engine:'frase',max:1,fields:[
+        F('quote','Mensagem','Que o Natal renove a esperança\ne aqueça o coração de todos nós.','serif',76,5,{multi:true}),
+        F('sub','Assinatura','— FELIZ NATAL · TRAMA STORE','caps',24,1)]},
+      /* ----- felicitações: Ano Novo ----- */
+      {id:'ano_feliz',name:'Feliz Ano Novo',engine:'felicita',deco:'ano',style:'moldura',max:1,accent:'#9a7138',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','TRAMA STORE','caps',27,1),
+        F('title','Título','Feliz Ano Novo','serif',100,2),
+        F('script','Destaque manuscrito','que '+NY+' seja incrível','script',118,2),
+        F('sub','Mensagem','Que a virada traga novos começos, conquistas e muito estilo.','sans',40,4)]},
+      {id:'ano_ano',name:'Feliz '+NY,engine:'felicita',deco:'ano',style:'cartao',max:1,accent:'#9a7138',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','A VIRADA CHEGOU','caps',26,1),
+        F('title','Título','Feliz '+NY,'serif',132,1),
+        F('script','Destaque manuscrito','novas histórias, novos looks','script',108,2),
+        F('sub','Mensagem','Obrigado por escolher a Trama em cada momento.','sans',38,3)]},
+      {id:'ano_foto',name:'Feliz Ano Novo com foto',engine:'overlay',pos:'center',max:1,mid:['kicker','script','~','sub'],fields:[
+        F('kicker','Chamada','FELIZ ANO NOVO','caps',28,1),
+        F('script','Destaque manuscrito','Feliz '+NY+'!','script',190,2),
+        F('sub','Mensagem','Que seja um ano leve, elegante e cheio de estilo.','sans',42,3)]},
+      {id:'ano_gratidao',name:'Gratidão pelo ano',engine:'felicita',deco:'ano',style:'cartao',max:1,accent:'#9a7138',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','GRATIDÃO','caps',26,1),
+        F('title','Título','Gratidão por '+(NY-1),'serif',96,2),
+        F('script','Destaque manuscrito','foi lindo caminhar com você','script',104,2),
+        F('sub','Mensagem','Cada cliente, cada look e cada mensagem tornaram este ano especial. Que venha '+NY+'!','sans',38,4)]},
+      {id:'ano_frase',name:'Mensagem de Ano Novo',engine:'frase',max:1,fields:[
+        F('quote','Mensagem','Que '+NY+' chegue leve,\ncheio de estilo e boas novidades.','serif',76,5,{multi:true}),
+        F('sub','Assinatura','— FELIZ ANO NOVO · TRAMA STORE','caps',24,1)]},
+      /* ----- avisos e promoção de fim de ano ----- */
+      {id:'natal_prazo',name:'Prazo de pedidos',engine:'felicita',deco:'natal',style:'cartao',max:1,accent:'#8b453c',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','AVISO IMPORTANTE','caps',26,1),
+        F('title','Título','Peça até dia 18','serif',104,2),
+        F('script','Destaque manuscrito','e receba antes do Natal','script',112,2),
+        F('sub','Mensagem','Garanta seu look para a ceia. Pedidos pelo catálogo ou pelo WhatsApp.','sans',38,4)]},
+      {id:'promo_fimano',name:'Promoção de fim de ano',engine:'split',max:2,side:'right',mid:['kicker:accent','script','big:accent','~','sub'],fields:[
+        F('kicker','Chamada','OFERTAS DE FIM DE ANO','caps',26,1),
+        F('script','Destaque manuscrito','Ofertas','script',150,2),
+        F('big','Desconto','20% OFF','serif',100,1),
+        F('sub','Frase de apoio','Presentes e looks para fechar o ano com estilo.','sans',38,3)]},
+      {id:'ano_contagem',name:'Contagem da virada',engine:'felicita',deco:'ano',style:'cartao',max:1,accent:'#9a7138',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','CONTAGEM REGRESSIVA','caps',26,1),
+        F('title','Título',DIAS_VIRADA===1?'Falta 1 dia':(DIAS_VIRADA>1&&DIAS_VIRADA<=60?'Faltam '+DIAS_VIRADA+' dias':'É hoje!'),'serif',116,2),
+        F('script','Destaque manuscrito','para a virada','script',124,2),
+        F('sub','Mensagem','Já escolheu o look para a noite de Ano Novo?','sans',40,3)]},
+      /* ----- datas comemorativas ----- */
+      {id:'dia_maes',name:'Dia das Mães',engine:'felicita',deco:'flor',style:'cartao',max:1,accent:'#9a4a5a',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','TRAMA STORE','caps',26,1),
+        F('title','Título','Feliz Dia das Mães','serif',100,2),
+        F('script','Destaque manuscrito','com todo carinho','script',124,2),
+        F('sub','Mensagem','Para quem nos inspira, cuida e ama todos os dias.','sans',40,3)]},
+      {id:'dia_namorados',name:'Dia dos Namorados',engine:'felicita',deco:'amor',style:'cartao',max:1,accent:'#9a4a5a',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','TRAMA STORE','caps',26,1),
+        F('title','Título','Feliz Dia dos Namorados','serif',92,2),
+        F('script','Destaque manuscrito','com amor e estilo','script',120,2),
+        F('sub','Mensagem','Escolha o presente ou o look perfeito para celebrar.','sans',40,3)]},
+      {id:'dia_pais',name:'Dia dos Pais',engine:'felicita',deco:'geral',style:'cartao',max:1,accent:'#5b4a36',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','TRAMA STORE','caps',26,1),
+        F('title','Título','Feliz Dia dos Pais','serif',100,2),
+        F('script','Destaque manuscrito','com carinho','script',124,2),
+        F('sub','Mensagem','Um presente com estilo para quem sempre esteve ao seu lado.','sans',40,3)]},
+      {id:'dia_mulher',name:'Dia da Mulher',engine:'felicita',deco:'flor',style:'moldura',max:1,accent:'#9a4a5a',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','8 DE MARÇO','caps',26,1),
+        F('title','Título','Feliz Dia da Mulher','serif',100,2),
+        F('script','Destaque manuscrito','toda força, todo estilo','script',116,2),
+        F('sub','Mensagem','Celebrar você é celebrar quem faz a diferença.','sans',40,3)]},
+      {id:'dia_cliente',name:'Dia do Cliente',engine:'felicita',deco:'geral',style:'moldura',max:1,accent:'#8a6a47',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','15 DE SETEMBRO','caps',26,1),
+        F('title','Título','Feliz Dia do Cliente','serif',100,2),
+        F('script','Destaque manuscrito','obrigado por estar aqui','script',116,2),
+        F('sub','Mensagem','Você é a razão de cada coleção que criamos.','sans',40,3)]},
+      {id:'black_friday',name:'Black Friday',engine:'felicita',deco:'sale',style:'cartao',max:1,accent:'#8a6a47',mid:['kicker:accent','title','script','~','sub'],fields:[
+        F('kicker','Chamada','TRAMA STORE','caps',26,1),
+        F('title','Título','Black Friday','serif',112,2),
+        F('script','Destaque manuscrito','ofertas especiais','script',124,2),
+        F('sub','Mensagem','Peças selecionadas com descontos por tempo limitado.','sans',40,3)]},
       {id:'boasemana', name:'Boa semana', engine:'overlay', pos:'center', max:1, mid:['kicker','script','~','sub'], fields:[
         F('kicker','Chamada','BOA SEMANA','caps',28,1),
         F('script','Destaque manuscrito','Boa semana!','script',180,2),
@@ -3361,6 +3460,57 @@
         F('insta','Instagram','Instagram @tramastore_','sans',34,2)]}
     ];
     const TPL = Object.fromEntries(TEMPLATES.map(t=>[t.id,t]));
+
+    /* ---------- legendas prontas por modelo ---------- */
+    const TAGS = '#tramastore #modafeminina #lojaonline';
+    const CAPTIONS = {
+      natal_feliz:'🎄 Feliz Natal! Que esta data traga paz, carinho e união para o seu lar.\n\nGratidão por fazer parte da nossa história.\n\n#natal #feliznatal '+TAGS,
+      natal_festas:'✨ Boas Festas! Que a ceia seja farta e o coração, leve.\n\nObrigado por caminhar com a Trama Store neste ano.\n\n#boasfestas #natal '+TAGS,
+      natal_foto:'🎄 Feliz Natal! Que seu dia seja cheio de luz, estilo e momentos especiais.\n\n#feliznatal #natal '+TAGS,
+      natal_frase:'🎄 Que o Natal renove a esperança e aqueça o coração de todos nós.\n\n#feliznatal '+TAGS,
+      natal_prazo:'📦 Atenção ao prazo de Natal! Faça seu pedido até a data indicada para receber a tempo da ceia.\n\nTire dúvidas pelo WhatsApp.\n\n#natal #presentedenatal '+TAGS,
+      natal:'🎄 Looks de Natal selecionados para a ceia em família.\n\n#natal #lookdenatal '+TAGS,
+      promo_fimano:'🎁 Ofertas de fim de ano na Trama Store! Presentes e looks para fechar o ano com estilo.\n\nAproveite enquanto durar o estoque.\n\n#promocao #fimdeano '+TAGS,
+      ano_feliz:'🥂 Feliz Ano Novo! Que a virada traga novos começos, conquistas e muito estilo.\n\n#feliznovo #anonovo '+TAGS,
+      ano_ano:'🥂 Feliz '+NY+'! Novas histórias, novos looks.\n\nObrigado por escolher a Trama em cada momento.\n\n#feliz'+NY+' #anonovo '+TAGS,
+      ano_foto:'🥂 Feliz '+NY+'! Que seja um ano leve, elegante e cheio de estilo.\n\n#anonovo '+TAGS,
+      ano_gratidao:'🤍 Gratidão por '+(NY-1)+'! Cada cliente, cada look e cada mensagem tornaram este ano especial.\n\nQue venha '+NY+'!\n\n#gratidao #anonovo '+TAGS,
+      ano_frase:'🥂 Que '+NY+' chegue leve, cheio de estilo e boas novidades.\n\n#anonovo '+TAGS,
+      ano_contagem:'⏳ A contagem regressiva começou! Já escolheu o look para a noite de Ano Novo?\n\n#reveillon #lookdereveillon '+TAGS,
+      ano_novo:'🥂 Looks para a virada! Encontre o seu para a noite de Ano Novo.\n\n#reveillon #lookdereveillon '+TAGS,
+      dia_maes:'🌸 Feliz Dia das Mães! Para quem nos inspira, cuida e ama todos os dias.\n\nEscolha o presente ideal no nosso catálogo.\n\n#diadasmaes #presentedemae '+TAGS,
+      dia_namorados:'❤️ Feliz Dia dos Namorados! Escolha o presente ou o look perfeito para celebrar.\n\n#diadosnamorados '+TAGS,
+      dia_pais:'🤎 Feliz Dia dos Pais! Um presente com estilo para quem sempre esteve ao seu lado.\n\n#diadospais #presentedepai '+TAGS,
+      dia_mulher:'🌷 Feliz Dia da Mulher! Toda força, todo estilo.\n\n#diadamulher '+TAGS,
+      dia_cliente:'🤍 Feliz Dia do Cliente! Você é a razão de cada coleção que criamos.\n\nObrigado por estar aqui.\n\n#diadocliente '+TAGS,
+      black_friday:'🖤 Black Friday na Trama Store! Peças selecionadas com descontos por tempo limitado.\n\n#blackfriday #promocao '+TAGS
+    };
+
+    /* ---------- datas comemorativas: sugestão automática por data ---------- */
+    const nthWeekday=(y,m,wd,n)=>{const f=new Date(y,m,1,12);return new Date(y,m,1+(wd-f.getDay()+7)%7+(n-1)*7,12);};
+    const OCCASIONS = [
+      {id:'natal',name:'Natal',date:y=>new Date(y,11,24,12),before:6,after:1,base:'vinho',lead:'natal',
+        tpls:['natal_feliz','natal_festas','natal_foto','natal_frase','natal_prazo','natal','promo_fimano'],
+        auto:['natal_prazo','natal_feliz','natal_festas','natal_frase']},
+      {id:'ano',name:'Ano Novo',date:y=>new Date(y,11,31,12),before:5,after:1,base:'champanhe',lead:'ano_novo',
+        tpls:['ano_feliz','ano_ano','ano_foto','ano_gratidao','ano_frase','ano_contagem','ano_novo','promo_fimano'],
+        auto:['ano_contagem','ano_gratidao','ano_feliz','ano_ano','ano_frase']},
+      {id:'mulher',name:'Dia da Mulher',date:y=>new Date(y,2,8,12),before:2,after:0,base:'rose',tpls:['dia_mulher'],auto:['dia_mulher']},
+      {id:'maes',name:'Dia das Mães',date:y=>nthWeekday(y,4,0,2),before:7,after:0,base:'rose',tpls:['dia_maes'],auto:['dia_maes']},
+      {id:'namorados',name:'Dia dos Namorados',date:y=>new Date(y,5,12,12),before:7,after:0,base:'rose',tpls:['dia_namorados'],auto:['dia_namorados']},
+      {id:'pais',name:'Dia dos Pais',date:y=>nthWeekday(y,7,0,2),before:7,after:0,base:'cafe',tpls:['dia_pais'],auto:['dia_pais']},
+      {id:'cliente',name:'Dia do Cliente',date:y=>new Date(y,8,15,12),before:2,after:0,base:'marfim',tpls:['dia_cliente'],auto:['dia_cliente']},
+      {id:'black',name:'Black Friday',date:y=>nthWeekday(y,10,5,4),before:7,after:2,base:'cafe',tpls:['black_friday','promo'],auto:['black_friday']}
+    ];
+    function occasionFor(iso){
+      if(!/^\d{4}-\d\d-\d\d$/.test(iso||'')) return null;
+      const [y,m,d]=iso.split('-').map(Number),day=new Date(y,m-1,d,12);
+      for(const o of OCCASIONS) for(const yr of [y-1,y]){
+        const diff=Math.round((day-o.date(yr))/864e5);
+        if(diff>=-o.before&&diff<=o.after) return o;
+      }
+      return null;
+    }
 
     /* ---------- fontes ---------- */
     let scriptOK = true;
@@ -3382,7 +3532,7 @@
     const TEXT_COLORS={'#2b1f18':'Café','#8a5f3f':'Bronze','#bd765b':'Terracota','#f6ead9':'Creme','#ffffff':'Branco','#161210':'Preto'};
     const validTextColor=color=>typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color);
     const textColor=(P,key,fallback)=>validTextColor(P.d.textStyles?.[key]?.color)?P.d.textStyles[key].color:fallback;
-    const lineH = f => ['allura','dancing','vibes'].includes(f)?1.1:f==='script' ? (scriptOK?.78:1.02) : f==='serif' ? 1.1 : f==='caps' ? 1.2 : 1.24;
+    const lineH = f => ['allura','dancing','vibes'].includes(f)?1.1:f==='script' ? (scriptOK?.78:.64) : f==='serif' ? 1.1 : f==='caps' ? 1.2 : 1.24;
 
     /* ---------- estado ---------- */
     const uid = ()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -4049,6 +4199,66 @@
       column(P,W/2,W-245,top+photoH+gap,bottom,logo,midItems(P),[]);
     };
 
+    /* cartão de felicitações (Natal / Ano Novo): moldura ou cartão, foto opcional em arco */
+    ENGINES.felicita = function(P){
+      const {c,W,H}=P,t=P.tpl,card=t.style==='cartao',has=P.d.photos.length>0;
+      const accent=P.th.dark?P.th.accent:(t.accent||P.th.accent);
+      P.th={...P.th,accent};
+      const top=P.safeTop+58,bottom=H-P.safeBottom-58;
+      const flake=(x,y,r)=>{
+        c.beginPath();
+        for(let a=0;a<3;a++){const q=a*Math.PI/3;c.moveTo(x-Math.cos(q)*r,y-Math.sin(q)*r);c.lineTo(x+Math.cos(q)*r,y+Math.sin(q)*r);}
+        c.stroke();c.beginPath();c.arc(x,y,r*.14,0,Math.PI*2);c.fill();
+      };
+      const burst=(x,y,r)=>{
+        for(let a=0;a<12;a++){
+          const q=a*Math.PI/6,r1=a%2?r*.68:r;
+          c.beginPath();c.moveTo(x+Math.cos(q)*r*.3,y+Math.sin(q)*r*.3);c.lineTo(x+Math.cos(q)*r1,y+Math.sin(q)*r1);c.stroke();
+          c.beginPath();c.arc(x+Math.cos(q)*(r1+r*.15),y+Math.sin(q)*(r1+r*.15),Math.max(1.5,r*.05),0,Math.PI*2);c.fill();
+        }
+      };
+      const spark=(x,y,r)=>{c.beginPath();c.moveTo(x-r,y);c.lineTo(x+r,y);c.moveTo(x,y-r);c.lineTo(x,y+r);c.stroke();};
+      const dot=(x,y,r)=>{c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill();};
+      let x0=0,y0=0,x1=W,y1=H;
+      if(card){
+        const m=58;x0=m;y0=top-14;x1=W-m;y1=bottom+14;
+        c.save();c.shadowColor='rgba(60,30,10,.2)';c.shadowBlur=44;c.shadowOffsetY=14;
+        rr(c,x0,y0,x1-x0,y1-y0,34);c.fillStyle=P.th.paper;c.fill();c.restore();
+        c.save();c.strokeStyle=accent;c.lineWidth=2;c.globalAlpha=.6;
+        rr(c,x0+18,y0+18,x1-x0-36,y1-y0-36,24);c.stroke();
+        rr(c,x0+28,y0+28,x1-x0-56,y1-y0-56,18);c.globalAlpha=.3;c.stroke();c.restore();
+      }else{
+        c.save();c.strokeStyle=accent;c.lineWidth=2;c.globalAlpha=.58;rr(c,38,38,W-76,H-76,30);c.stroke();c.restore();
+      }
+      /* decoração da data */
+      c.save();c.strokeStyle=accent;c.fillStyle=accent;c.lineWidth=3;c.lineCap='round';c.globalAlpha=.8;
+      const pts=card
+        ?[[x0+84,y0+86,28],[x1-84,y0+90,22],[x0+78,y1-88,22],[x1-84,y1-84,28]]
+        :[[W*.13,H*.1,30],[W*.87,H*.11,24],[W*.1,H*.5,17],[W*.91,H*.52,22],[W*.14,H*.89,26],[W*.86,H*.88,18]];
+      const flor=(x,y,r)=>{
+        for(let a=0;a<5;a++){const q=a*2*Math.PI/5-Math.PI/2;c.beginPath();c.arc(x+Math.cos(q)*r*.5,y+Math.sin(q)*r*.5,r*.4,0,Math.PI*2);c.stroke();}
+        c.beginPath();c.arc(x,y,r*.14,0,Math.PI*2);c.fill();
+      };
+      const amor=(x,y,r)=>{heartPath(c,x,y,r*1.3);c.stroke();};
+      const rombo=(x,y,r)=>{c.beginPath();c.moveTo(x,y-r);c.lineTo(x+r*.7,y);c.lineTo(x,y+r);c.lineTo(x-r*.7,y);c.closePath();c.stroke();};
+      const main={natal:flake,ano:burst,flor,amor,sale:rombo,geral:spark}[t.deco]||spark;
+      pts.forEach(([x,y,r],i)=>{ if(i%2) spark(x,y,r*1.2); else main(x,y,r*(t.deco==='ano'?1.65:1.5)); });
+      c.globalAlpha=.45;
+      [[.22,.07,5],[.78,.075,4],[.06,.3,4],[.94,.32,5],[.08,.7,5],[.93,.72,4],[.24,.94,4],[.76,.93,5]].forEach(([x,y,r])=>dot(W*x,H*y,r));
+      c.restore();
+      /* conteúdo */
+      const mid=midItems(P);
+      const cw=W-(card?330:260),ctop=top+(card?34:0),cbot=bottom-(card?34:0);
+      if(has){
+        const aw=P.story?500:300,ah=aw*1.25,r={x:(W-aw)/2,y:ctop,w:aw,h:ah};
+        slot(P,0,r,{path:cc=>archPath(cc,r.x,r.y,r.w,r.h,22)});
+        c.save();archPath(c,r.x-10,r.y-10,r.w+20,r.h+20,30);c.strokeStyle=accent;c.globalAlpha=.5;c.lineWidth=2;c.stroke();c.restore();
+        column(P,W/2,cw,r.y+ah+34,cbot,[],mid,[{t:'logo',w:170,mono:true}]);
+      }else{
+        column(P,W/2,cw,ctop,cbot,[{t:'logo',w:P.story?260:220}],mid,[{t:'heart',w:220,s:36}]);
+      }
+    };
+
     ENGINES.colecao = function(P){
       const {c,W,H,th}=P,n=P.n,w=W-120;
       const top=flow(P,[{t:'logo',w:P.story?130:100,mono:true},{t:'text',f:P.field('title'),c:'ink',gb:10},{t:'text',f:P.field('script'),c:'ink',gb:0}],w,1);
@@ -4267,7 +4477,8 @@
     function createPost(date,tplId,extra){
       const used=new Set(postsOn(date).map(p=>p.tpl));
       const order=['essencia','mural','detalhes','destaque','novidades','estilo','elegancia','redes','promo','colecao','polaroid','look','boasemana','dicas','frase','contato'];
-      const tpl=tplId||order.find(t=>!used.has(t))||'essencia';
+      const occ=occasionFor(date);
+      const tpl=tplId||(occ&&occ.auto.find(t=>!used.has(t)))||order.find(t=>!used.has(t))||'essencia';
       const p=blankPost(Object.assign({date,tpl,base:state.prefs.base,format:'story'},extra||{}));
       state.posts.push(p);state.sel.day=date;state.sel.id=p.id;persist(true);
       if(!extra) renderAll();
@@ -4276,12 +4487,44 @@
 
     /* ----- editor ----- */
     const modelGroups={
-      sell:['promo','destaque','colecao','novidades','contato'],
+      sell:['promo','destaque','colecao','novidades','contato','promo_fimano','black_friday'],
       show:['essencia','detalhes','elegancia','mural','polaroid','look','estilo','colecao','novidades','natal','ano_novo'],
       interact:['batalha','dicas','redes'],
-      message:['mensagem','frase','boasemana','contato','estilo']
+      message:['mensagem','frase','boasemana','contato','estilo','natal_feliz','natal_festas','natal_foto','natal_frase','ano_feliz','ano_ano','ano_foto','ano_gratidao','ano_frase','dia_maes','dia_namorados','dia_pais','dia_mulher','dia_cliente'],
+      xmas:['natal_feliz','natal_festas','natal_foto','natal_frase','natal_prazo','natal','promo_fimano'],
+      newyear:['ano_feliz','ano_ano','ano_foto','ano_gratidao','ano_frase','ano_contagem','ano_novo','promo_fimano'],
+      dates:['dia_maes','dia_namorados','dia_pais','dia_mulher','dia_cliente','black_friday'],
+      occ:[]
     };
+    function activeOccasion(){
+      const p=cur(),today=toISO(new Date());
+      return (p&&occasionFor(p.date))||occasionFor(today);
+    }
+    const CHIP_ORDER=['occ','used','all','sell','show','interact','message','dates','xmas','newyear'];
+    function updateChips(){
+      const occ=activeOccasion();
+      if(!ui.plChips) return;
+      ui.plChips.querySelectorAll('.pl-chip').forEach(ch=>{
+        const k=ch.dataset.cat;
+        if(k==='occ'){ch.hidden=!occ;if(occ)ch.textContent='⭐ '+occ.name;}
+        ch.setAttribute('aria-pressed',String(ui.plCategory.value===k));
+      });
+    }
+    function buildChips(){
+      ui.plChips=document.getElementById('plChips');
+      if(!ui.plChips) return;
+      ui.plChips.replaceChildren();
+      const labels=Object.fromEntries(Array.from(ui.plCategory.options,o=>[o.value,o.textContent]));
+      CHIP_ORDER.filter(k=>labels[k]).forEach(k=>{
+        ui.plChips.appendChild(el('button',{type:'button',class:'pl-chip','data-cat':k,text:labels[k],onclick:()=>{
+          ui.plCategory.value=k;filterModels();ui.plTemplates.scrollLeft=0;
+        }}));
+      });
+      updateChips();
+    }
     function filterModels(){
+      const occ=activeOccasion();modelGroups.occ=occ?occ.tpls:[];
+      if(ui.plCategory.value==='occ'&&!occ) ui.plCategory.value='all';
       const category=ui.plCategory.value;
       const counts=new Map();
       state.posts.forEach(p=>counts.set(p.tpl,(counts.get(p.tpl)||0)+1));
@@ -4292,6 +4535,7 @@
       for(const id of order)ui.plTemplates.appendChild(buttons.get(id));
       ui.plTemplates.querySelector('.pl-note')?.remove();
       if(!order.length)ui.plTemplates.appendChild(el('p',{class:'pl-note',text:'Os modelos mais usados aparecem aqui conforme você cria postagens.'}));
+      updateChips();
     }
     ui.plCategory.addEventListener('change',()=>{filterModels();ui.plTemplates.scrollLeft=0;});
     function buildTemplates(){
@@ -4305,6 +4549,7 @@
         }},cv,el('span',{text:t.name}));
         ui.plTemplates.appendChild(b);
       });
+      buildChips();
     }
     function buildFields(p){
       const t=TPL[p.tpl];ui.plFields.replaceChildren();fieldInputs={};
@@ -4399,10 +4644,14 @@
           validPrice(card)?'💳 '+money.format(Number(card))+' no cartão':''];
         lines.push(block.filter(Boolean).join('\n'));
       }
+      if(!lines.length&&CAPTIONS[post.tpl]){
+        const link2=link||'';
+        return CAPTIONS[post.tpl].replace(/\n\n(#[^\n]*)$/,'\n\nConfira as peças no catálogo da Trama Store:\n'+link2+'\n\n$1');
+      }
       if(!lines.length){
         for(const field of TPL[post.tpl].fields){
           if(!['title','question','script','caption'].includes(field.k)) continue;
-          const headline=String(post.texts[field.k]??field.d).replace(/{w+}/g,'').trim();
+          const headline=String(post.texts[field.k]??field.d).replace(/\{\w+\}/g,'').trim();
           if(headline){lines.push(headline);break;}
         }
       }
@@ -4847,7 +5096,16 @@
         ['Escolhas simples, looks que funcionam.','Vista o que faz sentido para você.']
       ];
       let fallback=0;
+      let occN=0;
       return availableDays.map(({iso,offset})=>{
+        const occ=occasionFor(iso);
+        if(occ){
+          if(occ.lead&&!occN&&pool.length){
+            occN++;
+            return {iso,tpl:occ.lead,base:occ.base,photos:pool.splice(0,3).map(id=>({k:'c',id,i:0,fx:.5,fy:.35}))};
+          }
+          return {iso,tpl:occ.auto[occN++%occ.auto.length],base:occ.base,photos:[]};
+        }
         const [tpl,wanted]=plan[offset];
         const count=tpl==='mural' && pool.length<2 ? 0 : wanted;
         const ids=pool.splice(0,count);
@@ -4867,8 +5125,8 @@
       const suggestions=buildWeekSuggestions(days,pieces,usedIds);
       if(!suggestions.length){showToast('Nenhum dia livre para sugerir nesta semana.');return;}
       let first=null;
-      for(const {iso,tpl,photos,texts} of suggestions){
-        const p=createPost(iso,tpl,{photos,...(texts?{texts}:{})});
+      for(const {iso,tpl,photos,texts,base} of suggestions){
+        const p=createPost(iso,tpl,{photos,...(texts?{texts}:{}),...(base?{base}:{})});
         first ||= p;
       }
       state.sel.day=first.date;state.sel.id=first.id;persist(true);renderAll();
