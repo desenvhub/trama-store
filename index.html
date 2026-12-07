@@ -2950,6 +2950,7 @@
                   <textarea id="plAiIdea" class="input" rows="2" maxlength="600" placeholder="Ex.: Natal, tons de vinho e dourado, luzes desfocadas ao fundo"></textarea>
                 </label>
                 <label class="pl-field">3. Frase da arte <input id="plAiTitle" class="input" type="text" maxlength="120" placeholder="Ex.: Seu look para a ceia de Natal"></label>
+                <label class="pl-field"><span><input type="checkbox" id="plAiIntegrate"> Integrar as peças ao cenário</span><span class="pl-note">Recorta o fundo das fotos no aparelho para a arte, preservando os arquivos originais.</span></label>
                 <p id="plAiStatus" class="pl-ai-status" role="status" aria-live="polite" aria-atomic="true">Escolha o clima, escreva a frase e selecione as fotos. Não precisa escolher modelo.</p>
                 <div class="pl-actions">
                   <button type="button" id="plAiGenerate" class="btn btn-primary">Gerar cenário</button>
@@ -4547,8 +4548,17 @@
         const pad=Math.round(W*.05),refs=R.photos.map((im,i)=>({im,i})).filter(({im})=>im);
         const gy=topH+(title?pad*.2:0),gh=H-botH-gy-pad*.4,bd=Math.max(3,Math.round(W*.0045));
         const tilt=[-2.2,1.8,-1.2,2.4,-1.8,1.4];
-        artPhotoGrid(W-2*pad,gh,refs.length,-pad*.12).forEach((r,j)=>{
+        artPhotoGrid(W-2*pad,gh,refs.length,R.integrated?pad*.12:-pad*.12).forEach((r,j)=>{
           const {i}=refs[j],x=r.x+pad,y=r.y+gy,cx=x+r.w/2,cy=y+r.h/2,ang=refs.length>1?tilt[j%6]*Math.PI/180:0;
+          if(R.integrated){
+            const im=refs[j].im,scale=Math.min(r.w/im.naturalWidth,r.h/im.naturalHeight);
+            const w=im.naturalWidth*scale,h=im.naturalHeight*scale;
+            c.save();
+            c.shadowColor='rgba(22,12,6,.38)';c.shadowBlur=W*.015;c.shadowOffsetY=W*.008;
+            slot(P,i,{x:cx-w/2,y:y+r.h-h,w,h},{lockShape:true});
+            c.restore();
+            return;
+          }
           c.save();c.translate(cx,cy);c.rotate(ang);c.translate(-cx,-cy);
           c.save();c.shadowColor='rgba(0,0,0,.45)';c.shadowBlur=W*.05;c.shadowOffsetY=W*.02;
           rr(c,x,y,r.w,r.h,6);c.fillStyle='#fffaf3';c.fill();c.restore();
@@ -4949,6 +4959,7 @@
     function fillEditor(){
       const p=cur();if(!p) return;
       const t=TPL[p.tpl];
+      $('plAiIntegrate').checked=Boolean(p.aiIntegrate);
       if(ui.plAiIdea.dataset.post!==p.id){
         ui.plAiIdea.dataset.post=p.id;
         ui.plAiIdea.value=p.aiIdea||'';
@@ -5125,6 +5136,11 @@
       p.aiTitle=ui.plAiTitle.value;
       persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,400);
     });
+    $('plAiIntegrate').addEventListener('change',()=>{
+      const p=cur();if(!p)return;
+      p.aiIntegrate=$('plAiIntegrate').checked;
+      persist();loadScene();
+    });
     ui.plAiIdea.addEventListener('input',()=>{
       const p=cur();if(p){p.aiIdea=ui.plAiIdea.value;persist();}
     });
@@ -5294,6 +5310,25 @@
         scriptOK=r[r.length-1].length>0;
       }catch(_){}
     }
+    const sceneCutouts=new Map();
+    async function cutoutForScene(im,src){
+      if(sceneCutouts.has(src))return sceneCutouts.get(src);
+      const work=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight));
+      work.width=Math.max(1,Math.round(im.naturalWidth*scale));
+      work.height=Math.max(1,Math.round(im.naturalHeight*scale));
+      work.getContext('2d').drawImage(im,0,0,work.width,work.height);
+      const mod=await loadBgRemovalLib();
+      const blob=await (mod.removeBackground||mod.default)(work.toDataURL('image/png'),{
+        model:'medium',output:{format:'image/png'}
+      });
+      const url=URL.createObjectURL(blob);
+      try{
+        const result=await loadImage(url);
+        if(sceneCutouts.size>=12)sceneCutouts.delete(sceneCutouts.keys().next().value);
+        sceneCutouts.set(src,result);
+        return result;
+      }finally{URL.revokeObjectURL(url);}
+    }
     async function loadScene(){
       const p=cur();if(!p) return;
       const v=++sceneVersion;
@@ -5306,11 +5341,26 @@
         p.aiArtwork&&!(p.aiUnified&&p.photos.length)&&unifiedImageIsCurrent(p)?galleryURL(p.aiArtwork).then(url=>url?loadImage(url).catch(()=>null):null):null
       ]);
       if(v!==sceneVersion) return;
-      scene={id:p.id,photos:imgs,tok:tokensFor(p),background,artwork};
+      let photos=imgs,integrated=false,cutoutMessage='';
+      if(background&&p.aiIntegrate&&imgs.some(Boolean)){
+        const cutouts=imgs.slice(),indices=imgs.flatMap((im,i)=>im?[i]:[]);
+        try{
+          for(const [step,i] of indices.entries()){
+            ui.plStatus.textContent='Integrando foto '+(step+1)+' de '+indices.length+' ao cenário…';
+            cutouts[i]=await cutoutForScene(imgs[i],refs[i].src);
+            if(v!==sceneVersion)return;
+          }
+          photos=cutouts;integrated=true;
+        }catch(_){
+          if(v!==sceneVersion)return;
+          cutoutMessage='Não foi possível recortar as fotos neste aparelho. A prévia usa as fotos com fundo.';
+        }
+      }
+      scene={id:p.id,photos,tok:tokensFor(p),background,artwork,integrated};
       const aiS=usesAiScene(p);
       const missing=(aiS||usesArtPhotoGrid(p))?p.photos.map((_,i)=>i).filter(i=>!imgs[i]):artwork?[]:missingPhotoSlots(p,imgs);
       const minimum=aiS?(p.photos.length?'':'Adicione ao menos 1 foto para a arte com IA.'):(artwork||usesArtPhotoGrid(p)?'':photoMinimumMessage(p,imgs));
-      ui.plStatus.textContent=minimum||(missing.length?'Revise '+photoLabel(missing)+' na seção Fotos antes de baixar.':'');
+      ui.plStatus.textContent=minimum||cutoutMessage||(missing.length?'Revise '+photoLabel(missing)+' na seção Fotos antes de baixar.':'');
       paintNow();refreshThumbs();later('post-thumb',saveThumb,400);
       ui.plDownload.disabled=!!minimum;ui.plQuickDownload.disabled=!!minimum;ui.plShare.disabled=!canShare||!!minimum;
     }
@@ -5319,7 +5369,7 @@
       context.setTransform(1,0,0,1,0,0);
       context.clearRect(0,0,format.w,format.h);
       return drawScene(context,format.w,format.h,post,
-        {photos:scene.photos,tok:scene.tok,background:scene.background,artwork:scene.artwork,active:mode==='edit'?activeKey:null},mode);
+        {photos:scene.photos,tok:scene.tok,background:scene.background,artwork:scene.artwork,integrated:scene.integrated,active:mode==='edit'?activeKey:null},mode);
     }
     ui.plFinalPreview.addEventListener('change',paintNow);
     function paintNow(){
@@ -5350,7 +5400,7 @@
         try{
           const q=Object.assign({},p);
           if(id===p.tpl){const f=FORMATS[p.format]||FORMATS.square,s=132/f.w;cv.width=132;cv.height=Math.round(f.h*s);const c=cv.getContext('2d');c.setTransform(s,0,0,s,0,0);
-            drawScene(c,f.w,f.h,p,{photos:scene.photos,tok:scene.tok,background:scene.background,artwork:scene.artwork},'thumb');}
+            drawScene(c,f.w,f.h,p,{photos:scene.photos,tok:scene.tok,background:scene.background,artwork:scene.artwork,integrated:scene.integrated},'thumb');}
           else renderTo(cv,132,q,id);
         }catch(_){}
       });
