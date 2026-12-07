@@ -2940,7 +2940,7 @@
                   <textarea id="plAiIdea" class="input" rows="3" maxlength="1000" placeholder="Ex.: Story de Natal com as peças selecionadas, fundo creme e luz dourada"></textarea>
                 </label>
                 <label class="pl-field">Texto da arte
-                  <input id="plAiTitle" class="input" type="text" maxlength="76" placeholder="Ex.: Seu look para a ceia">
+                  <input id="plAiTitle" class="input" type="text" placeholder="Ex.: Seu look para a ceia">
                 </label>
                 <p id="plAiStatus" class="pl-ai-status" role="status" aria-live="polite" aria-atomic="true">Conecte sua conta, descreva a arte e toque em Gerar arte.</p>
                 <div class="pl-actions">
@@ -3794,7 +3794,7 @@
     function slot(P,i,r,o){
       o=o||{};
       const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i];
-      if(ph)r=photoFrame(r,ref?.shape);
+      if(ph&&!o.lockShape)r=photoFrame(r,ref?.shape);
       c.save();
       if(o.path&&(!ph||!ref?.shape||ref.shape==='auto')) o.path(c); else rr(c,r.x,r.y,r.w,r.h,o.r||0);
       c.clip();
@@ -4490,28 +4490,39 @@
         return {x:(w-items*width-(items-1)*gap)/2+col*(width+gap),y:row*(height+gap),w:width,h:height};
       });
     }
+    function usesArtPhotoGrid(post){
+      return post.aiPhotoGrid||Boolean(post.aiArtwork&&post.photos.length);
+    }
+    function fitArtHeadline(c,text,maxWidth,maxHeight,startSize){
+      let lines,size=startSize;
+      do{
+        c.font=FONT.serif(size);
+        lines=wrap(c,text,maxWidth);
+        if(lines.every(line=>c.measureText(line).width<=maxWidth)&&lines.length*size*1.12<=maxHeight)break;
+        size--;
+      }while(size>1);
+      return {lines,size,lineHeight:size*1.12};
+    }
     function drawScene(c,W,H,d,R,mode){
       const P=makeP(c,W,H,d,R,mode);
-      if(R.artwork||d.aiPhotoGrid){
+      const grid=usesArtPhotoGrid(d);
+      if(R.artwork||grid){
         const title=(d.aiTitle??'Seu estilo, sua essência').trim();
-        const footerH=Math.round(H*(title?.24:.18));
+        const footerH=Math.round(H*(title?(title.length>95?.25:.22):.16));
         const footerTop=H-footerH;
         c.save();c.beginPath();c.rect(0,0,W,footerTop);c.clip();
         paintBg(P);
-        if(R.artwork){
+        if(R.artwork&&(!grid||d.aiBackdrop)){
           const {sx,sy,sw,sh}=coverRect(R.artwork,W,H,.5,.5);
           c.drawImage(R.artwork,sx,sy,sw,sh,0,0,W,H);
+          if(grid){c.fillStyle='#f6ecdfd9';c.fillRect(0,0,W,footerTop);}
         }
-        if(d.aiPhotoGrid){
+        if(grid){
           const refs=R.photos.map((im,i)=>({im,i})).filter(({im})=>im);
           const pad=Math.round(W*.043),top=P.story?90:pad;
           artPhotoGrid(W-2*pad,footerTop-top-pad,refs.length,pad*.3).forEach((r,j)=>{
-            const {im,i}=refs[j],x=r.x+pad,y=r.y+top;
-            c.fillStyle='#fffbf5';rr(c,x,y,r.w,r.h,14);c.fill();
-            const inset=9,scale=Math.min((r.w-inset*2)/im.naturalWidth,(r.h-inset*2)/im.naturalHeight);
-            const w=im.naturalWidth*scale,h=im.naturalHeight*scale;
-            c.drawImage(im,x+(r.w-w)/2,y+(r.h-h)/2,w,h);
-            P.photoHits.push({i,x,y,w:r.w,h:r.h,has:true,ovx:0,ovy:0});
+            const {i}=refs[j],x=r.x+pad,y=r.y+top;
+            slot(P,i,{x,y,w:r.w,h:r.h},{r:14,lockShape:true});
           });
         }
         c.restore();
@@ -4522,12 +4533,11 @@
         const bh=bw*brand.height/brand.width;
         if(title){
           c.fillStyle='#2b1f18';c.textAlign='center';c.textBaseline='middle';
-          let size=Math.round(W*.057),lines;
-          do{c.font=FONT.serif(size);lines=wrap(c,title,W*.85);if(lines.length<=2)break;size-=2;}while(size>22);
-          const lh=size*1.13;
-          const top=footerTop+Math.max(32,(usable-bh-lines.length*lh-16)/2);
-          lines.forEach((line,i)=>c.fillText(line,W/2,top+(i+.5)*lh,W*.85));
-          c.drawImage(brand,(W-bw)/2,top+lines.length*lh+16,bw,bh);
+          const {lines,size,lineHeight}=fitArtHeadline(c,title,W*.84,Math.max(24,usable-bh-54),Math.round(W*.055));
+          c.font=FONT.serif(size);
+          const top=footerTop+Math.max(26,(usable-bh-lines.length*lineHeight-14)/2);
+          lines.forEach((line,i)=>c.fillText(line,W/2,top+(i+.5)*lineHeight,W*.84));
+          c.drawImage(brand,(W-bw)/2,top+lines.length*lineHeight+14,bw,bh);
         }else{
           c.drawImage(brand,(W-bw)/2,footerTop+(usable-bh)/2,bw,bh);
         }
@@ -5058,7 +5068,7 @@
     });
     ui.plAiRemove.addEventListener('click',()=>{
       const p=cur();if(!p)return;
-      delete p.aiArtwork;delete p.aiBackground;delete p.aiPhotoGrid;ui.plAiRemove.hidden=true;persist(true);loadScene();
+      delete p.aiArtwork;delete p.aiBackground;delete p.aiPhotoGrid;delete p.aiBackdrop;ui.plAiRemove.hidden=true;persist(true);loadScene();
     });
     const polliApi='https://gen.pollinations.ai';
     const polliAuth='https://enter.pollinations.ai';
@@ -5113,7 +5123,7 @@
       if(scene?.id!==p.id||p.photos.some((_,i)=>!scene.photos[i])){
         ui.plAiStatus.textContent='Aguarde o carregamento das fotos selecionadas.';return;
       }
-      if(!p.aiPhotoGrid)delete p.aiArtwork;
+      if(!p.aiPhotoGrid){delete p.aiArtwork;delete p.aiBackdrop;}
       p.aiPhotoGrid=true;persist(true);
       ui.plAiRemove.hidden=false;await loadScene();
       if(cur()===p){ui.plAiStatus.textContent='Arte montada com todas as suas fotos.';ui.plCanvas.scrollIntoView({block:'start',behavior:'smooth'});}
@@ -5168,6 +5178,7 @@
         const buffer=Uint8Array.from(atob(image),char=>char.charCodeAt(0));
         p.aiArtwork=await importFile(new File([buffer],'Arte criada com IA.png',{type:'image/png'}));
         p.aiPhotoGrid=withPhotos;
+        p.aiBackdrop=withPhotos;
         persist(true);
         if(cur()===p){
           ui.plAiRemove.hidden=false;await loadScene();
@@ -5200,8 +5211,8 @@
       ]);
       if(v!==sceneVersion) return;
       scene={id:p.id,photos:imgs,tok:tokensFor(p),background,artwork};
-      const missing=p.aiPhotoGrid?p.photos.map((_,i)=>i).filter(i=>!imgs[i]):artwork?[]:missingPhotoSlots(p,imgs);
-      const minimum=artwork||p.aiPhotoGrid?'':photoMinimumMessage(p,imgs);
+      const missing=usesArtPhotoGrid(p)?p.photos.map((_,i)=>i).filter(i=>!imgs[i]):artwork?[]:missingPhotoSlots(p,imgs);
+      const minimum=artwork||usesArtPhotoGrid(p)?'':photoMinimumMessage(p,imgs);
       ui.plStatus.textContent=minimum||(missing.length?'Revise '+photoLabel(missing)+' na seção Fotos antes de baixar.':'');
       paintNow();refreshThumbs();later('post-thumb',saveThumb,400);
       ui.plDownload.disabled=!!minimum;ui.plQuickDownload.disabled=!!minimum;ui.plShare.disabled=!canShare||!!minimum;
@@ -5396,7 +5407,7 @@
     }
     function canExportPhotos(){
       const p=cur();if(!p||scene?.id!==p.id)return false;
-      if(p.aiPhotoGrid){
+      if(usesArtPhotoGrid(p)){
         const missing=p.photos.map((_,i)=>i).filter(i=>!scene.photos[i]);
         if(missing.length){ui.plAiStatus.textContent='Revise '+photoLabel(missing)+' antes de baixar.';return false;}
         return true;
