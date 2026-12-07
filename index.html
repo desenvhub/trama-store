@@ -2943,10 +2943,10 @@
 
         <div class="pl-workspace" id="plWorkspace" hidden>
           <div class="pl-ai-top">
-            <button type="button" id="plAiOpen" class="pl-ai-btn" aria-expanded="false" aria-controls="plAiPanel"><span style="font-size:22px">✨</span><span>Criar cenário com IA<small>Suas fotos originais ficam intactas</small></span></button>
+            <button type="button" id="plAiOpen" class="pl-ai-btn" aria-expanded="false" aria-controls="plAiPanel"><span style="font-size:22px">✨</span><span>Criar arte com IA<small>Suas fotos originais ficam intactas</small></span></button>
             <div id="plAiPanel" class="pl-ai-panel" hidden>
                 <div><strong>1. Escolha o clima</strong><div class="pl-ai-styles" id="plAiStyles" role="group" aria-label="Estilo do cenário"></div></div>
-                <label class="pl-field">2. Detalhes do cenário (opcional)
+                <label class="pl-field">2. Descreva a arte (fotos, cores e composição)
                   <textarea id="plAiIdea" class="input" rows="2" maxlength="600" placeholder="Ex.: Natal, tons de vinho e dourado, luzes desfocadas ao fundo"></textarea>
                 </label>
                 <label class="pl-field">3. Frase da arte <input id="plAiTitle" class="input" type="text" maxlength="120" placeholder="Ex.: Seu look para a ceia de Natal"></label>
@@ -2954,9 +2954,9 @@
                 <label class="pl-field"><span><input type="checkbox" id="plAiNeutral"> Usar fundo neutro de estúdio</span><span class="pl-note">Oculta o cenário gerado e mantém a composição com as fotos e o texto.</span></label>
                 <p id="plAiStatus" class="pl-ai-status" role="status" aria-live="polite" aria-atomic="true">Escolha o clima, escreva a frase e selecione as fotos. Não precisa escolher modelo.</p>
                 <div class="pl-actions">
-                  <button type="button" id="plAiGenerate" class="btn btn-primary">Gerar cenário</button>
+                  <button type="button" id="plAiGenerate" class="btn btn-primary">Criar arte com IA</button>
                   <button type="button" id="plPolliConnect" class="btn btn-secondary">Conectar à Pollinations</button>
-                  <button type="button" id="plAiRemove" class="btn btn-secondary" hidden>Remover cenário</button>
+                  <button type="button" id="plAiRemove" class="btn btn-secondary" hidden>Remover composição</button>
                   <label class="btn btn-secondary pl-import">Usar minha imagem <input type="file" id="plAiFile" accept="image/*" hidden></label>
                   <button type="button" id="plAiCompose" class="btn btn-secondary" hidden>Montar</button>
                 </div>
@@ -4500,14 +4500,35 @@
         return {x:(w-items*width-(items-1)*gap)/2+col*(width+gap),y:row*(height+gap),w:width,h:height};
       });
     }
-    const usesAiScene=post=>Boolean(post.aiBackground);
+    function artPlan(raw,count,format){
+      const boxes=raw?.photos;
+      if(!Array.isArray(boxes)||boxes.length!==count||
+        new Set(boxes.map(b=>b?.i)).size!==count||boxes.some(b=>!b||
+        !Number.isInteger(b.i)||b.i<1||b.i>count||
+        ![b.x,b.y,b.w,b.h].every(Number.isFinite)||b.x<0||b.y<0||b.w<10||b.h<10||b.x+b.w>100||b.y+b.h>100))
+        throw Error('A IA retornou posições inválidas. Tente criar a arte novamente.');
+      for(const [i,a] of boxes.entries()){
+        for(const b of boxes.slice(i+1)){
+          const overlap=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*
+            Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+          if(overlap>Math.min(a.w*a.h,b.w*b.h)*.4)throw Error('A IA sobrepôs demais as fotos. Tente criar outro plano.');
+        }
+      }
+      const color=(value,fallback)=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value:fallback;
+      return {format,photos:boxes.map(({i,x,y,w,h})=>({i,x,y,w,h})),base:color(raw.base,'#fcf2e8'),
+        accent:color(raw.accent,'#a66e57'),secondary:color(raw.secondary,'#ead4c1'),
+        detail:['arcos','formas','linhas'].includes(raw.detail)?raw.detail:'limpo',
+        align:['left','center','right'].includes(raw.align)?raw.align:'center',
+        font:raw.font==='sans'?'sans':'serif',rounded:raw.rounded===true};
+    }
+    const usesAiScene=post=>Boolean(post.aiBackground||post.aiPlan);
     function usesArtPhotoGrid(post){
       return post.aiPhotoGrid||(!post.aiUnified&&Boolean(post.aiArtwork&&post.photos.length));
     }
-    function fitArtHeadline(c,text,maxWidth,maxHeight,startSize){
+    function fitArtHeadline(c,text,maxWidth,maxHeight,startSize,font=FONT.serif){
       let lines,size=startSize;
       do{
-        c.font=FONT.serif(size);
+        c.font=font(size);
         lines=wrap(c,text,maxWidth);
         if(lines.every(line=>c.measureText(line).width<=maxWidth)&&lines.length*size*1.12<=maxHeight)break;
         size--;
@@ -4522,7 +4543,43 @@
     }
     function drawScene(c,W,H,d,R,mode){
       const P=makeP(c,W,H,d,R,mode);
-      if((R.background&&usesAiScene(d))||d.aiNeutral){
+      const plan=d.aiPlan;
+      if(plan?.format===d.format&&plan.photos.length===d.photos.length){
+        const pad=W*.05,top=H*(P.story?.09:.04),photoTop=H*.24,photoH=H*.59,photoW=W-2*pad;
+        const bg=c.createLinearGradient(0,0,W,H);
+        bg.addColorStop(0,d.aiNeutral?'#fff9f0':plan.base);bg.addColorStop(1,d.aiNeutral?'#cfb199':plan.secondary);
+        c.fillStyle=bg;c.fillRect(0,0,W,H);
+        c.save();c.globalAlpha=.35;c.fillStyle=plan.accent;c.strokeStyle=plan.accent;c.lineWidth=W*.005;
+        for(const [x,y] of [[0,0],[W,H]]){
+          c.beginPath();
+          if(plan.detail==='linhas'){
+            const sign=x?-1:1;
+            c.moveTo(x,y+sign*H*.2);c.quadraticCurveTo(x+sign*W*.12,y+sign*H*.03,x+sign*W*.28,y);
+            c.stroke();
+          }else if(plan.detail!=='limpo'){
+            c.arc(x,y,W*.24,0,Math.PI*2);
+            if(plan.detail==='arcos')c.stroke();else c.fill();
+          }
+        }
+        c.restore();
+        const title=(d.aiTitle??'Seu estilo, sua essência').trim();
+        const rgb=plan.base.slice(1).match(/../g).map(v=>parseInt(v,16));
+        const ink=!d.aiNeutral&&.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]<128?'#fff8ef':'#291a14';
+        if(title){
+          const font=FONT[plan.font],x={left:pad,center:W/2,right:W-pad}[plan.align];
+          const {lines,size,lineHeight}=fitArtHeadline(c,title,photoW,photoTop-top-W*.03,Math.round(W*.08),font);
+          c.save();c.font=font(size);c.fillStyle=ink;c.textAlign=plan.align;c.textBaseline='middle';
+          lines.forEach((line,i)=>c.fillText(line,x,top+(i+.5)*lineHeight,photoW));c.restore();
+        }
+        for(const {i,x,y,w,h} of plan.photos){
+          const r={x:pad+photoW*x/100,y:photoTop+photoH*y/100,w:photoW*w/100,h:photoH*h/100};
+          slot(P,i-1,r,{r:plan.rounded?Math.min(r.w,r.h)*.08:0,lockShape:true});
+        }
+        const brand=tint('logo',ink),bw=W*.16,bh=bw*brand.height/brand.width;
+        c.drawImage(brand,(W-bw)/2,H*.897-bh/2,bw,bh);
+        return P;
+      }
+      if((R.background&&usesAiScene(d))||d.aiNeutral||d.aiPlan){
         const bg=d.aiNeutral?null:R.background,crop=bg?coverRect(bg,W,H,.5,.5):null;
         if(bg){
           c.drawImage(bg,crop.sx,crop.sy,crop.sw,crop.sh,0,0,W,H);
@@ -4974,7 +5031,7 @@
         ui.plAiTitle.value=p.aiTitle??'Seu estilo, sua essência';
         ui.plAiStatus.textContent=polliToken()?'Conta conectada. Descreva a arte e toque em Gerar arte.':'Conecte sua conta, descreva a arte e toque em Gerar arte.';
       }
-      ui.plAiRemove.hidden=!(p.aiBackground||p.aiArtwork||p.aiPhotoGrid);
+      ui.plAiRemove.hidden=!(p.aiPlan||p.aiBackground||p.aiArtwork||p.aiPhotoGrid||p.aiNeutral);
       if(builtFor!==p.id+'|'+p.tpl) buildFields(p);
       syncFieldValues(p);
       ui.plTemplates.querySelectorAll('.pl-tpl').forEach(b=>b.classList.toggle('sel',b.dataset.id===p.tpl));
@@ -5160,6 +5217,7 @@
     async function applyArtBackground(post,file){
       if(!/^image\/(png|jpeg|webp|avif)$/.test(file.type)||file.size>24*1024*1024)throw new Error('image');
       post.aiBackground=await importFile(file);
+      delete post.aiPlan;
       post.aiScene=true;post.logo=true;
       persist(true);
       if(cur()===post){ui.plLogo.checked=true;ui.plAiRemove.hidden=false;await loadScene();}
@@ -5173,7 +5231,7 @@
     });
     ui.plAiRemove.addEventListener('click',()=>{
       const p=cur();if(!p)return;
-      delete p.aiScene;delete p.aiArtwork;delete p.aiBackground;delete p.aiPhotoGrid;delete p.aiBackdrop;delete p.aiUnified;delete p.aiReferenceSignature;ui.plAiRemove.hidden=true;persist(true);loadScene();
+      delete p.aiPlan;delete p.aiNeutral;$('plAiNeutral').checked=false;delete p.aiScene;delete p.aiArtwork;delete p.aiBackground;delete p.aiPhotoGrid;delete p.aiBackdrop;delete p.aiUnified;delete p.aiReferenceSignature;ui.plAiRemove.hidden=true;persist(true);loadScene();
     });
     const AI_STYLES={boutique:{l:'Boutique elegante',p:'interior de boutique sofisticada, parede de linho creme, luz dourada de fim de tarde, mármore claro, plantas e velas nas bordas'},
       natal:{l:'Natal',p:'ambiente natalino elegante, tons vinho, dourado e creme, luzes bokeh desfocadas, pinheiro e galhos decorados nas bordas, mesa de madeira clara'},
@@ -5189,7 +5247,7 @@
     const polliAuth='https://enter.pollinations.ai';
     const polliSession='trama_pollinations_session';
     const polliPending='trama_pollinations_pending';
-    const polliModels=['tongyi-mai/z-image-turbo','black-forest-labs/flux.2-klein-4b','black-forest-labs/flux.2-flex','microsoft/mai-image-2.7-flash'];
+    const polliModels=['openai/gpt-5.4-nano','openai/gpt-oss-20b'];
     const polliCallback=()=>location.origin+location.pathname;
     const randomPolli=()=>crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
 
@@ -5243,19 +5301,6 @@
       ui.plAiRemove.hidden=false;await loadScene();
       if(cur()===p){ui.plAiStatus.textContent='Arte montada com todas as suas fotos.';ui.plCanvas.scrollIntoView({block:'start',behavior:'smooth'});}
     });
-    function pickPolliModel(models){
-      return polliModels.map(name=>models.find(m=>(m.name||m.id)===name)).find(m=>
-        m&&m.paid_only===false&&m.supported_endpoints?.includes('/v1/images/generations'));
-    }
-    function scenePrompt(idea,style){
-      const direction=idea
-        ? idea+(style.p?' Use o clima '+style.l+' como inspiração apenas se for compatível.':'')
-        : style.p;
-      return 'Fotografe um ambiente vazio. Mostre somente arquitetura, superfícies, iluminação e decoração inanimada. '+
-        'Mantenha o centro desocupado. Descrição visual do ambiente: '+direction+
-        ' Nunca inclua pessoas, rostos, silhuetas humanas, manequins, roupas, palavras ou logotipos. '+
-        'Se a descrição mencionar alguém ou alguma peça, use somente os detalhes do local e da decoração.';
-    }
     ui.plAiGenerate.addEventListener('click',async()=>{
       const p=cur(),idea=ui.plAiIdea.value.trim();if(!p)return;
       const style=AI_STYLES[ui.plAiStyles.querySelector('.sel')?.dataset.k]||AI_STYLES.boutique;
@@ -5267,7 +5312,8 @@
       const token=polliToken();
       if(!token){ui.plAiStatus.textContent='Toque em Conectar à Pollinations para autorizar a geração.';return;}
       const headers={Authorization:'Bearer '+token};
-      const format=p.format;
+      const format=p.format,count=p.photos.length;
+      if(!count){ui.plAiStatus.textContent='Selecione pelo menos uma foto.';return;}
       ui.plAiGenerate.disabled=true;
       ui.plAiGenerate.textContent='Verificando créditos…';
       ui.plAiStatus.textContent='Pedido recebido. Verificando os créditos gratuitos…';
@@ -5279,37 +5325,44 @@
         }
         const key=await check.json();
         if(key.questPollenOnly!==true)throw Error('No painel da Pollinations, limite a chave desta conexão ao saldo Quest. A geração fica bloqueada enquanto a chave puder usar saldo pago.');
-        const list=await fetch(polliApi+'/image/models',{headers,signal:AbortSignal.timeout(15000)});
-        if(!list.ok)throw Error('O catálogo de modelos está indisponível.');
-        const models=await list.json();
-        const catalogModels=Array.isArray(models)?models:models.data||[];
-        const model=pickPolliModel(catalogModels);
-        if(!model)throw Error('Nenhum modelo de cenário está disponível no saldo Quest.');
-        const prompt=scenePrompt(idea,style);
-        const size={story:'720x1280',portrait:'800x1000',square:'1024x1024'}[format]||'1024x1024';
-        const fields={prompt,model:model.name||model.id,size,response_format:'b64_json',output_format:'png'};
-        ui.plAiGenerate.textContent='Criando cenário…';
-        ui.plAiStatus.textContent='Criando o cenário (pode levar até 1 min).';
-        const response=await fetch(polliApi+'/v1/images/generations',{
-          method:'POST',headers:{...headers,'Content-Type':'application/json'},
-          body:JSON.stringify(fields),signal:AbortSignal.timeout(180000)
+        const list=await fetch(polliApi+'/text/models',{headers,signal:AbortSignal.timeout(15000)});
+        if(!list.ok)throw Error('Não foi possível consultar os modelos de composição.');
+        const models=await list.json(),catalog=Array.isArray(models)?models:models.data||[];
+        const model=polliModels.find(id=>catalog.some(m=>(m.name===id||m.id===id)&&m.paid_only!==true&&m.supported_endpoints?.includes('/v1/chat/completions')));
+        if(!model)throw Error('Reconecte a Pollinations para autorizar o modelo de composição com saldo Quest.');
+        ui.plAiGenerate.textContent='Planejando a arte…';
+        ui.plAiStatus.textContent='A IA está distribuindo as fotos e escolhendo os detalhes gráficos.';
+        const system='Planeje uma arte coesa para uma loja de roupas. Siga a descrição ao decidir posição, tamanho e hierarquia das fotos, paleta, tipografia e decoração. '+
+          'Retorne apenas JSON com photos (itens i,x,y,w,h), base, accent, secondary (cores #RRGGBB), detail (linhas, arcos, formas ou limpo), '+
+          'align (left, center ou right), font (serif ou sans), rounded (booleano). Use cada índice de foto de 1 à quantidade uma única vez. '+
+          'Cada retângulo usa porcentagens da área de fotos: x,y >= 0, w,h >= 10, x+w e y+h <= 100. Evite sobreposição. '+
+          'Varie o layout quando pedido: por exemplo, uma foto maior em destaque e as restantes menores ao lado. Título e logo ficam fora da área das fotos.';
+        const user=JSON.stringify({descricao:idea,clima:style.p||null,formato:format,quantidade:count,frase:p.aiTitle??'Seu estilo, sua essência'});
+        const response=await fetch(polliApi+'/v1/chat/completions',{
+          method:'POST',headers:{...headers,'Content-Type':'application/json'},signal:AbortSignal.timeout(90000),
+          body:JSON.stringify({model,messages:[{role:'system',content:system},{role:'user',content:user}]})
         });
-        if(response.status===402)throw Error('Créditos Quest insuficientes ou bloqueados nesta conta. Nenhum saldo pago foi usado.');
-        if(!response.ok)throw Error('A Pollinations não conseguiu gerar esta arte.');
-        const {data}=await response.json();
-        const image=data?.[0]?.b64_json;
-        if(!image)throw Error('A Pollinations não retornou uma imagem.');
-        const buffer=Uint8Array.from(atob(image),char=>char.charCodeAt(0));
-        p.aiBackground=await importFile(new File([buffer],'Cenário IA.png',{type:'image/png'}));
-        delete p.aiArtwork;delete p.aiUnified;delete p.aiPhotoGrid;delete p.aiBackdrop;delete p.aiReferenceSignature;p.logo=true;p.aiScene=true;
+        if(response.status===402)throw Error('Créditos Quest insuficientes ou bloqueados nesta conta.');
+        if(response.status===401||response.status===403)throw Error('Desconecte e reconecte a Pollinations para autorizar a composição.');
+        if(!response.ok)throw Error('A Pollinations não conseguiu planejar a arte.');
+        const answer=await response.json();
+        let raw;
+        try{
+          const content=answer.choices?.[0]?.message?.content?.trim()||'';
+          raw=JSON.parse(content.slice(content.indexOf('{'),content.lastIndexOf('}')+1));
+        }catch(_){throw Error('A IA não retornou uma composição válida. Tente novamente.');}
+        const plan=artPlan(raw,count,format);
+        if(p.format!==format||p.photos.length!==count)throw Error('O formato ou a quantidade de fotos mudou. Gere a arte novamente.');
+        p.aiPlan=plan;p.logo=true;
+        delete p.aiBackground;delete p.aiArtwork;delete p.aiUnified;delete p.aiPhotoGrid;delete p.aiBackdrop;delete p.aiReferenceSignature;
         persist(true);
         if(cur()===p){
           ui.plAiRemove.hidden=false;await loadScene();
-          ui.plAiStatus.textContent='Cenário criado! Suas fotos e textos estão por cima. Não gostou? Gere de novo.';
+          ui.plAiStatus.textContent='Arte montada com as fotos originais e a logo da loja.';
           ui.plCanvas.scrollIntoView({block:'start',behavior:'smooth'});
         }
       }catch(err){if(cur()===p)ui.plAiStatus.textContent=err.message||'Não foi possível gerar a arte.';}
-      finally{ui.plAiGenerate.disabled=false;ui.plAiGenerate.textContent='Gerar cenário';}
+      finally{ui.plAiGenerate.disabled=false;ui.plAiGenerate.textContent='Criar arte com IA';}
     });
     /* ----- cena ----- */
     async function loadFonts(){
@@ -5353,7 +5406,7 @@
       ]);
       if(v!==sceneVersion) return;
       let photos=imgs,integrated=false,cutoutMessage='';
-      if((background||p.aiNeutral)&&p.aiIntegrate&&imgs.some(Boolean)){
+      if((background||p.aiNeutral)&&!p.aiPlan&&p.aiIntegrate&&imgs.some(Boolean)){
         const cutouts=imgs.slice(),indices=imgs.flatMap((im,i)=>im?[i]:[]);
         try{
           for(const [step,i] of indices.entries()){
