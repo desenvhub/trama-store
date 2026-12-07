@@ -2939,10 +2939,12 @@
                   <textarea id="plAiIdea" class="input" rows="3" maxlength="1000" placeholder="Ex.: Story de Natal com as peças selecionadas, fundo creme e texto em dourado"></textarea>
                 </label>
                 <div class="pl-actions">
+                  <button type="button" id="plPolliConnect" class="btn btn-secondary">Conectar à Pollinations</button>
                   <button type="button" id="plAiGenerate" class="btn btn-primary">Gerar arte</button>
                   <button type="button" id="plAiRemove" class="btn btn-secondary" hidden>Voltar ao modelo</button>
                   <label class="btn btn-secondary pl-import">Importar fundo <input type="file" id="plAiFile" accept="image/*" hidden></label>
                 </div>
+                <p class="pl-note">A descrição e as fotos escolhidas são enviadas à Pollinations quando você gera. O app usa apenas créditos gratuitos de recompensas. <a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener">Gerenciar conexão</a></p>
                 <p id="plAiStatus" class="pl-note" role="status"></p>
               </div>
             </details>
@@ -4517,7 +4519,7 @@
     ['plPrev','plNext','plWeekLabel','plToday','plAuto','plDays','plDayPosts','plEmpty','plEmptyText','plEmptyNew','plWorkspace',
      'plTemplates','plFields','plResetText','plPhotoCount','plPhotoNote','plSelected','plTabCat','plTabGal','plPaneCat','plPaneGal',
      'plOccBase','plSearch','plCatGrid','plCatMore','plGalGrid','plFiles','plBases','plFormats','plSideWrap','plSide','plToggles','plLogo','plScale','plScaleVal',
-     'plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plZoomValue','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreview','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiGenerate','plAiRemove','plAiFile','plAiStatus','plNextReady','plCategory'
+     'plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plZoomValue','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreview','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiGenerate','plPolliConnect','plAiRemove','plAiFile','plAiStatus','plNextReady','plCategory'
     ].forEach(id=>ui[id]=$(id));
     const canvas=ui.plCanvas,ctx=canvas.getContext('2d');
     ui.plAppearance.open = !window.matchMedia('(max-width:860px)').matches;
@@ -5005,34 +5007,117 @@
       const p=cur();if(!p)return;
       delete p.aiArtwork;delete p.aiBackground;ui.plAiRemove.hidden=true;persist(true);loadScene();
     });
+    const polliApi='https://gen.pollinations.ai';
+    const polliAuth='https://enter.pollinations.ai';
+    const polliSession='trama_pollinations_session';
+    const polliPending='trama_pollinations_pending';
+    const polliModels=['black-forest-labs/flux.2-klein-4b','black-forest-labs/flux.2-flex','microsoft/mai-image-2.7-flash','tongyi-mai/z-image-turbo'];
+    const polliCallback=()=>location.origin+location.pathname;
+    const randomPolli=()=>crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
+
+    function polliToken(){return sessionStorage.getItem(polliSession);}
+    function refreshPolliButton(){
+      ui.plPolliConnect.textContent=polliToken()?'Desconectar Pollinations':'Conectar à Pollinations';
+    }
+    ui.plPolliConnect.addEventListener('click',async()=>{
+      if(polliToken()){sessionStorage.removeItem(polliSession);refreshPolliButton();return;}
+      if(location.protocol!=='https:'||!crypto.subtle){
+        ui.plAiStatus.textContent='Abra a versão do app publicada para conectar à Pollinations.';return;
+      }
+      const verifier=randomPolli(),state=randomPolli(),redirect=polliCallback();
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+      const challenge=btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+      sessionStorage.setItem(polliPending,JSON.stringify({verifier,state,redirect}));
+      const query=new URLSearchParams({response_type:'code',redirect_uri:redirect,state,models:polliModels.join(','),
+        code_challenge:challenge,code_challenge_method:'S256',budget:'1',expiry:'7'});
+      persist(true);
+      location.assign(polliAuth+'/authorize?'+query);
+    });
+    async function completePolliSignIn(){
+      refreshPolliButton();
+      const query=new URLSearchParams(location.search);
+      const saved=sessionStorage.getItem(polliPending);
+      if(!saved||(!query.has('code')&&!query.has('error')))return;
+      sessionStorage.removeItem(polliPending);
+      const {state,redirect,verifier}=JSON.parse(saved);
+      history.replaceState(history.state,'',redirect);
+      if(query.get('state')!==state||!query.has('code'))return;
+      try{
+        const result=await fetch(polliAuth+'/api/oauth/token',{method:'POST',
+          body:new URLSearchParams({grant_type:'authorization_code',code:query.get('code'),redirect_uri:redirect,code_verifier:verifier})});
+        if(!result.ok)throw Error('auth');
+        const {access_token}=await result.json();
+        if(typeof access_token!=='string'||!access_token.startsWith('sk_'))throw Error('auth');
+        sessionStorage.setItem(polliSession,access_token);refreshPolliButton();
+        ui.plAiStatus.textContent='Conta conectada. Use uma autorização limitada ao saldo Quest.';
+      }catch(_){ui.plAiStatus.textContent='Não foi possível conectar à Pollinations. Tente novamente.';}
+    }
+    completePolliSignIn();
+
     async function encodeArtReference(img){
       const cv=document.createElement('canvas'),scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
       cv.width=Math.max(1,Math.round(img.naturalWidth*scale));cv.height=Math.max(1,Math.round(img.naturalHeight*scale));
       cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-      return cv.toDataURL('image/jpeg',.86);
+      return new Promise((resolve,reject)=>cv.toBlob(blob=>blob?resolve(blob):reject(Error('foto')),'image/jpeg',.86));
+    }
+    function pickPolliModel(models,count){
+      const endpoint=count?'/v1/images/edits':'/v1/images/generations';
+      return polliModels.map(name=>models.find(m=>(m.name||m.id)===name)).find(m=>
+        m&&m.paid_only===false&&m.supported_endpoints?.includes(endpoint)&&
+        (!count||count<=(m.max_reference_images??1)));
     }
     ui.plAiGenerate.addEventListener('click',async()=>{
       const p=cur(),idea=ui.plAiIdea.value.trim();if(!p)return;
       if(!idea){ui.plAiStatus.textContent='Descreva a arte que você quer criar.';return;}
+      const token=polliToken();
+      if(!token){ui.plAiStatus.textContent='Toque em Conectar à Pollinations para autorizar a geração.';return;}
       if(p.photos.length&&(scene?.id!==p.id||p.photos.some((_,i)=>!scene.photos[i]))){
         ui.plAiStatus.textContent='Aguarde as fotos selecionadas carregarem e tente novamente.';return;
       }
-      if(location.protocol==='file:'||location.hostname.endsWith('.github.io')){
-        ui.plAiStatus.textContent='O serviço de criação com IA ainda precisa ser ativado para esta versão.';return;
-      }
+      const headers={Authorization:'Bearer '+token};
+      const photos=scene?.id===p.id?scene.photos.slice(0,p.photos.length):[];
+      const format=p.format;
       ui.plAiGenerate.disabled=true;
-      ui.plAiStatus.textContent='Criando a arte…';
+      ui.plAiStatus.textContent='Verificando os créditos gratuitos…';
       try{
-        const photos=p.photos.length?await Promise.all(scene.photos.map(encodeArtReference)):[];
-        const response=await fetch('./api/arte-ia',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({idea,format:p.format,photos}),signal:AbortSignal.timeout(180000)});
-        if(!response.ok)throw new Error('request');
-        const blob=await response.blob();
-        if(blob.type!=='image/png')throw new Error('image');
-        p.aiArtwork=await importFile(new File([blob],'Arte criada com IA.png',{type:blob.type}));
+        const check=await fetch(polliApi+'/account/key',{headers,signal:AbortSignal.timeout(15000)});
+        if(!check.ok){
+          if(check.status===401){sessionStorage.removeItem(polliSession);refreshPolliButton();}
+          throw Error('Não foi possível verificar a conexão. Confira a conta Pollinations.');
+        }
+        const key=await check.json();
+        if(key.questPollenOnly!==true)throw Error('No painel da Pollinations, limite a chave desta conexão ao saldo Quest. A geração fica bloqueada enquanto a chave puder usar saldo pago.');
+        const list=await fetch(polliApi+'/image/models',{headers,signal:AbortSignal.timeout(15000)});
+        if(!list.ok)throw Error('O catálogo de modelos está indisponível.');
+        const models=await list.json();
+        const model=pickPolliModel(Array.isArray(models)?models:models.data||[],photos.length);
+        if(!model)throw Error('Nenhum modelo disponível no saldo Quest aceita esta quantidade de fotos. Tente selecionar menos fotos.');
+        const body=new FormData();
+        const prompt='Crie a arte completa para o Instagram da Trama Store em português do Brasil. Use as fotos de referência mantendo características das peças. Não invente preços. Reserve espaço discreto no centro inferior para a logo oficial, aplicada pelo app. Direção: '+idea;
+        const size={story:'720x1280',portrait:'800x1000',square:'1024x1024'}[format]||'1024x1024';
+        const fields={prompt,model:model.name||model.id,size,response_format:'b64_json',output_format:'png'};
+        const endpoint=photos.length?'/v1/images/edits':'/v1/images/generations';
+        let request;
+        if(photos.length){
+          for(const [name,value] of Object.entries(fields))body.append(name,value);
+          const refs=await Promise.all(photos.map(encodeArtReference));
+          refs.forEach((blob,i)=>body.append('image',blob,'peca-'+(i+1)+'.jpg'));
+          request={headers,body};
+        }else{
+          request={headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(fields)};
+        }
+        ui.plAiStatus.textContent='Criando a arte…';
+        const response=await fetch(polliApi+endpoint,{...request,method:'POST',signal:AbortSignal.timeout(180000)});
+        if(response.status===402)throw Error('Créditos Quest insuficientes ou bloqueados nesta conta. Nenhum saldo pago foi usado.');
+        if(!response.ok)throw Error('A Pollinations não conseguiu gerar esta arte.');
+        const {data}=await response.json();
+        const image=data?.[0]?.b64_json;
+        if(!image)throw Error('A Pollinations não retornou uma imagem.');
+        const buffer=Uint8Array.from(atob(image),char=>char.charCodeAt(0));
+        p.aiArtwork=await importFile(new File([buffer],'Arte criada com IA.png',{type:'image/png'}));
         persist(true);
         if(cur()===p){ui.plAiRemove.hidden=false;await loadScene();ui.plAiStatus.textContent='Arte criada.';}
-      }catch(_){if(cur()===p)ui.plAiStatus.textContent='Não foi possível gerar a arte. Confira se o serviço de IA está ativo e tente novamente.';}
+      }catch(err){if(cur()===p)ui.plAiStatus.textContent=err.message||'Não foi possível gerar a arte.';}
       finally{ui.plAiGenerate.disabled=false;}
     });
     /* ----- cena ----- */
