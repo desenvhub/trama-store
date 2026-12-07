@@ -2951,6 +2951,7 @@
                 </label>
                 <label class="pl-field">3. Frase da arte <input id="plAiTitle" class="input" type="text" maxlength="120" placeholder="Ex.: Seu look para a ceia de Natal"></label>
                 <label class="pl-field"><span><input type="checkbox" id="plAiIntegrate"> Integrar as peças ao cenário</span><span class="pl-note">Recorta o fundo das fotos no aparelho para a arte, preservando os arquivos originais.</span></label>
+                <label class="pl-field"><span><input type="checkbox" id="plAiNeutral"> Usar fundo neutro de estúdio</span><span class="pl-note">Oculta o cenário gerado e mantém a composição com as fotos e o texto.</span></label>
                 <p id="plAiStatus" class="pl-ai-status" role="status" aria-live="polite" aria-atomic="true">Escolha o clima, escreva a frase e selecione as fotos. Não precisa escolher modelo.</p>
                 <div class="pl-actions">
                   <button type="button" id="plAiGenerate" class="btn btn-primary">Gerar cenário</button>
@@ -4521,12 +4522,18 @@
     }
     function drawScene(c,W,H,d,R,mode){
       const P=makeP(c,W,H,d,R,mode);
-      if(R.background&&usesAiScene(d)){
-        const bg=R.background,crop=coverRect(bg,W,H,.5,.5);
-        c.drawImage(bg,crop.sx,crop.sy,crop.sw,crop.sh,0,0,W,H);
+      if((R.background&&usesAiScene(d))||d.aiNeutral){
+        const bg=d.aiNeutral?null:R.background,crop=bg?coverRect(bg,W,H,.5,.5):null;
+        if(bg){
+          c.drawImage(bg,crop.sx,crop.sy,crop.sw,crop.sh,0,0,W,H);
+        }else{
+          const studio=c.createRadialGradient(W*.42,H*.44,W*.12,W*.5,H*.5,Math.max(W,H)*.72);
+          studio.addColorStop(0,'#fff9f0');studio.addColorStop(1,'#cfb199');
+          c.fillStyle=studio;c.fillRect(0,0,W,H);
+        }
         const vg=c.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75);
         vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(20,10,5,.38)');c.fillStyle=vg;c.fillRect(0,0,W,H);
-        const lum=(y0,y1)=>{const t=document.createElement('canvas');t.width=t.height=24;const x=t.getContext('2d');
+        const lum=(y0,y1)=>{if(!bg)return .75;const t=document.createElement('canvas');t.width=t.height=24;const x=t.getContext('2d');
           x.drawImage(bg,crop.sx,crop.sy+crop.sh*y0/H,crop.sw,Math.max(1,crop.sh*(y1-y0)/H),0,0,24,24);
           const a=x.getImageData(0,0,24,24).data;let q=0;for(let i=0;i<a.length;i+=4)q+=.2126*a[i]+.7152*a[i+1]+.0722*a[i+2];return q/(a.length/4)/255;};
         const title=(d.aiTitle??'Seu estilo, sua essência').trim(),story=P.story;
@@ -4960,6 +4967,7 @@
       const p=cur();if(!p) return;
       const t=TPL[p.tpl];
       $('plAiIntegrate').checked=Boolean(p.aiIntegrate);
+      $('plAiNeutral').checked=Boolean(p.aiNeutral);
       if(ui.plAiIdea.dataset.post!==p.id){
         ui.plAiIdea.dataset.post=p.id;
         ui.plAiIdea.value=p.aiIdea||'';
@@ -5136,6 +5144,11 @@
       p.aiTitle=ui.plAiTitle.value;
       persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,400);
     });
+    $('plAiNeutral').addEventListener('change',()=>{
+      const p=cur();if(!p)return;
+      p.aiNeutral=$('plAiNeutral').checked;
+      persist();loadScene();
+    });
     $('plAiIntegrate').addEventListener('change',()=>{
       const p=cur();if(!p)return;
       p.aiIntegrate=$('plAiIntegrate').checked;
@@ -5235,15 +5248,13 @@
         m&&m.paid_only===false&&m.supported_endpoints?.includes('/v1/images/generations'));
     }
     function scenePrompt(idea,style){
-      if(!style.p)return 'Crie apenas o cenário descrito a seguir: '+idea+'\n\nGere somente o ambiente de fundo, sem peças, texto ou logotipos.';
       const direction=idea
-        ? 'Crie o cenário descrito a seguir. Priorize os objetos, as cores e a iluminação solicitados: '+idea+
-          '. Use o clima '+style.l+' apenas como inspiração visual quando for compatível com a descrição.'
-        : 'Crie um cenário de campanha de moda: '+style.p+'.';
-      return [direction,
-        'Fotografia editorial com profundidade e sombras naturais. Preserve uma área de respiro para sobrepor as fotos das peças.',
-        'Gere apenas o ambiente, sem pessoas, roupas, texto, letras, números, logotipos ou marcas-d’água.'
-      ].join(' ');
+        ? idea+(style.p?' Use o clima '+style.l+' como inspiração apenas se for compatível.':'')
+        : style.p;
+      return 'Fotografe um ambiente vazio. Mostre somente arquitetura, superfícies, iluminação e decoração inanimada. '+
+        'Mantenha o centro desocupado. Descrição visual do ambiente: '+direction+
+        ' Nunca inclua pessoas, rostos, silhuetas humanas, manequins, roupas, palavras ou logotipos. '+
+        'Se a descrição mencionar alguém ou alguma peça, use somente os detalhes do local e da decoração.';
     }
     ui.plAiGenerate.addEventListener('click',async()=>{
       const p=cur(),idea=ui.plAiIdea.value.trim();if(!p)return;
@@ -5342,7 +5353,7 @@
       ]);
       if(v!==sceneVersion) return;
       let photos=imgs,integrated=false,cutoutMessage='';
-      if(background&&p.aiIntegrate&&imgs.some(Boolean)){
+      if((background||p.aiNeutral)&&p.aiIntegrate&&imgs.some(Boolean)){
         const cutouts=imgs.slice(),indices=imgs.flatMap((im,i)=>im?[i]:[]);
         try{
           for(const [step,i] of indices.entries()){
@@ -5357,7 +5368,7 @@
         }
       }
       scene={id:p.id,photos,tok:tokensFor(p),background,artwork,integrated};
-      const aiS=usesAiScene(p);
+      const aiS=usesAiScene(p)||p.aiNeutral;
       const missing=(aiS||usesArtPhotoGrid(p))?p.photos.map((_,i)=>i).filter(i=>!imgs[i]):artwork?[]:missingPhotoSlots(p,imgs);
       const minimum=aiS?(p.photos.length?'':'Adicione ao menos 1 foto para a arte com IA.'):(artwork||usesArtPhotoGrid(p)?'':photoMinimumMessage(p,imgs));
       ui.plStatus.textContent=minimum||cutoutMessage||(missing.length?'Revise '+photoLabel(missing)+' na seção Fotos antes de baixar.':'');
