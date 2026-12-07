@@ -3326,6 +3326,16 @@
         F('kicker','Chamada','LOOK DO DIA','caps',26,1),
         F('title','Título','Elegância casual','serif',84,2),
         F('sub','Frase de apoio','Peças que combinam com você.','sans',38,2)]},
+      {id:'natal',name:'Natal',engine:'festas',max:1,accent:'#8b453c',mid:['kicker:accent','title','script','sub'],fields:[
+        F('kicker','Chamada','BOAS FESTAS','caps',27,1),
+        F('title','Título','Feliz Natal','serif',91,2),
+        F('script','Destaque manuscrito','com carinho','script',118,2),
+        F('sub','Frase de apoio','Que o seu Natal seja cheio de afeto e bons encontros.','sans',39,3)]},
+      {id:'ano_novo',name:'Ano Novo',engine:'festas',max:1,accent:'#9a7138',mid:['kicker:accent','title','script','sub'],fields:[
+        F('kicker','Chamada','UM NOVO CAPÍTULO','caps',27,1),
+        F('title','Título','Feliz Ano Novo','serif',84,2),
+        F('script','Destaque manuscrito','novos começos','script',112,2),
+        F('sub','Frase de apoio','Que o ano novo traga bons encontros e muitas razões para celebrar.','sans',39,3)]},
       {id:'boasemana', name:'Boa semana', engine:'overlay', pos:'center', max:1, mid:['kicker','script','~','sub'], fields:[
         F('kicker','Chamada','BOA SEMANA','caps',28,1),
         F('script','Destaque manuscrito','Boa semana!','script',180,2),
@@ -3985,6 +3995,34 @@
       else column(P,W/2,W-180,H*.5,H-64-P.safeBottom,[],mid,[{t:'logo',w:210}]);
     };
 
+    ENGINES.festas = function(P){
+      const {c,W,H}=P;
+      const top=P.safeTop+48,bottom=H-P.safeBottom-48;
+      const accent=P.th.dark?P.th.accent:P.tpl.accent;
+      P.th={...P.th,accent};
+      const hasPhoto=Boolean(P.R.photos[0]);
+      const gap=hasPhoto?26:0;
+      const photoH=hasPhoto?(bottom-top)*(P.story?.44:.39):0;
+      const photoW=hasPhoto?Math.min(W*.68,photoH*.94):0;
+      c.save();
+      c.strokeStyle=accent;c.lineWidth=2;c.globalAlpha=.58;
+      rr(c,38,38,W-76,H-76,30);c.stroke();
+      const stars=[[.12,.18,19],[.87,.19,25],[.09,.48,14],[.9,.55,19],[.15,.81,24],[.85,.83,16]];
+      for(const [x,y,r] of stars){
+        c.beginPath();c.moveTo(W*x-r,H*y);c.lineTo(W*x+r,H*y);
+        c.moveTo(W*x,H*y-r);c.lineTo(W*x,H*y+r);c.stroke();
+      }
+      c.restore();
+      if(hasPhoto){
+        const r={x:(W-photoW)/2,y:top,w:photoW,h:photoH};
+        c.save();c.strokeStyle=accent;c.lineWidth=2;
+        rr(c,r.x-8,r.y-8,r.w+16,r.h+16,24);c.stroke();c.restore();
+        slot(P,0,r,{r:18});
+      }
+      const logo=[{t:'logo',w:hasPhoto?150:205,mono:true}];
+      column(P,W/2,W-245,top+photoH+gap,bottom,logo,midItems(P),[]);
+    };
+
     ENGINES.colecao = function(P){
       const {c,W,H,th}=P,n=P.n,w=W-120;
       const top=flow(P,[{t:'logo',w:P.story?130:100,mono:true},{t:'text',f:P.field('title'),c:'ink',gb:10},{t:'text',f:P.field('script'),c:'ink',gb:0}],w,1);
@@ -4201,7 +4239,7 @@
       sell:['promo','destaque','colecao','novidades','contato'],
       show:['essencia','detalhes','elegancia','mural','polaroid','look','estilo','colecao','novidades'],
       interact:['batalha','dicas','redes'],
-      message:['mensagem','frase','boasemana','contato','estilo']
+      message:['mensagem','frase','boasemana','contato','estilo','natal','ano_novo']
     };
     function filterModels(){
       const category=ui.plCategory.value;
