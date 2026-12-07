@@ -356,6 +356,7 @@
   #plPublished.on{border-color:var(--ok);color:var(--ok);}
   .pl-quick{display:none;}
   .pl-appearance{border-top:1px solid var(--line);padding-top:10px;}
+  .pl-ai-status{margin:0;padding:9px 12px;background:var(--paper-deep);color:var(--ink);border-radius:7px;font-size:14px;}
   .pl-ai-top{grid-column:1/-1;order:-3;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;}
   .pl-appearance summary{cursor:pointer;color:var(--ink);font-weight:600;}
   .pl-appearance-content{display:grid;gap:12px;margin-top:12px;}
@@ -2938,6 +2939,7 @@
                 <label class="pl-field">Descreva a arte que você quer
                   <textarea id="plAiIdea" class="input" rows="3" maxlength="1000" placeholder="Ex.: Story de Natal com as peças selecionadas, fundo creme e texto em dourado"></textarea>
                 </label>
+                <p id="plAiStatus" class="pl-ai-status" role="status" aria-live="polite" aria-atomic="true">Conecte sua conta, descreva a arte e toque em Gerar arte.</p>
                 <div class="pl-actions">
                   <button type="button" id="plPolliConnect" class="btn btn-secondary">Conectar à Pollinations</button>
                   <button type="button" id="plAiGenerate" class="btn btn-primary">Gerar arte</button>
@@ -2945,7 +2947,6 @@
                   <label class="btn btn-secondary pl-import">Importar fundo <input type="file" id="plAiFile" accept="image/*" hidden></label>
                 </div>
                 <p class="pl-note">A descrição e as fotos escolhidas são enviadas à Pollinations quando você gera. O app usa apenas créditos gratuitos de recompensas. <a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener">Gerenciar conexão</a></p>
-                <p id="plAiStatus" class="pl-note" role="status"></p>
               </div>
             </details>
           <nav class="pl-quick" aria-label="Atalhos da postagem">
@@ -4819,7 +4820,7 @@
       if(ui.plAiIdea.dataset.post!==p.id){
         ui.plAiIdea.dataset.post=p.id;
         ui.plAiIdea.value=p.aiIdea||'';
-        ui.plAiStatus.textContent='';
+        ui.plAiStatus.textContent=polliToken()?'Conta conectada. Descreva a arte e toque em Gerar arte.':'Conecte sua conta, descreva a arte e toque em Gerar arte.';
       }
       ui.plAiRemove.hidden=!(p.aiBackground||p.aiArtwork);
       if(builtFor!==p.id+'|'+p.tpl) buildFields(p);
@@ -5068,7 +5069,7 @@
     }
     ui.plAiGenerate.addEventListener('click',async()=>{
       const p=cur(),idea=ui.plAiIdea.value.trim();if(!p)return;
-      if(!idea){ui.plAiStatus.textContent='Descreva a arte que você quer criar.';return;}
+      if(!idea){ui.plAiStatus.textContent='Escreva uma ideia antes de gerar a arte.';ui.plAiIdea.focus();return;}
       const token=polliToken();
       if(!token){ui.plAiStatus.textContent='Toque em Conectar à Pollinations para autorizar a geração.';return;}
       if(p.photos.length&&(scene?.id!==p.id||p.photos.some((_,i)=>!scene.photos[i]))){
@@ -5078,7 +5079,8 @@
       const photos=scene?.id===p.id?scene.photos.slice(0,p.photos.length):[];
       const format=p.format;
       ui.plAiGenerate.disabled=true;
-      ui.plAiStatus.textContent='Verificando os créditos gratuitos…';
+      ui.plAiGenerate.textContent='Verificando créditos…';
+      ui.plAiStatus.textContent='Pedido recebido. Verificando os créditos gratuitos…';
       try{
         const check=await fetch(polliApi+'/account/key',{headers,signal:AbortSignal.timeout(15000)});
         if(!check.ok){
@@ -5106,7 +5108,8 @@
         }else{
           request={headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(fields)};
         }
-        ui.plAiStatus.textContent='Criando a arte…';
+        ui.plAiGenerate.textContent='Criando arte…';
+        ui.plAiStatus.textContent='Criando a arte. A prévia será atualizada quando terminar.';
         const response=await fetch(polliApi+endpoint,{...request,method:'POST',signal:AbortSignal.timeout(180000)});
         if(response.status===402)throw Error('Créditos Quest insuficientes ou bloqueados nesta conta. Nenhum saldo pago foi usado.');
         if(!response.ok)throw Error('A Pollinations não conseguiu gerar esta arte.');
@@ -5116,9 +5119,13 @@
         const buffer=Uint8Array.from(atob(image),char=>char.charCodeAt(0));
         p.aiArtwork=await importFile(new File([buffer],'Arte criada com IA.png',{type:'image/png'}));
         persist(true);
-        if(cur()===p){ui.plAiRemove.hidden=false;await loadScene();ui.plAiStatus.textContent='Arte criada.';}
+        if(cur()===p){
+          ui.plAiRemove.hidden=false;await loadScene();
+          ui.plAiStatus.textContent='Arte criada. Confira a prévia abaixo.';
+          ui.plCanvas.scrollIntoView({block:'start',behavior:'smooth'});
+        }
       }catch(err){if(cur()===p)ui.plAiStatus.textContent=err.message||'Não foi possível gerar a arte.';}
-      finally{ui.plAiGenerate.disabled=false;}
+      finally{ui.plAiGenerate.disabled=false;ui.plAiGenerate.textContent='Gerar arte';}
     });
     /* ----- cena ----- */
     async function loadFonts(){
