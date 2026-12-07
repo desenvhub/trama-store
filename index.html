@@ -356,6 +356,7 @@
   #plPublished.on{border-color:var(--ok);color:var(--ok);}
   .pl-quick{display:none;}
   .pl-appearance{border-top:1px solid var(--line);padding-top:10px;}
+  .pl-ai-top{grid-column:1/-1;order:-3;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;}
   .pl-appearance summary{cursor:pointer;color:var(--ink);font-weight:600;}
   .pl-appearance-content{display:grid;gap:12px;margin-top:12px;}
   .pl-appearance:not([open]) .pl-appearance-content{display:none;}
@@ -2931,6 +2932,20 @@
         </div>
 
         <div class="pl-workspace" id="plWorkspace" hidden>
+          <details class="pl-appearance pl-ai-top">
+              <summary>Criar arte com IA</summary>
+              <div class="pl-appearance-content">
+                <label class="pl-field">Descreva a arte que você quer
+                  <textarea id="plAiIdea" class="input" rows="3" maxlength="1000" placeholder="Ex.: Story de Natal com as peças selecionadas, fundo creme e texto em dourado"></textarea>
+                </label>
+                <div class="pl-actions">
+                  <button type="button" id="plAiGenerate" class="btn btn-primary">Gerar arte</button>
+                  <button type="button" id="plAiRemove" class="btn btn-secondary" hidden>Voltar ao modelo</button>
+                  <label class="btn btn-secondary pl-import">Importar fundo <input type="file" id="plAiFile" accept="image/*" hidden></label>
+                </div>
+                <p id="plAiStatus" class="pl-note" role="status"></p>
+              </div>
+            </details>
           <nav class="pl-quick" aria-label="Atalhos da postagem">
             <button type="button" class="btn btn-secondary" id="plQuickModel">Modelo</button>
             <button type="button" class="btn btn-secondary" id="plQuickPhotos">Fotos</button>
@@ -3003,25 +3018,7 @@
               <button type="button" id="plCloseInline" class="btn btn-secondary">Fechar edição</button>
               <div id="plInlineField" class="pl-fields"></div>
             </section>
-            <details class="pl-appearance">
-              <summary>Criar fundo com IA</summary>
-              <div class="pl-appearance-content">
-                <label class="pl-field">Descreva o fundo e a decoração
-                  <textarea id="plAiIdea" class="input" rows="3" maxlength="1000" placeholder="Ex.: creme, luz suave e detalhes dourados"></textarea>
-                </label>
-                <div class="pl-actions">
-                  <button type="button" id="plAiGenerate" class="btn btn-primary">Gerar fundo</button>
-                  <button type="button" id="plAiRemove" class="btn btn-secondary" hidden>Remover fundo</button>
-                  <label class="btn btn-secondary pl-import">Importar fundo <input type="file" id="plAiFile" accept="image/*" hidden></label>
-                </div>
-                <p id="plAiStatus" class="pl-note" role="status"></p>
-                <details><summary>Conectar serviço de IA</summary>
-                  <label class="pl-field">Endereço HTTPS do serviço
-                    <input type="url" class="input" id="plAiEndpoint">
-                  </label>
-                </details>
-              </div>
-            </details>
+            
             <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Arrastar textos e ajustar fotos com pinça</span></label>
             <p class="pl-note" id="plHint">Toque num texto para editar. Com “arrastar” ligado, mova textos e enquadre as fotos com o dedo ou o mouse.</p>
             <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
@@ -4478,6 +4475,15 @@
     /* ---------- composição completa ---------- */
     function drawScene(c,W,H,d,R,mode){
       const P=makeP(c,W,H,d,R,mode);
+      if(R.artwork){
+        const crop=coverRect(R.artwork,W,H,.5,.5);
+        c.drawImage(R.artwork,crop.sx,crop.sy,crop.sw,crop.sh,0,0,W,H);
+        const brand=tint('logo','#2b1f18'),bw=W*.25,bh=bw*brand.height/brand.width;
+        const x=(W-bw)/2,y=H-bh-(P.story?145:58);
+        rr(c,x-23,y-18,bw+46,bh+36,18);c.fillStyle='#fff8ef';c.fill();
+        c.drawImage(brand,x,y,bw,bh);
+        return P;
+      }
       paintBg(P);
       if(R.background){
         const crop=coverRect(R.background,W,H,.5,.5);
@@ -4511,7 +4517,7 @@
     ['plPrev','plNext','plWeekLabel','plToday','plAuto','plDays','plDayPosts','plEmpty','plEmptyText','plEmptyNew','plWorkspace',
      'plTemplates','plFields','plResetText','plPhotoCount','plPhotoNote','plSelected','plTabCat','plTabGal','plPaneCat','plPaneGal',
      'plOccBase','plSearch','plCatGrid','plCatMore','plGalGrid','plFiles','plBases','plFormats','plSideWrap','plSide','plToggles','plLogo','plScale','plScaleVal',
-     'plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plZoomValue','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreview','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiGenerate','plAiRemove','plAiFile','plAiEndpoint','plAiStatus','plNextReady','plCategory'
+     'plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plZoomValue','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreview','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiGenerate','plAiRemove','plAiFile','plAiStatus','plNextReady','plCategory'
     ].forEach(id=>ui[id]=$(id));
     const canvas=ui.plCanvas,ctx=canvas.getContext('2d');
     ui.plAppearance.open = !window.matchMedia('(max-width:860px)').matches;
@@ -4813,7 +4819,7 @@
         ui.plAiIdea.value=p.aiIdea||'';
         ui.plAiStatus.textContent='';
       }
-      ui.plAiRemove.hidden=!p.aiBackground;
+      ui.plAiRemove.hidden=!(p.aiBackground||p.aiArtwork);
       if(builtFor!==p.id+'|'+p.tpl) buildFields(p);
       syncFieldValues(p);
       ui.plTemplates.querySelectorAll('.pl-tpl').forEach(b=>b.classList.toggle('sel',b.dataset.id===p.tpl));
@@ -4978,10 +4984,6 @@
       ui.plPaneCat.hidden=t!=='cat';ui.plPaneGal.hidden=t!=='gal';
     }
 
-    ui.plAiEndpoint.value=localStorage.getItem('trama_image_endpoint')||'';
-    ui.plAiEndpoint.addEventListener('change',()=>{
-      localStorage.setItem('trama_image_endpoint',ui.plAiEndpoint.value.trim());
-    });
     ui.plAiIdea.addEventListener('input',()=>{
       const p=cur();if(p){p.aiIdea=ui.plAiIdea.value;persist();}
     });
@@ -5001,31 +5003,36 @@
     });
     ui.plAiRemove.addEventListener('click',()=>{
       const p=cur();if(!p)return;
-      delete p.aiBackground;ui.plAiRemove.hidden=true;persist(true);loadScene();
+      delete p.aiArtwork;delete p.aiBackground;ui.plAiRemove.hidden=true;persist(true);loadScene();
     });
+    async function encodeArtReference(img){
+      const cv=document.createElement('canvas'),scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
+      cv.width=Math.max(1,Math.round(img.naturalWidth*scale));cv.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      return cv.toDataURL('image/jpeg',.86);
+    }
     ui.plAiGenerate.addEventListener('click',async()=>{
       const p=cur(),idea=ui.plAiIdea.value.trim();if(!p)return;
-      if(!idea){ui.plAiStatus.textContent='Escreva como você quer o fundo.';return;}
-      let url;
-      try{
-        url=new URL(ui.plAiEndpoint.value.trim());
-        if(url.protocol!=='https:'||url.username||url.password)throw new Error('url');
-      }catch(_){
-        ui.plAiStatus.textContent='Conecte um serviço de geração ou importe um fundo pronto.';
-        return;
+      if(!idea){ui.plAiStatus.textContent='Descreva a arte que você quer criar.';return;}
+      if(p.photos.length&&(scene?.id!==p.id||p.photos.some((_,i)=>!scene.photos[i]))){
+        ui.plAiStatus.textContent='Aguarde as fotos selecionadas carregarem e tente novamente.';return;
       }
-      const format=FORMATS[p.format]||FORMATS.square;
+      if(location.protocol==='file:'||location.hostname.endsWith('.github.io')){
+        ui.plAiStatus.textContent='O serviço de criação com IA ainda precisa ser ativado para esta versão.';return;
+      }
       ui.plAiGenerate.disabled=true;
-      ui.plAiStatus.textContent='Gerando fundo…';
+      ui.plAiStatus.textContent='Criando a arte…';
       try{
-        const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'include',
-          body:JSON.stringify({prompt:idea+' Crie somente um fundo para uma arte de moda da Trama Store. Sem texto, pessoas, roupas ou logotipos. Reserve áreas calmas para fotos e títulos.',width:format.w,height:format.h}),
-          signal:AbortSignal.timeout(120000)});
+        const photos=p.photos.length?await Promise.all(scene.photos.map(encodeArtReference)):[];
+        const response=await fetch('./api/arte-ia',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({idea,format:p.format,photos}),signal:AbortSignal.timeout(180000)});
         if(!response.ok)throw new Error('request');
         const blob=await response.blob();
-        await applyArtBackground(p,new File([blob],'Fundo da Trama Store',{type:blob.type}));
-        if(cur()===p)ui.plAiStatus.textContent='Fundo aplicado.';
-      }catch(_){if(cur()===p)ui.plAiStatus.textContent='Falha na geração. Confira a conexão com o serviço ou importe um fundo.';}
+        if(blob.type!=='image/png')throw new Error('image');
+        p.aiArtwork=await importFile(new File([blob],'Arte criada com IA.png',{type:blob.type}));
+        persist(true);
+        if(cur()===p){ui.plAiRemove.hidden=false;await loadScene();ui.plAiStatus.textContent='Arte criada.';}
+      }catch(_){if(cur()===p)ui.plAiStatus.textContent='Não foi possível gerar a arte. Confira se o serviço de IA está ativo e tente novamente.';}
       finally{ui.plAiGenerate.disabled=false;}
     });
     /* ----- cena ----- */
@@ -5044,14 +5051,15 @@
       ui.plDownload.disabled=true;ui.plQuickDownload.disabled=true;ui.plShare.disabled=true;
       await Promise.all([assetsReady,loadFonts()]);
       const refs=await resolveRefs(p);
-      const [imgs,background]=await Promise.all([
+      const [imgs,background,artwork]=await Promise.all([
         Promise.all(refs.map(r=>r?loadImage(r.src).catch(()=>null):null)),
-        p.aiBackground?galleryURL(p.aiBackground).then(url=>url?loadImage(url).catch(()=>null):null):null
+        p.aiBackground?galleryURL(p.aiBackground).then(url=>url?loadImage(url).catch(()=>null):null):null,
+        p.aiArtwork?galleryURL(p.aiArtwork).then(url=>url?loadImage(url).catch(()=>null):null):null
       ]);
       if(v!==sceneVersion) return;
-      scene={id:p.id,photos:imgs,tok:tokensFor(p),background};
-      const missing=missingPhotoSlots(p,imgs);
-      const minimum=photoMinimumMessage(p,imgs);
+      scene={id:p.id,photos:imgs,tok:tokensFor(p),background,artwork};
+      const missing=artwork?[]:missingPhotoSlots(p,imgs);
+      const minimum=artwork?'':photoMinimumMessage(p,imgs);
       ui.plStatus.textContent=minimum||(missing.length?'Revise '+photoLabel(missing)+' na seção Fotos antes de baixar.':'');
       paintNow();refreshThumbs();later('post-thumb',saveThumb,400);
       ui.plDownload.disabled=!!minimum;ui.plQuickDownload.disabled=!!minimum;ui.plShare.disabled=!canShare||!!minimum;
@@ -5061,7 +5069,7 @@
       context.setTransform(1,0,0,1,0,0);
       context.clearRect(0,0,format.w,format.h);
       return drawScene(context,format.w,format.h,post,
-        {photos:scene.photos,tok:scene.tok,background:scene.background,active:mode==='edit'?activeKey:null},mode);
+        {photos:scene.photos,tok:scene.tok,background:scene.background,artwork:scene.artwork,active:mode==='edit'?activeKey:null},mode);
     }
     ui.plFinalPreview.addEventListener('change',paintNow);
     function paintNow(){
@@ -5092,7 +5100,7 @@
         try{
           const q=Object.assign({},p);
           if(id===p.tpl){const f=FORMATS[p.format]||FORMATS.square,s=132/f.w;cv.width=132;cv.height=Math.round(f.h*s);const c=cv.getContext('2d');c.setTransform(s,0,0,s,0,0);
-            drawScene(c,f.w,f.h,p,{photos:scene.photos,tok:scene.tok,background:scene.background},'thumb');}
+            drawScene(c,f.w,f.h,p,{photos:scene.photos,tok:scene.tok,background:scene.background,artwork:scene.artwork},'thumb');}
           else renderTo(cv,132,q,id);
         }catch(_){}
       });
@@ -5246,6 +5254,7 @@
     }
     function canExportPhotos(){
       const p=cur();if(!p||scene?.id!==p.id)return false;
+      if(scene.artwork)return true;
       if(photoMinimumMessage(p,scene.photos))return false;
       const missing=missingPhotoSlots(p,scene.photos);
       return !missing.length||confirm('A arte está sem '+photoLabel(missing)+'. Continuar mesmo assim?');
