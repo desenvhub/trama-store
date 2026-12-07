@@ -5151,7 +5151,8 @@
       verao:{l:'Verão',p:'cenário de verão ensolarado, areia clara, folhas tropicais e luz natural quente, sombras de palmeira'},
       editorial:{l:'Editorial minimalista',p:'estúdio minimalista, parede em tom terracota suave, degrau de gesso e sombra dura elegante de janela'},
       rustico:{l:'Madeira e linho',p:'mesa de madeira clara vista de cima com tecido de linho, ramos secos, luz suave de janela lateral'},
-      noite:{l:'Festa / Noite',p:'ambiente de festa sofisticado, veludo escuro, brilhos dourados, luzes quentes desfocadas ao fundo'}};
+      noite:{l:'Festa / Noite',p:'ambiente de festa sofisticado, veludo escuro, brilhos dourados, luzes quentes desfocadas ao fundo'},
+      semClima:{l:'Sem clima'}};
     ui.plAiStyles.innerHTML=Object.entries(AI_STYLES).map(([k,v],i)=>'<button type="button" class="pl-ai-style'+(i?'':' sel')+'" data-k="'+k+'">'+v.l+'</button>').join('');
     ui.plAiStyles.addEventListener('click',e=>{const b=e.target.closest('.pl-ai-style');if(!b)return;ui.plAiStyles.querySelectorAll('.pl-ai-style').forEach(x=>x.classList.toggle('sel',x===b));});
     ui.plAiOpen.addEventListener('click',()=>{const o=ui.plAiPanel.hidden;ui.plAiPanel.hidden=!o;ui.plAiOpen.setAttribute('aria-expanded',String(o));});
@@ -5217,8 +5218,24 @@
       return polliModels.map(name=>models.find(m=>(m.name||m.id)===name)).find(m=>
         m&&m.paid_only===false&&m.supported_endpoints?.includes('/v1/images/generations'));
     }
+    function scenePrompt(idea,style){
+      if(!style.p)return 'Crie apenas o cenário descrito a seguir: '+idea+'\n\nGere somente o ambiente de fundo, sem peças, texto ou logotipos.';
+      const direction=idea
+        ? 'Crie o cenário descrito a seguir. Priorize os objetos, as cores e a iluminação solicitados: '+idea+
+          '. Use o clima '+style.l+' apenas como inspiração visual quando for compatível com a descrição.'
+        : 'Crie um cenário de campanha de moda: '+style.p+'.';
+      return [direction,
+        'Fotografia editorial com profundidade e sombras naturais. Preserve uma área de respiro para sobrepor as fotos das peças.',
+        'Gere apenas o ambiente, sem pessoas, roupas, texto, letras, números, logotipos ou marcas-d’água.'
+      ].join(' ');
+    }
     ui.plAiGenerate.addEventListener('click',async()=>{
       const p=cur(),idea=ui.plAiIdea.value.trim();if(!p)return;
+      const style=AI_STYLES[ui.plAiStyles.querySelector('.sel')?.dataset.k]||AI_STYLES.boutique;
+      if(!style.p&&!idea){
+        ui.plAiStatus.textContent='Descreva o cenário no campo 2 para gerar sem clima.';
+        ui.plAiIdea.focus();return;
+      }
       
       const token=polliToken();
       if(!token){ui.plAiStatus.textContent='Toque em Conectar à Pollinations para autorizar a geração.';return;}
@@ -5241,12 +5258,7 @@
         const catalogModels=Array.isArray(models)?models:models.data||[];
         const model=pickPolliModel(catalogModels);
         if(!model)throw Error('Nenhum modelo de cenário está disponível no saldo Quest.');
-        const styleKey=document.querySelector('#plAiStyles .sel')?.dataset.k||'boutique';
-        const prompt=['Fotografia profissional de fundo de campanha de moda, '+AI_STYLES[styleKey].p+'.',
-          'Cenário completo e rico em detalhes reais (texturas, profundidade de campo, iluminação cinematográfica suave, sombras naturais), qualidade de revista.',
-          'Deixe a área central e inferior ampla, limpa e com superfície lisa para receber fotos de roupas depois. Elementos decorativos apenas nas bordas.',
-          'Sem pessoas, sem roupas, sem produtos, sem texto, sem letras, sem números, sem logotipos, sem marcas-d’água.',
-          idea?'Tema e detalhes: '+idea:''].filter(Boolean).join(' ');
+        const prompt=scenePrompt(idea,style);
         const size={story:'720x1280',portrait:'800x1000',square:'1024x1024'}[format]||'1024x1024';
         const fields={prompt,model:model.name||model.id,size,response_format:'b64_json',output_format:'png'};
         ui.plAiGenerate.textContent='Criando cenário…';
