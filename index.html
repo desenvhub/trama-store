@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Trama Store">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@300;400;500;600;700&family=Mrs+Saint+Delafield&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=Jost:wght@300;400;500;600;700&family=Mrs+Saint+Delafield&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Allura&family=Dancing+Script:wght@500&family=Great+Vibes&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -270,6 +270,9 @@
   .pl-fields{display:grid;gap:10px;}
   .pl-field{display:grid;gap:4px;font-size:12.5px;color:var(--muted);}
   .pl-field[hidden]{display:none;}
+  .pl-font-samples{display:grid;gap:6px;margin:6px 0;max-height:280px;overflow:auto;}
+  .pl-font-samples button{text-align:left;display:grid;gap:3px;white-space:normal;}
+  .pl-font-samples small{font-size:12px;}
   .pl-text-style summary{cursor:pointer;color:var(--bronze-deep);padding:7px 0;}
   .pl-text-style-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:8px;}
   .pl-text-style-controls button{justify-self:start;}
@@ -2982,7 +2985,7 @@
             <h2>Prévia</h2>
             <label class="pl-check"><input type="checkbox" id="plFinalPreview"><span>Prévia da imagem baixada</span></label>
             <div class="pl-stage"><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
-            <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Arrastar textos e fotos na arte</span></label>
+            <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Arrastar textos e ajustar fotos com pinça</span></label>
             <p class="pl-note" id="plHint">Toque num texto para editar. Com “arrastar” ligado, mova textos e enquadre as fotos com o dedo ou o mouse.</p>
             <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
             <div class="pl-actions"><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer movimento</button></div>
@@ -3365,6 +3368,9 @@
       serif:  s=>'500 '+s+'px "Playfair Display", Georgia, serif',
       script: s=>scriptOK ? '400 '+s+'px "Mrs Saint Delafield", "Playfair Display", Georgia, serif'
                           : 'italic 500 '+Math.round(s*.56)+'px "Playfair Display", Georgia, serif',
+      allura:s=>'400 '+s+'px Allura, cursive',
+      dancing:s=>'500 '+s+'px "Dancing Script", cursive',
+      vibes:s=>'400 '+s+'px "Great Vibes", cursive',
       sans:   s=>'400 '+s+'px Jost, "Helvetica Neue", Arial, sans-serif',
       editorial:s=>'600 '+s+'px "Cormorant Garamond", Georgia, serif',
       italic: s=>'italic 600 '+s+'px "Cormorant Garamond", Georgia, serif',
@@ -3372,11 +3378,11 @@
       caps:   s=>'500 '+s+'px Jost, "Helvetica Neue", Arial, sans-serif'
     };
     const FONT_LABELS={serif:'Playfair Display',script:'Manuscrita',sans:'Jost',caps:'Jost espaçada',
-      editorial:'Cormorant Garamond',italic:'Cormorant Itálica',bold:'Jost Negrito'};
+      allura:'Allura',dancing:'Dancing Script',vibes:'Great Vibes',editorial:'Cormorant Garamond',italic:'Cormorant Itálica',bold:'Jost Negrito'};
     const TEXT_COLORS={'#2b1f18':'Café','#8a5f3f':'Bronze','#bd765b':'Terracota','#f6ead9':'Creme','#ffffff':'Branco','#161210':'Preto'};
     const validTextColor=color=>typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color);
     const textColor=(P,key,fallback)=>validTextColor(P.d.textStyles?.[key]?.color)?P.d.textStyles[key].color:fallback;
-    const lineH = f => f==='script' ? (scriptOK?.78:1.02) : f==='serif' ? 1.1 : f==='caps' ? 1.2 : 1.24;
+    const lineH = f => ['allura','dancing','vibes'].includes(f)?1.1:f==='script' ? (scriptOK?.78:1.02) : f==='serif' ? 1.1 : f==='caps' ? 1.2 : 1.24;
 
     /* ---------- estado ---------- */
     const uid = ()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -3866,15 +3872,15 @@
       const sx=x+u*3.4,sy=y+u*3.4,sw=w-u*6.8,sh=h-u*6.8,su=sw/100;
       c.save();rr(c,sx,sy,sw,sh,w*.115);c.clip();c.fillStyle='#fffdf9';c.fillRect(sx,sy,sw,sh);
       c.fillStyle='#0d0b09';rr(c,sx+sw/2-su*14,sy+su*3,su*28,su*7.5,su*3.75);c.fill();
-      const handle=String(P.text('handle')).replace(/^@/,'')||'tramastore_';
-      c.textBaseline='middle';c.textAlign='left';c.fillStyle='#1d1814';
-      c.fillStyle=textColor(P,'handle','#1d1814');c.font=P.d.textStyles?.handle?.font?FONT[P.field('handle').f](su*5.6):'600 '+su*5.6+'px Jost, Arial, sans-serif';c.fillText(handle,sx+su*6,sy+su*17,su*70);
+      c.textBaseline='middle';c.textAlign='left';
       c.fillStyle='#1d1814';c.textAlign='right';c.font='600 '+su*6+'px Jost, Arial, sans-serif';c.fillText('···',sx+su*94,sy+su*16.5);
       const ay=sy+su*30,ar=su*10.5;
       c.beginPath();c.arc(sx+su*18,ay,ar+su*2,0,Math.PI*2);c.strokeStyle=th.accent;c.lineWidth=su*1.1;c.stroke();
       c.beginPath();c.arc(sx+su*18,ay,ar,0,Math.PI*2);c.fillStyle=th.c1;c.fill();
       const mono=tint('mono','#2b1f18'),ms=ar*1.25;c.drawImage(mono,sx+su*18-ms/2,ay-ms/2,ms,ms);
-      c.textAlign='left';c.fillStyle='#1d1814';c.font='600 '+su*5.2+'px Jost, Arial, sans-serif';c.fillText('Trama Store',sx+su*34,ay-su*4,su*60);
+      c.textAlign='left';c.fillStyle=textColor(P,'handle','#1d1814');
+      c.font=P.d.textStyles?.handle?.font?FONT[P.field('handle').f](su*5.2):'600 '+su*5.2+'px Jost, Arial, sans-serif';
+      c.fillText('Trama Store',sx+su*34,ay-su*4,su*60);
       c.fillStyle=textColor(P,'bio','#6b5d51');c.font=FONT[P.field('bio').f](su*4.3);c.fillText(String(P.text('bio')),sx+su*34,ay+su*3.6,su*60);
       const by=sy+su*45;rr(c,sx+su*6,by,su*88,su*9.5,su*2.2);c.fillStyle=th.c2;c.fill();
       c.fillStyle='#2b1f18';c.textAlign='center';c.font='600 '+su*4.6+'px Jost, Arial, sans-serif';c.fillText('Seguir',sx+su*50,by+su*4.9);
@@ -4155,7 +4161,21 @@
     function drawScene(c,W,H,d,R,mode){
       const P=makeP(c,W,H,d,R,mode);
       paintBg(P);
-      ENGINES[P.tpl.engine](P);
+      const extras=P.d.photos.slice(P.tpl.max,photoLimit(P.d));
+      if(extras.length){
+        const stripH=Math.min(H*.24,W*.45),gap=12,cols=Math.min(extras.length,3),rows=Math.ceil(extras.length/cols);
+        P.H=H-stripH;
+        ENGINES[P.tpl.engine](P);
+        P.H=H;
+        const stripTop=H-P.safeBottom-stripH+gap;
+        const cellH=(stripH-gap*(rows+1))/rows;
+        const cellW=(W-96-gap*(cols-1))/cols;
+        extras.forEach((_,index)=>{
+          const row=Math.floor(index/cols),col=index%cols,rowCount=Math.min(cols,extras.length-row*cols);
+          const x=(W-rowCount*cellW-(rowCount-1)*gap)/2+col*(cellW+gap);
+          slot(P,P.tpl.max+index,{x,y:stripTop+row*(cellH+gap),w:cellW,h:cellH},{r:12});
+        });
+      }else ENGINES[P.tpl.engine](P);
       drawLinkSpace(P);
       if(mode==='edit' && P.active){
         const h=P.hits.filter(x=>x.key===P.active).pop();
@@ -4297,15 +4317,23 @@
         input.addEventListener('focus',()=>{activeKey=f.k;paintNow();});
         input.addEventListener('blur',()=>{if(activeKey===f.k){activeKey=null;paintNow();}});
         const style=p.textStyles?.[f.k]||{};
-        const font=el('select',{'aria-label':'Fonte de '+f.l},
-          el('option',{value:'',text:'Fonte do modelo'}),
-          Object.entries(FONT_LABELS).map(([value,text])=>el('option',{value,text})));
+        const font={value:Object.hasOwn(FONT_LABELS,style.font)?style.font:''};
+        const samples=el('div',{class:'pl-font-samples',role:'group','aria-label':'Fontes de '+f.l});
+        const fontChoice=el('details',{},el('summary',{text:'Escolher fonte pela amostra'}),samples);
+        for(const [value,label] of [['','Fonte do modelo'],...Object.entries(FONT_LABELS)]){
+          const button=el('button',{type:'button',class:'btn btn-secondary','aria-pressed':String(font.value===value),
+            onclick:()=>{
+              font.value=value;
+              for(const item of samples.children)item.setAttribute('aria-pressed',String(item===button));
+              applyStyle(palette.value==='custom'?picker.value:palette.value);
+            }},el('small',{text:label}),el('span',{style:'font:'+FONT[value||f.f](29),text:'Trama · Seu estilo'}));
+          samples.appendChild(button);
+        }
         const palette=el('select',{'aria-label':'Cor de '+f.l},
           el('option',{value:'',text:'Cor do modelo'}),
           Object.entries(TEXT_COLORS).map(([value,text])=>el('option',{value,text})),
           el('option',{value:'custom',text:'Personalizada'}));
         const picker=el('input',{type:'color','aria-label':'Cor personalizada de '+f.l});
-        font.value=Object.hasOwn(FONT_LABELS,style.font)?style.font:'';
         picker.value=validTextColor(style.color)?style.color:'#2b1f18';
         palette.value=validTextColor(style.color)?(Object.hasOwn(TEXT_COLORS,style.color)?style.color:'custom'):'';
         function applyStyle(color){
@@ -4315,7 +4343,6 @@
           else delete post.textStyles[f.k];
           persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,400);
         }
-        font.addEventListener('change',()=>applyStyle(palette.value==='custom'?picker.value:palette.value));
         palette.addEventListener('change',()=>{
           if(validTextColor(palette.value))picker.value=palette.value;
           applyStyle(palette.value==='custom'?picker.value:palette.value);
@@ -4325,7 +4352,7 @@
           el('label',{class:'pl-field'},el('span',{text:f.l}),input),
           el('details',{class:'pl-text-style'},el('summary',{text:'Fonte e cor'}),
             el('div',{class:'pl-text-style-controls'},
-              el('label',{class:'pl-field'},'Fonte',font),
+              fontChoice,
               el('label',{class:'pl-field'},'Cor',palette),
               el('label',{class:'pl-field'},'Cor personalizada',picker))));
         if(f.needs) wrap.hidden=!(p.opts[f.needs]??t.toggles?.find(option=>option.k===f.needs)?.d);
@@ -4357,7 +4384,7 @@
     }
     function buildCaption(post,pieces,link){
       const byId=new Map(pieces.map(piece=>[String(piece.id),piece]));
-      const ids=new Set(post.photos.slice(0,TPL[post.tpl].max).filter(ref=>ref.k==='c').map(ref=>String(ref.id)));
+      const ids=new Set(post.photos.slice(0,photoLimit(post)).filter(ref=>ref.k==='c').map(ref=>String(ref.id)));
       const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
       const validPrice=value=>value!=null&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0;
       const lines=[];
@@ -4423,7 +4450,7 @@
       if(replacement?.post!==p||!p.photos.includes(replacement.ref)) replacement=null;
       ui.plReplaceMode.hidden=!replacement;
       if(replacement) ui.plReplaceHint.textContent='Escolha a nova foto para a posição '+(p.photos.indexOf(replacement.ref)+1)+'.';
-      const count=Math.min(p.photos.length,TPL[p.tpl].max);
+      const count=Math.min(p.photos.length,photoLimit(p));
       ui.plPhotoAdjust.hidden=!count;
       if(!count) return;
       zoomIndex=clamp(zoomIndex,0,count-1);
@@ -4468,17 +4495,18 @@
         return refToSrcSync(ref);
       }));
     }
-    const photoLimit=p=>TPL[p.tpl].min?TPL[p.tpl].max:MAX_PHOTOS;
+    const photoLimit=p=>Math.max(TPL[p.tpl].max,MAX_PHOTOS);
     async function renderPhotos(){
       const p=cur();if(!p) return;
       const t=TPL[p.tpl],items=await resolveRefs(p);
       if(cur()!==p) return;
       ui.plPhotoCount.textContent=p.photos.length+'/'+photoLimit(p);
-      ui.plPhotoNote.textContent=t.min?'Use de '+t.min+' a '+t.max+' fotos diferentes para completar o perfil.':t.max ? 'Este modelo usa '+(t.max===1?'1 foto':'até '+t.max+' fotos')+'. Arraste a foto na arte para enquadrar.' : 'Este modelo exibe texto e logo. As fotos escolhidas ficam disponíveis se você trocar de modelo.';
+      ui.plPhotoNote.textContent=t.min?'Use de '+t.min+' a '+t.max+' fotos diferentes para completar o perfil.':
+        'Adicione até '+photoLimit(p)+' fotos. As extras aparecem abaixo da composição.';
       updatePhotoControls(p);
       ui.plSelected.replaceChildren();
       p.photos.forEach((ref,i)=>{
-        const it=items[i],used=i<t.max;
+        const it=items[i],used=i<photoLimit(p);
         const fig=el('figure',{class:'pl-sel'+(used?'':' unused'),title:used?'':'Não usada neste modelo'},
           it?el('img',{src:it.src,alt:it.label||'',loading:'lazy'}):el('div',{class:'pl-missing',text:'?'}),
           el('span',{class:'pl-sel-n',text:String(i+1)}),
@@ -4557,6 +4585,7 @@
     async function loadFonts(){
       try{
         const r=await Promise.all([document.fonts.load('500 40px "Playfair Display"'),document.fonts.load('400 40px Jost'),
+          document.fonts.load('400 40px Allura'),document.fonts.load('500 40px "Dancing Script"'),document.fonts.load('400 40px "Great Vibes"'),
           document.fonts.load('500 40px Jost'),document.fonts.load('700 40px Jost'),
           document.fonts.load('600 40px "Cormorant Garamond"'),document.fonts.load('italic 600 40px "Cormorant Garamond"'),document.fonts.load('400 60px "Mrs Saint Delafield"')]);
         scriptOK=r[r.length-1].length>0;
@@ -4628,11 +4657,23 @@
     }
 
     /* ----- interação na arte ----- */
-    let gesture=null;
+    let gesture=null,pinch=null;
+    const photoTouches=new Map();
+    const pinchDistance=points=>Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
     const canShare=!!(navigator.canShare && navigator.share);
     function canvasPoint(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height,s:canvas.width/r.width};}
     canvas.addEventListener('pointerdown',e=>{
-      const p=cur();if(ui.plFinalPreview.checked||!p||!lastP||!e.isPrimary||e.button>0) return;
+      const p=cur();if(ui.plFinalPreview.checked||!p||!lastP||e.button>0) return;
+      if(e.pointerType==='touch'&&ui.plMove.checked){
+        photoTouches.set(e.pointerId,canvasPoint(e));
+        canvas.setPointerCapture(e.pointerId);
+        if(photoTouches.size===2&&gesture?.kind==='photo'&&gesture.hit.has){
+          const ref=p.photos[gesture.hit.i],distance=pinchDistance([...photoTouches.values()]);
+          if(ref&&distance>0){pinch={post:p,ref,distance,zoom:ref.zoom||1};gesture=null;}
+          e.preventDefault();return;
+        }
+      }
+      if(!e.isPrimary)return;
       if(lastP.d!==p) return;
       const pt=canvasPoint(e),box=lastP.linkBox;
       if(box&&pt.x>=box.x&&pt.x<=box.x+box.w&&pt.y>=box.y&&pt.y<=box.y+box.h) return;
@@ -4647,6 +4688,16 @@
       if(canDrag){canvas.setPointerCapture(e.pointerId);e.preventDefault();}
     });
     canvas.addEventListener('pointermove',e=>{
+      if(photoTouches.has(e.pointerId))photoTouches.set(e.pointerId,canvasPoint(e));
+      if(pinch){
+        if(pinch.post===cur()&&photoTouches.size===2){
+          pinch.ref.zoom=clamp(pinch.zoom*pinchDistance([...photoTouches.values()])/pinch.distance,1,4);
+          ui.plZoom.value=Math.round(pinch.ref.zoom*100);
+          ui.plZoomValue.textContent=ui.plZoom.value+'%';
+          paintNow();
+        }
+        return;
+      }
       if(!gesture||gesture.id!==e.pointerId||!gesture.canDrag) return;
       const p=cur(),pt=canvasPoint(e),dx=pt.x-gesture.pt.x,dy=pt.y-gesture.pt.y;
       if(gesture.post!==p) return;
@@ -4677,8 +4728,19 @@
       if(g.kind==='text'&&fieldInputs[g.key]){fieldInputs[g.key].focus({preventScroll:false});}
       else if(g.kind==='photo'&&!g.hit.has){setTab('cat');ui.plPaneCat.scrollIntoView({behavior:'smooth',block:'center'});}
     }
-    canvas.addEventListener('pointerup',endGesture);
-    canvas.addEventListener('pointercancel',e=>{if(gesture?.moved)endGesture(e);else if(gesture?.id===e.pointerId)gesture=null;});
+    function finishPhotoTouch(e){
+      if(!photoTouches.delete(e.pointerId)||!pinch)return false;
+      if(photoTouches.size<2){
+        const {post,ref,zoom}=pinch;pinch=null;
+        if(post===cur()){rememberMove(post,()=>{ref.zoom=zoom;});saveComposition();}
+      }
+      return true;
+    }
+    canvas.addEventListener('pointerup',e=>{if(!finishPhotoTouch(e))endGesture(e);});
+    canvas.addEventListener('pointercancel',e=>{
+      if(finishPhotoTouch(e))return;
+      if(gesture?.moved)endGesture(e);else if(gesture?.id===e.pointerId)gesture=null;
+    });
 
     function moveTag(p,hit,dx,dy){
       const {width:W,height:H}=canvas,w=W*.13;
@@ -4722,7 +4784,7 @@
 
     /* ----- exportação ----- */
     function missingPhotoSlots(p,images){
-      const count=p.tpl==='batalha'?2:Math.max(TPL[p.tpl].engine==='festas'?1:0,Math.min(p.photos.length,TPL[p.tpl].max));
+      const count=p.tpl==='batalha'?2:Math.max(TPL[p.tpl].engine==='festas'?1:0,Math.min(p.photos.length,photoLimit(p)));
       return Array.from({length:count},(_,i)=>i).filter(i=>!images[i]);
     }
     const photoLabel=slots=>slots.length===1?'a foto '+(slots[0]+1):'as fotos '+slots.map(i=>i+1).join(', ');
@@ -4937,7 +4999,7 @@
       fillEditor();loadScene();
     }
 
-    ui.plMove.checked=!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+    ui.plMove.checked=true;
     const applyMove=()=>{canvas.classList.toggle('pl-pan',!ui.plMove.checked);};
     ui.plMove.addEventListener('change',applyMove);applyMove();
     ui.plShare.hidden=!canShare;
