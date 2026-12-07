@@ -2946,10 +2946,11 @@
                 <div class="pl-actions">
                   <button type="button" id="plPolliConnect" class="btn btn-secondary">Conectar à Pollinations</button>
                   <button type="button" id="plAiGenerate" class="btn btn-primary">Gerar arte</button>
+                  <button type="button" id="plAiCompose" class="btn btn-secondary">Montar sem gastar créditos</button>
                   <button type="button" id="plAiRemove" class="btn btn-secondary" hidden>Voltar ao modelo</button>
                   <label class="btn btn-secondary pl-import">Importar fundo <input type="file" id="plAiFile" accept="image/*" hidden></label>
                 </div>
-                <p class="pl-note">A descrição e as fotos escolhidas são enviadas à Pollinations quando você gera. O app usa apenas créditos gratuitos de recompensas. <a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener">Gerenciar conexão</a></p>
+                <p class="pl-note">A ideia é enviada à Pollinations. Suas fotos, o texto e a logo são colocados pelo app. A geração usa apenas créditos Quest. <a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener">Gerenciar conexão</a></p>
               </div>
             </details>
           <nav class="pl-quick" aria-label="Atalhos da postagem">
@@ -4479,15 +4480,40 @@
     }
 
     /* ---------- composição completa ---------- */
+    function artPhotoGrid(w,h,count,gap){
+      if(!count)return [];
+      const cols=count<=2?count:count===4?2:Math.min(3,count);
+      const rows=Math.ceil(count/cols),height=(h-gap*(rows-1))/rows;
+      return Array.from({length:count},(_,i)=>{
+        const row=Math.floor(i/cols),col=i%cols;
+        const width=(w-gap*(cols-1))/cols,items=Math.min(cols,count-row*cols);
+        return {x:(w-items*width-(items-1)*gap)/2+col*(width+gap),y:row*(height+gap),w:width,h:height};
+      });
+    }
     function drawScene(c,W,H,d,R,mode){
       const P=makeP(c,W,H,d,R,mode);
-      if(R.artwork){
+      if(R.artwork||d.aiPhotoGrid){
         const title=(d.aiTitle??'Seu estilo, sua essência').trim();
         const footerH=Math.round(H*(title?.24:.18));
         const footerTop=H-footerH;
-        const crop=coverRect(R.artwork,W,H,.5,.5);
         c.save();c.beginPath();c.rect(0,0,W,footerTop);c.clip();
-        c.drawImage(R.artwork,crop.sx,crop.sy,crop.sw,crop.sh,0,0,W,H);
+        paintBg(P);
+        if(R.artwork){
+          const {sx,sy,sw,sh}=coverRect(R.artwork,W,H,.5,.5);
+          c.drawImage(R.artwork,sx,sy,sw,sh,0,0,W,H);
+        }
+        if(d.aiPhotoGrid){
+          const refs=R.photos.map((im,i)=>({im,i})).filter(({im})=>im);
+          const pad=Math.round(W*.043),top=P.story?90:pad;
+          artPhotoGrid(W-2*pad,footerTop-top-pad,refs.length,pad*.3).forEach((r,j)=>{
+            const {im,i}=refs[j],x=r.x+pad,y=r.y+top;
+            c.fillStyle='#fffbf5';rr(c,x,y,r.w,r.h,14);c.fill();
+            const inset=9,scale=Math.min((r.w-inset*2)/im.naturalWidth,(r.h-inset*2)/im.naturalHeight);
+            const w=im.naturalWidth*scale,h=im.naturalHeight*scale;
+            c.drawImage(im,x+(r.w-w)/2,y+(r.h-h)/2,w,h);
+            P.photoHits.push({i,x,y,w:r.w,h:r.h,has:true,ovx:0,ovy:0});
+          });
+        }
         c.restore();
         c.fillStyle='#fff8ef';c.fillRect(0,footerTop,W,footerH);
         c.fillStyle='#a77c52';c.fillRect(W*.4,footerTop+17,W*.2,2);
@@ -4540,7 +4566,7 @@
     ['plPrev','plNext','plWeekLabel','plToday','plAuto','plDays','plDayPosts','plEmpty','plEmptyText','plEmptyNew','plWorkspace',
      'plTemplates','plFields','plResetText','plPhotoCount','plPhotoNote','plSelected','plTabCat','plTabGal','plPaneCat','plPaneGal',
      'plOccBase','plSearch','plCatGrid','plCatMore','plGalGrid','plFiles','plBases','plFormats','plSideWrap','plSide','plToggles','plLogo','plScale','plScaleVal',
-     'plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plZoomValue','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreview','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiTitle','plAiGenerate','plPolliConnect','plAiRemove','plAiFile','plAiStatus','plNextReady','plCategory'
+     'plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plZoomValue','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreview','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiTitle','plAiGenerate','plAiCompose','plPolliConnect','plAiRemove','plAiFile','plAiStatus','plNextReady','plCategory'
     ].forEach(id=>ui[id]=$(id));
     const canvas=ui.plCanvas,ctx=canvas.getContext('2d');
     ui.plAppearance.open = !window.matchMedia('(max-width:860px)').matches;
@@ -4843,7 +4869,7 @@
         ui.plAiTitle.value=p.aiTitle??'Seu estilo, sua essência';
         ui.plAiStatus.textContent=polliToken()?'Conta conectada. Descreva a arte e toque em Gerar arte.':'Conecte sua conta, descreva a arte e toque em Gerar arte.';
       }
-      ui.plAiRemove.hidden=!(p.aiBackground||p.aiArtwork);
+      ui.plAiRemove.hidden=!(p.aiBackground||p.aiArtwork||p.aiPhotoGrid);
       if(builtFor!==p.id+'|'+p.tpl) buildFields(p);
       syncFieldValues(p);
       ui.plTemplates.querySelectorAll('.pl-tpl').forEach(b=>b.classList.toggle('sel',b.dataset.id===p.tpl));
@@ -5032,13 +5058,13 @@
     });
     ui.plAiRemove.addEventListener('click',()=>{
       const p=cur();if(!p)return;
-      delete p.aiArtwork;delete p.aiBackground;ui.plAiRemove.hidden=true;persist(true);loadScene();
+      delete p.aiArtwork;delete p.aiBackground;delete p.aiPhotoGrid;ui.plAiRemove.hidden=true;persist(true);loadScene();
     });
     const polliApi='https://gen.pollinations.ai';
     const polliAuth='https://enter.pollinations.ai';
     const polliSession='trama_pollinations_session';
     const polliPending='trama_pollinations_pending';
-    const polliModels=['black-forest-labs/flux.2-klein-4b','black-forest-labs/flux.2-flex','microsoft/mai-image-2.7-flash','tongyi-mai/z-image-turbo'];
+    const polliModels=['tongyi-mai/z-image-turbo','black-forest-labs/flux.2-klein-4b','black-forest-labs/flux.2-flex','microsoft/mai-image-2.7-flash'];
     const polliCallback=()=>location.origin+location.pathname;
     const randomPolli=()=>crypto.randomUUID().replaceAll('-','')+crypto.randomUUID().replaceAll('-','');
 
@@ -5081,17 +5107,21 @@
     }
     completePolliSignIn();
 
-    async function encodeArtReference(img){
-      const cv=document.createElement('canvas'),scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
-      cv.width=Math.max(1,Math.round(img.naturalWidth*scale));cv.height=Math.max(1,Math.round(img.naturalHeight*scale));
-      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-      return new Promise((resolve,reject)=>cv.toBlob(blob=>blob?resolve(blob):reject(Error('foto')),'image/jpeg',.86));
-    }
-    function pickPolliModel(models,count){
-      const endpoint=count?'/v1/images/edits':'/v1/images/generations';
+    ui.plAiCompose.addEventListener('click',async()=>{
+      const p=cur();
+      if(!p?.photos.length){ui.plAiStatus.textContent='Selecione as fotos das peças para montar a arte.';return;}
+      if(scene?.id!==p.id||p.photos.some((_,i)=>!scene.photos[i])){
+        ui.plAiStatus.textContent='Aguarde o carregamento das fotos selecionadas.';return;
+      }
+      if(!p.aiPhotoGrid)delete p.aiArtwork;
+      p.aiPhotoGrid=true;persist(true);
+      ui.plAiRemove.hidden=false;await loadScene();
+      if(cur()===p){ui.plAiStatus.textContent='Arte montada com todas as suas fotos.';ui.plCanvas.scrollIntoView({block:'start',behavior:'smooth'});}
+    });
+    function pickPolliModel(models){
+      const endpoint='/v1/images/generations';
       return polliModels.map(name=>models.find(m=>(m.name||m.id)===name)).find(m=>
-        m&&m.paid_only===false&&m.supported_endpoints?.includes(endpoint)&&
-        (!count||count<=(m.max_reference_images??1)));
+        m&&m.paid_only===false&&m.supported_endpoints?.includes(endpoint));
     }
     ui.plAiGenerate.addEventListener('click',async()=>{
       const p=cur(),idea=ui.plAiIdea.value.trim();if(!p)return;
@@ -5102,7 +5132,7 @@
         ui.plAiStatus.textContent='Aguarde as fotos selecionadas carregarem e tente novamente.';return;
       }
       const headers={Authorization:'Bearer '+token};
-      const photos=scene?.id===p.id?scene.photos.slice(0,p.photos.length):[];
+      const withPhotos=p.photos.length>0;
       const format=p.format;
       ui.plAiGenerate.disabled=true;
       ui.plAiGenerate.textContent='Verificando créditos…';
@@ -5118,25 +5148,18 @@
         const list=await fetch(polliApi+'/image/models',{headers,signal:AbortSignal.timeout(15000)});
         if(!list.ok)throw Error('O catálogo de modelos está indisponível.');
         const models=await list.json();
-        const model=pickPolliModel(Array.isArray(models)?models:models.data||[],photos.length);
-        if(!model)throw Error('Nenhum modelo disponível no saldo Quest aceita esta quantidade de fotos. Tente selecionar menos fotos.');
-        const body=new FormData();
-        const prompt='Crie uma fotografia editorial de moda para Instagram. Use as fotos de referência mantendo cor, corte e detalhes das peças. Faça apenas a composição visual. A imagem inteira deve ficar sem letras, números, etiquetas gráficas, marcas-d’água, logotipos ou texto, inclusive se a descrição pedir letras. Mantenha a peça principal e todos os elementos importantes nos 75% superiores. Direção visual: '+idea;
+        const catalogModels=Array.isArray(models)?models:models.data||[];
+        const model=pickPolliModel(catalogModels);
+        if(!model)throw Error('Nenhum modelo de imagem disponível aceita o saldo Quest desta conta.');
+        const prompt=withPhotos
+          ?'Crie somente um fundo editorial para uma vitrine de moda. Use a paleta, o clima e a decoração descritos. Não desenhe roupas, pessoas, letras, números, embalagens com marcas, logotipos ou interface de rede social. O aplicativo vai inserir as fotos e o título. Direção visual: '+idea
+          :'Crie uma composição editorial de moda para Instagram, sem letras, números, logotipos ou marcas-d’água. Mantenha os elementos principais nos 75% superiores. Direção visual: '+idea;
         const size={story:'720x1280',portrait:'800x1000',square:'1024x1024'}[format]||'1024x1024';
         const fields={prompt,model:model.name||model.id,size,response_format:'b64_json',output_format:'png'};
-        const endpoint=photos.length?'/v1/images/edits':'/v1/images/generations';
-        let request;
-        if(photos.length){
-          for(const [name,value] of Object.entries(fields))body.append(name,value);
-          const refs=await Promise.all(photos.map(encodeArtReference));
-          refs.forEach((blob,i)=>body.append('image',blob,'peca-'+(i+1)+'.jpg'));
-          request={headers,body};
-        }else{
-          request={headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(fields)};
-        }
         ui.plAiGenerate.textContent='Criando arte…';
         ui.plAiStatus.textContent='Criando a arte. A prévia será atualizada quando terminar.';
-        const response=await fetch(polliApi+endpoint,{...request,method:'POST',signal:AbortSignal.timeout(180000)});
+        const response=await fetch(polliApi+'/v1/images/generations',{method:'POST',
+          headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(fields),signal:AbortSignal.timeout(180000)});
         if(response.status===402)throw Error('Créditos Quest insuficientes ou bloqueados nesta conta. Nenhum saldo pago foi usado.');
         if(!response.ok)throw Error('A Pollinations não conseguiu gerar esta arte.');
         const {data}=await response.json();
@@ -5144,6 +5167,7 @@
         if(!image)throw Error('A Pollinations não retornou uma imagem.');
         const buffer=Uint8Array.from(atob(image),char=>char.charCodeAt(0));
         p.aiArtwork=await importFile(new File([buffer],'Arte criada com IA.png',{type:'image/png'}));
+        p.aiPhotoGrid=withPhotos;
         persist(true);
         if(cur()===p){
           ui.plAiRemove.hidden=false;await loadScene();
@@ -5176,8 +5200,8 @@
       ]);
       if(v!==sceneVersion) return;
       scene={id:p.id,photos:imgs,tok:tokensFor(p),background,artwork};
-      const missing=artwork?[]:missingPhotoSlots(p,imgs);
-      const minimum=artwork?'':photoMinimumMessage(p,imgs);
+      const missing=p.aiPhotoGrid?p.photos.map((_,i)=>i).filter(i=>!imgs[i]):artwork?[]:missingPhotoSlots(p,imgs);
+      const minimum=artwork||p.aiPhotoGrid?'':photoMinimumMessage(p,imgs);
       ui.plStatus.textContent=minimum||(missing.length?'Revise '+photoLabel(missing)+' na seção Fotos antes de baixar.':'');
       paintNow();refreshThumbs();later('post-thumb',saveThumb,400);
       ui.plDownload.disabled=!!minimum;ui.plQuickDownload.disabled=!!minimum;ui.plShare.disabled=!canShare||!!minimum;
@@ -5372,6 +5396,11 @@
     }
     function canExportPhotos(){
       const p=cur();if(!p||scene?.id!==p.id)return false;
+      if(p.aiPhotoGrid){
+        const missing=p.photos.map((_,i)=>i).filter(i=>!scene.photos[i]);
+        if(missing.length){ui.plAiStatus.textContent='Revise '+photoLabel(missing)+' antes de baixar.';return false;}
+        return true;
+      }
       if(scene.artwork)return true;
       if(photoMinimumMessage(p,scene.photos))return false;
       const missing=missingPhotoSlots(p,scene.photos);
