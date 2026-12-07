@@ -2950,7 +2950,7 @@
                   <button type="button" id="plAiRemove" class="btn btn-secondary" hidden>Voltar ao modelo</button>
                   <label class="btn btn-secondary pl-import">Importar fundo <input type="file" id="plAiFile" accept="image/*" hidden></label>
                 </div>
-                <p class="pl-note">A ideia é enviada à Pollinations. Suas fotos, o texto e a logo são colocados pelo app. A geração usa apenas créditos Quest. <a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener">Gerenciar conexão</a></p>
+                <p class="pl-note">A descrição e as fotos selecionadas vão à Pollinations como referência. O app aplica o título e a logo oficial. Usa apenas créditos Quest. <a href="https://enter.pollinations.ai/keys" target="_blank" rel="noopener">Gerenciar conexão</a></p>
               </div>
             </details>
           <nav class="pl-quick" aria-label="Atalhos da postagem">
@@ -4491,7 +4491,7 @@
       });
     }
     function usesArtPhotoGrid(post){
-      return post.aiPhotoGrid||Boolean(post.aiArtwork&&post.photos.length);
+      return post.aiPhotoGrid||(!post.aiUnified&&Boolean(post.aiArtwork&&post.photos.length));
     }
     function fitArtHeadline(c,text,maxWidth,maxHeight,startSize){
       let lines,size=startSize;
@@ -4503,8 +4503,33 @@
       }while(size>1);
       return {lines,size,lineHeight:size*1.12};
     }
+    function photoReferenceSignature(post){
+      return JSON.stringify(post.photos.map(({k,id,i})=>[k,id,i||0]));
+    }
+    function unifiedImageIsCurrent(post){
+      return !post.aiUnified||post.aiReferenceSignature===photoReferenceSignature(post);
+    }
     function drawScene(c,W,H,d,R,mode){
       const P=makeP(c,W,H,d,R,mode);
+      if(R.artwork&&d.aiUnified&&!d.aiPhotoGrid){
+        const image=R.artwork,crop=coverRect(image,W,H,.5,.5);
+        c.drawImage(image,crop.sx,crop.sy,crop.sw,crop.sh,0,0,W,H);
+        const title=(d.aiTitle??'Seu estilo, sua essência').trim();
+        const brand=tint('logo','#2b1f18'),bw=W*.17,bh=bw*brand.height/brand.width;
+        const titleWidth=W*.82,titleTop=P.story?H*.095:H*.06;
+        const shade=c.createLinearGradient(0,0,0,H*.33);
+        shade.addColorStop(0,'#f9ecdfed');shade.addColorStop(1,'#f9ecdf00');
+        c.fillStyle=shade;c.fillRect(0,0,W,H*.33);
+        if(title){
+          const {lines,size,lineHeight}=fitArtHeadline(c,title,titleWidth,H*.18,Math.round(W*.069));
+          c.font=FONT.serif(size);c.fillStyle='#301b13';c.textAlign='center';c.textBaseline='middle';
+          lines.forEach((line,i)=>c.fillText(line,W/2,titleTop+(i+.5)*lineHeight,titleWidth));
+        }
+        const bx=(W-bw)/2,by=H-bh-(P.story?135:48);
+        rr(c,bx-18,by-12,bw+36,bh+24,16);c.fillStyle='#fff8efeb';c.fill();
+        c.drawImage(brand,bx,by,bw,bh);
+        return P;
+      }
       const grid=usesArtPhotoGrid(d);
       if(R.artwork||grid){
         const title=(d.aiTitle??'Seu estilo, sua essência').trim();
@@ -5068,7 +5093,7 @@
     });
     ui.plAiRemove.addEventListener('click',()=>{
       const p=cur();if(!p)return;
-      delete p.aiArtwork;delete p.aiBackground;delete p.aiPhotoGrid;delete p.aiBackdrop;ui.plAiRemove.hidden=true;persist(true);loadScene();
+      delete p.aiArtwork;delete p.aiBackground;delete p.aiPhotoGrid;delete p.aiBackdrop;delete p.aiUnified;delete p.aiReferenceSignature;ui.plAiRemove.hidden=true;persist(true);loadScene();
     });
     const polliApi='https://gen.pollinations.ai';
     const polliAuth='https://enter.pollinations.ai';
@@ -5123,15 +5148,22 @@
       if(scene?.id!==p.id||p.photos.some((_,i)=>!scene.photos[i])){
         ui.plAiStatus.textContent='Aguarde o carregamento das fotos selecionadas.';return;
       }
-      if(!p.aiPhotoGrid){delete p.aiArtwork;delete p.aiBackdrop;}
+      if(!p.aiPhotoGrid){delete p.aiArtwork;delete p.aiBackdrop;delete p.aiUnified;delete p.aiReferenceSignature;}
       p.aiPhotoGrid=true;persist(true);
       ui.plAiRemove.hidden=false;await loadScene();
       if(cur()===p){ui.plAiStatus.textContent='Arte montada com todas as suas fotos.';ui.plCanvas.scrollIntoView({block:'start',behavior:'smooth'});}
     });
-    function pickPolliModel(models){
-      const endpoint='/v1/images/generations';
+    function encodeSceneReference(img){
+      const cv=document.createElement('canvas'),scale=Math.min(1,1200/Math.max(img.naturalWidth,img.naturalHeight));
+      cv.width=Math.max(1,Math.round(img.naturalWidth*scale));
+      cv.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+      return new Promise((resolve,reject)=>cv.toBlob(blob=>blob?resolve(blob):reject(Error('Uma foto não pôde ser preparada.')),'image/jpeg',.88));
+    }
+    function pickPolliModel(models,count){
+      const endpoint=count?'/v1/images/edits':'/v1/images/generations';
       return polliModels.map(name=>models.find(m=>(m.name||m.id)===name)).find(m=>
-        m&&m.paid_only===false&&m.supported_endpoints?.includes(endpoint));
+        m&&m.paid_only===false&&m.supported_endpoints?.includes(endpoint)&&(!count||count<=(m.max_reference_images??1)));
     }
     ui.plAiGenerate.addEventListener('click',async()=>{
       const p=cur(),idea=ui.plAiIdea.value.trim();if(!p)return;
@@ -5142,7 +5174,8 @@
         ui.plAiStatus.textContent='Aguarde as fotos selecionadas carregarem e tente novamente.';return;
       }
       const headers={Authorization:'Bearer '+token};
-      const withPhotos=p.photos.length>0;
+      const references=scene?.id===p.id?scene.photos.slice(0,p.photos.length):[];
+      const signature=photoReferenceSignature(p);
       const format=p.format;
       ui.plAiGenerate.disabled=true;
       ui.plAiGenerate.textContent='Verificando créditos…';
@@ -5159,17 +5192,29 @@
         if(!list.ok)throw Error('O catálogo de modelos está indisponível.');
         const models=await list.json();
         const catalogModels=Array.isArray(models)?models:models.data||[];
-        const model=pickPolliModel(catalogModels);
-        if(!model)throw Error('Nenhum modelo de imagem disponível aceita o saldo Quest desta conta.');
-        const prompt=withPhotos
-          ?'Crie somente um fundo editorial para uma vitrine de moda. Use a paleta, o clima e a decoração descritos. Não desenhe roupas, pessoas, letras, números, embalagens com marcas, logotipos ou interface de rede social. O aplicativo vai inserir as fotos e o título. Direção visual: '+idea
-          :'Crie uma composição editorial de moda para Instagram, sem letras, números, logotipos ou marcas-d’água. Mantenha os elementos principais nos 75% superiores. Direção visual: '+idea;
+        const model=pickPolliModel(catalogModels,references.length);
+        if(!model)throw Error('Nenhum modelo disponível no saldo Quest aceita esta quantidade de fotos.');
+        const prompt=[
+          'Crie uma única fotografia de campanha editorial de moda. Uma cena visual contínua, um único ambiente, iluminação coerente, acabamento de campanha de boutique.',
+          'Sem colagem, quadros, divisórias, montagem, painéis, interface de rede social, letras, números, marcas-d’água ou logotipos.',
+          references.length?'Mostre as peças de todas as '+references.length+' imagens de referência, uma vez cada, juntas na mesma cena. Preserve cores, estampas, cortes e detalhes. Se forem looks completos, use pessoas diferentes no mesmo ambiente ou peças juntas em exposição editorial.':'',
+          'Paleta creme, marrom e terracota, respeitando a direção visual. Reserve área tranquila no topo e perto do centro inferior para título e logo inseridos pelo app.',
+          'Direção visual: '+idea
+        ].filter(Boolean).join(' ');
         const size={story:'720x1280',portrait:'800x1000',square:'1024x1024'}[format]||'1024x1024';
         const fields={prompt,model:model.name||model.id,size,response_format:'b64_json',output_format:'png'};
+        const endpoint=references.length?'/v1/images/edits':'/v1/images/generations';
+        let payload;
+        if(references.length){
+          const form=new FormData();
+          Object.entries(fields).forEach(([key,value])=>form.append(key,value));
+          const images=await Promise.all(references.map(encodeSceneReference));
+          images.forEach((image,i)=>form.append('image',image,'peca-'+(i+1)+'.jpg'));
+          payload={headers,body:form};
+        }else payload={headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(fields)};
         ui.plAiGenerate.textContent='Criando arte…';
-        ui.plAiStatus.textContent='Criando a arte. A prévia será atualizada quando terminar.';
-        const response=await fetch(polliApi+'/v1/images/generations',{method:'POST',
-          headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(fields),signal:AbortSignal.timeout(180000)});
+        ui.plAiStatus.textContent='Criando uma cena única com a sua descrição.';
+        const response=await fetch(polliApi+endpoint,{...payload,method:'POST',signal:AbortSignal.timeout(180000)});
         if(response.status===402)throw Error('Créditos Quest insuficientes ou bloqueados nesta conta. Nenhum saldo pago foi usado.');
         if(!response.ok)throw Error('A Pollinations não conseguiu gerar esta arte.');
         const {data}=await response.json();
@@ -5177,8 +5222,10 @@
         if(!image)throw Error('A Pollinations não retornou uma imagem.');
         const buffer=Uint8Array.from(atob(image),char=>char.charCodeAt(0));
         p.aiArtwork=await importFile(new File([buffer],'Arte criada com IA.png',{type:'image/png'}));
-        p.aiPhotoGrid=withPhotos;
-        p.aiBackdrop=withPhotos;
+        p.aiPhotoGrid=false;
+        p.aiBackdrop=false;
+        p.aiUnified=true;
+        p.aiReferenceSignature=signature;
         persist(true);
         if(cur()===p){
           ui.plAiRemove.hidden=false;await loadScene();
@@ -5207,13 +5254,13 @@
       const [imgs,background,artwork]=await Promise.all([
         Promise.all(refs.map(r=>r?loadImage(r.src).catch(()=>null):null)),
         p.aiBackground?galleryURL(p.aiBackground).then(url=>url?loadImage(url).catch(()=>null):null):null,
-        p.aiArtwork?galleryURL(p.aiArtwork).then(url=>url?loadImage(url).catch(()=>null):null):null
+        p.aiArtwork&&unifiedImageIsCurrent(p)?galleryURL(p.aiArtwork).then(url=>url?loadImage(url).catch(()=>null):null):null
       ]);
       if(v!==sceneVersion) return;
       scene={id:p.id,photos:imgs,tok:tokensFor(p),background,artwork};
       const missing=usesArtPhotoGrid(p)?p.photos.map((_,i)=>i).filter(i=>!imgs[i]):artwork?[]:missingPhotoSlots(p,imgs);
       const minimum=artwork||usesArtPhotoGrid(p)?'':photoMinimumMessage(p,imgs);
-      ui.plStatus.textContent=minimum||(missing.length?'Revise '+photoLabel(missing)+' na seção Fotos antes de baixar.':'');
+      ui.plStatus.textContent=p.aiArtwork&&!unifiedImageIsCurrent(p)?'As fotos mudaram. Gere novamente para atualizar a cena.':minimum||(missing.length?'Revise '+photoLabel(missing)+' na seção Fotos antes de baixar.':'');
       paintNow();refreshThumbs();later('post-thumb',saveThumb,400);
       ui.plDownload.disabled=!!minimum;ui.plQuickDownload.disabled=!!minimum;ui.plShare.disabled=!canShare||!!minimum;
     }
