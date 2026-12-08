@@ -1357,6 +1357,22 @@
     margin-left:6px;
   }
   .pending-group.open .pending-group-details{ display:flex; }
+  #pendingModal .pending-tools{display:grid;gap:6px;margin:14px 0;}
+  #pendingModal .pending-tools label{color:var(--muted);font-size:13px;}
+  #pendingModal .pending-tools input{width:100%;min-height:44px;}
+  #pendingModal .pending-group-header{display:grid;grid-template-columns:minmax(0,1fr) auto;cursor:default;border:1px solid var(--line,#ddd);border-radius:10px;}
+  #pendingModal .pending-group-customer{display:flex;flex-direction:column;align-items:flex-start;gap:3px;overflow-wrap:anywhere;}
+  #pendingModal .pending-group-count{margin-left:0;}
+  #pendingModal .pending-group-right{display:contents;}
+  #pendingModal .pending-group-value{grid-column:2;grid-row:1;align-self:start;}
+  #pendingModal .pending-group-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;}
+  #pendingModal .pending-group-actions button{min-height:44px;white-space:normal;}
+  #pendingModal .pending-row-info{min-width:0;overflow-wrap:anywhere;}
+  #pendingModal .pending-row-info [hidden]{display:none;}
+  @media(max-width:560px){
+    #pendingModal .pending-group-actions button{flex:1 1 auto;justify-content:center;}
+    #pendingModal .pending-group-details{padding-left:6px;margin-left:2px;}
+  }
   .cli-row{ background:var(--paper); border-radius:8px; padding:12px 14px; display:flex; flex-direction:column; gap:8px; }
   .cli-row-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; }
   .cli-name{ font-weight:600; font-size:14.5px; color:var(--ink); }
@@ -2154,7 +2170,11 @@
             </div>
             <div class="price-table-content">
               <p class="price-table-title">Pendentes de pagamento</p>
-              <p class="price-table-sub">Pendências da venda mais antiga à mais recente, agrupadas por cliente.</p>
+              <div class="pending-tools">
+                <strong id="pendingSummary" role="status"></strong>
+                <label for="pendingSearch">Buscar cliente</label>
+                <input id="pendingSearch" type="search" class="input" placeholder="Nome do cliente">
+              </div>
               <div class="pending-list" id="pendingList"></div>
             </div>
           </div>
@@ -7976,6 +7996,9 @@
   const pendingModal = document.getElementById('pendingModal');
   const btnOpenPending = document.getElementById('btnOpenPending');
   const closePendingModal = document.getElementById('closePendingModal');
+  const pendingSearch = document.getElementById('pendingSearch');
+  const pendingSummary = document.getElementById('pendingSummary');
+  pendingSearch.addEventListener('input', renderPending);
 
   btnOpenPending.addEventListener('click', ()=>{
     renderPending();
@@ -8008,7 +8031,6 @@
       : 'Sem vencimento';
     row.innerHTML = `
       <div class="pending-row-info">
-        <span class="pending-row-customer">${escapeHtml(sale.customer)}</span>
         <span class="pending-row-meta">${metaParts.join(' · ')}</span>
         <span class="pending-due${overdue ? ' overdue' : ''}">${escapeHtml(dueLabel)}</span>
         ${histLines.length ? `<span class="pending-row-meta" style="color:var(--muted);">Pagamentos: ${histLines.map(escapeHtml).join(' · ')}</span>` : ''}
@@ -8078,7 +8100,7 @@
     const payBtn = document.createElement('button');
     payBtn.type = 'button';
     payBtn.className = 'btn-mark-paid';
-    payBtn.textContent = 'Registrar pagamento parcial';
+    payBtn.textContent = 'Registrar pagamento';
     payBtn.addEventListener('click', ()=> openPaymentModal(sale.id));
     row.querySelector('.pending-row-right').appendChild(payBtn);
 
@@ -8087,7 +8109,7 @@
     btn.className = 'pending-group-toggle';
     btn.textContent = 'Quitar saldo';
     btn.title = 'Marcar o valor restante inteiro como pago';
-    btn.addEventListener('click', ()=> togglePaid(sale.id));
+    btn.addEventListener('click', ()=> openPaymentModal(sale.id, true));
     row.querySelector('.pending-row-right').appendChild(btn);
     return row;
   }
@@ -8099,6 +8121,7 @@
     pendingTotalValue.textContent = formatCurrency(total);
     pendingCount.textContent = pending.length;
 
+    pendingSummary.textContent = pending.length ? formatCurrency(total) + ' em aberto · ' + pending.length + (pending.length===1?' venda':' vendas') : '';
     if(pending.length === 0){
       pendingList.innerHTML = '<div class="pending-empty">Nenhuma pendência — tudo pago por aqui. 🎉</div>';
       return;
@@ -8119,17 +8142,14 @@
     });
 
     pendingList.innerHTML = '';
-    groups.forEach(group=>{
+    const searchKey = text=>text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+    const query=searchKey(pendingSearch.value);
+    const visible=groups.filter(group=>searchKey(group.customer).includes(query));
+    if(!visible.length)pendingList.innerHTML='<div class="pending-empty">Nenhum cliente encontrado.</div>';
+    visible.forEach(group=>{
       const groupTotal = group.sales.reduce((sum,s)=> sum + getSaleRemaining(s), 0);
       const groupKey = group.customer.toLowerCase();
       const overdueCount = group.sales.filter(s=> s.dueDate && s.dueDate < todayISO()).length;
-
-      // Cliente com uma única venda pendente: mostra a linha direto, sem
-      // cabeçalho de grupo nem botão de detalhar (não tem o que resumir).
-      if(group.sales.length === 1){
-        pendingList.appendChild(buildPendingRow(group.sales[0]));
-        return;
-      }
 
       const wrap = document.createElement('div');
       wrap.className = 'pending-group' + (openPendingGroups.has(groupKey) ? ' open' : '');
@@ -8137,25 +8157,30 @@
       const header = document.createElement('div');
       header.className = 'pending-group-header';
       header.innerHTML = `
-        <span class="pending-group-customer">${escapeHtml(group.customer)}<span class="pending-group-count">${group.sales.length} vendas pendentes</span>
+        <span class="pending-group-customer">${escapeHtml(group.customer)}<span class="pending-group-count">${group.sales.length} ${group.sales.length===1?"venda pendente":"vendas pendentes"}</span>
           ${overdueCount ? `<span class="pending-due overdue">${overdueCount} ${overdueCount === 1 ? 'vencida' : 'vencidas'}</span>` : ''}
         </span>
         <div class="pending-group-right">
           <span class="pending-group-value">${formatCurrency(groupTotal)}</span>
-          <button type="button" class="btn-mark-paid pending-group-receive">Receber pagamento</button>
-          <button type="button" class="pending-group-toggle">
+          <div class="pending-group-actions">
+          <button type="button" class="btn-mark-paid pending-group-settle">Quitar tudo</button>
+          <button type="button" class="pending-group-toggle pending-group-receive">Receber pagamento</button>
+          <button type="button" class="pending-group-toggle pending-group-expand" aria-expanded="${openPendingGroups.has(groupKey)}">
             <span class="pending-group-toggle-label">${openPendingGroups.has(groupKey) ? 'Ocultar' : 'Detalhar'}</span>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
           </button>
+          </div>
         </div>
       `;
+      header.querySelector('.pending-group-settle').addEventListener('click', ()=> openGroupPaymentModal(groupKey, true));
       header.querySelector('.pending-group-receive').addEventListener('click', ()=> openGroupPaymentModal(groupKey));
-      const toggleBtn = header.querySelector('.pending-group-toggle');
+      const toggleBtn = header.querySelector('.pending-group-expand');
       const toggleLabel = header.querySelector('.pending-group-toggle-label');
       toggleBtn.addEventListener('click', ()=>{
         const isOpen = wrap.classList.toggle('open');
         if(isOpen) openPendingGroups.add(groupKey); else openPendingGroups.delete(groupKey);
         toggleLabel.textContent = isOpen ? 'Ocultar' : 'Detalhar';
+        toggleBtn.setAttribute('aria-expanded', String(isOpen));
       });
       wrap.appendChild(header);
 
@@ -8326,7 +8351,7 @@
   function sortPendingOldestFirst(list){
     return list.sort((a,b)=> (a.date || '9999').localeCompare(b.date || '9999') || (a.createdAt || 0) - (b.createdAt || 0));
   }
-  function showPaymentModal(list, title, subtitle){
+  function showPaymentModal(list, title, subtitle, settleAll=false){
     paymentModalSaleIds = list.map(s=>s.id);
     document.getElementById('paymentModalCustomer').textContent = title;
     document.getElementById('paymentModalItem').textContent = subtitle;
@@ -8340,22 +8365,24 @@
     } else {
       paymentModalHistory.style.display = 'none';
     }
-    paymentModalAmount.value = '';
+    const balance=list.reduce((total,sale)=>total+getSaleRemaining(sale),0);
+    paymentModalAmount.value = settleAll && balance>0 ? balance.toFixed(2) : '';
     paymentModalDate.value = todayISO();
     paymentModalPreview.style.display = 'none';
+    if(settleAll)updatePaymentPreview();
     paymentModal.classList.add('visible');
     setTimeout(()=> paymentModalAmount.focus(), 50);
   }
-  function openPaymentModal(id){
+  function openPaymentModal(id, settleAll=false){
     const sale = sales.find(s=>s.id === id);
-    if(!sale) return;
-    showPaymentModal([sale], sale.customer || 'Sem nome', sale.item || '');
+    if(!sale || isSalePaid(sale)) return;
+    showPaymentModal([sale], sale.customer || 'Sem nome', sale.item || '', settleAll);
   }
-  function openGroupPaymentModal(customerKey){
+  function openGroupPaymentModal(customerKey, settleAll=false){
     const list = sortPendingOldestFirst(sales.filter(s=> !isSalePaid(s) &&
       (((s.customer || '').trim() || 'Sem nome').toLowerCase() === customerKey)));
     if(!list.length) return;
-    showPaymentModal(list, list[0].customer || 'Sem nome', `${list.length} peças pendentes — o valor abate das mais antigas primeiro`);
+    showPaymentModal(list, list[0].customer || 'Sem nome', list.length===1 ? (list[0].item || 'Venda pendente') : list.length + ' vendas pendentes · o valor abate as mais antigas primeiro', settleAll);
   }
   function closePaymentModal(){
     paymentModal.classList.remove('visible');
