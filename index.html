@@ -3536,6 +3536,18 @@
       {id:'criativo',name:'Criativo',phrases:['Ouse combinar, invente possibilidades.','Seu estilo, suas regras.']},
       {id:'atemporal',name:'Atemporal',phrases:['Peças que permanecem, estilo que transforma.','Muito além das tendências.']}
     ];
+    const RECOMMENDATION_INTRO='Agora que você já conhece os estilos, que tal descobrir peças que representam cada um deles? Separamos algumas inspirações para você encontrar aquelas que combinam com sua personalidade e expressam sua essência. 🤍';
+    const RECOMMENDATION_TEXT={
+      classico:'Peças elegantes e versáteis, perfeitas para quem ama sofisticação e nunca abre mão da atemporalidade.',
+      minimalista:'Peças básicas, tons neutros e cortes simples para quem acredita que menos é mais.',
+      despojado:'Peças leves e descontraídas para quem gosta de conforto, liberdade e autenticidade.',
+      romantico:'Rendas, estampas delicadas e tecidos fluidos para quem ama feminilidade e delicadeza.',
+      elegante:'Alfaiataria, tecidos sofisticados e peças que transmitem confiança e presença.',
+      moderno:'Modelagens atuais e combinações diferenciadas para quem gosta de acompanhar tendências sem perder a personalidade.',
+      casual:'Jeans, camisetas e peças versáteis para compor looks práticos e estilosos para o dia a dia.',
+      criativo:'Cores, estampas e combinações ousadas para quem gosta de inovar e expressar sua personalidade através da moda.',
+      atemporal:'Peças curingas e combinações clássicas que continuam fazendo sentido em qualquer estação.'
+    };
     const STYLE_CLOSINGS=[
       'Qual desses estilos combina mais com você?',
       'Vista quem você é!',
@@ -3588,6 +3600,15 @@
           F('title','Nome do estilo',style.name,'serif',108,2),
           F('phrase1','Primeira frase',style.phrases[0],'serif',54,2),
           F('phrase2','Segunda frase',style.phrases[1],'sans',35,3)
+        ]
+      })),
+      ...FASHION_STYLES.map(style=>({
+        id:'indicacoes-'+style.id,name:'Indicações · '+style.name,engine:'varal',
+        styleId:style.id,recommendation:true,max:MAX_PHOTOS,mid:['title','intro','detail'],
+        fields:[
+          F('title','Nome do estilo',style.name,'serif',91,2),
+          F('intro','Frase principal',RECOMMENDATION_INTRO,'sans',37,6,{multi:true,maxLength:280}),
+          F('detail','Indicação do estilo',RECOMMENDATION_TEXT[style.id],'serif',38,4,{multi:true})
         ]
       })),
       {id:'mensagem',name:'Mensagem da loja',engine:'message',max:0,fields:[
@@ -4346,11 +4367,15 @@
     ENGINES.varal = function(P){
       const {c,W,H}=P;
       const top=P.safeTop+W*.045,bottom=H-P.safeBottom-W*.035;
-      const individual=!!P.tpl.styleId;
-      const span=bottom-top,photoTop=top+span*(individual?.17:.24),photoBottom=top+span*(individual?.75:.72);
+      const individual=!!P.tpl.styleId,recommendation=P.tpl.recommendation;
+      const span=bottom-top;
+      const photoTop=top+span*(recommendation?.24:individual?.17:.24);
+      const photoBottom=top+span*(recommendation?.68:individual?.75:.72);
       const items=midItems(P);
-      column(P,W/2,W*.86,top,photoTop-W*.016,[],items.slice(0,individual?1:2),[]);
-      column(P,W/2,W*.86,photoBottom+W*.016,bottom,[],items.slice(individual?1:3),[{t:'logo',w:individual?165:180}]);
+      const topBrand=recommendation?[{t:'logo',w:140}]:[];
+      const bottomBrand=recommendation?[]:[{t:'logo',w:individual?165:180}];
+      column(P,W/2,W*.86,top,photoTop-W*.016,topBrand,items.slice(0,individual?1:2),[]);
+      column(P,W/2,W*.86,photoBottom+W*.016,bottom,[],items.slice(individual?1:3),bottomBrand);
 
       const count=P.d.photos.length;
       if(!count&&P.mode==='export')return;
@@ -5356,25 +5381,30 @@
     }
     let modelView='all';
     function modelChoices(view,p){
-      if(view==='individual')return TEMPLATES.filter(t=>t.styleId);
+      if(view==='individual')return TEMPLATES.filter(t=>t.styleId&&!t.recommendation);
+      if(view==='recommendations')return TEMPLATES.filter(t=>t.recommendation);
       if(view==='styles')return [
         {id:'estilos',name:'Todos juntos'},
-        {id:TPL[p.tpl]?.styleId?p.tpl:'estilos-classico',name:'Estilo individual',view:'individual'}
+        {id:TPL[p.tpl]?.styleId&&!TPL[p.tpl]?.recommendation?p.tpl:'estilos-classico',name:'Estilo individual',view:'individual'}
       ];
-      return TEMPLATES.filter(t=>!t.styleId).map(t=>t.id==='estilos'?{...t,view:'styles'}:t);
+      return TEMPLATES.flatMap(t=>{
+        if(t.id==='estilos')return [{...t,view:'styles'}];
+        if(t.id==='indicacoes-classico')return [{id:TPL[p.tpl]?.recommendation?p.tpl:t.id,name:'Indicações',view:'recommendations'}];
+        return t.styleId?[]:[t];
+      });
     }
     async function showModels(view='all'){
       const p=cur();
       if(!p||p.postedImage)return;
       modelView=view;
-      $('plModelTitle').textContent=view==='all'?'Escolher modelo':view==='styles'?'ESTILOS':'Escolher estilo individual';
+      $('plModelTitle').textContent=view==='all'?'Escolher modelo':view==='styles'?'ESTILOS':view==='recommendations'?'Indicações':'Escolher estilo individual';
       $('plModelsBack').hidden=view==='all';
       const version=++modelPreviewVersion;
       const status=$('plModelsStatus'),format=FORMATS[p.format]||FORMATS.square;
       const width=180,scale=width/format.w;
       const cards=modelChoices(view,p).map(t=>{
         const preview=el('canvas',{width,height:Math.round(format.h*scale),'aria-hidden':'true'});
-        const button=el('button',{type:'button',class:'pl-model-card','aria-pressed':String(p.tpl===t.id||(t.view==='styles'&&!!TPL[p.tpl]?.styleId)||(t.view==='individual'&&!!TPL[p.tpl]?.styleId)),
+        const button=el('button',{type:'button',class:'pl-model-card','aria-haspopup':t.view?'true':null,'aria-pressed':String(p.tpl===t.id||((t.view==='styles'||t.view==='individual')&&!!TPL[p.tpl]?.styleId&&!TPL[p.tpl]?.recommendation)||(t.view==='recommendations'&&!!TPL[p.tpl]?.recommendation)),
           onclick:()=>{if(t.view)openModelView(t.view);else applyModel(p,t.id);}},preview,el('span',{text:t.name}));
         return {tpl:t.id,preview,button};
       });
@@ -5444,7 +5474,7 @@
       const t=TPL[p.tpl];ui.plFields.replaceChildren();fieldInputs={};
       t.fields.forEach(f=>{
         const multi=f.multi || f.f==='sans' && f.lines>2;
-        const input=multi?el('textarea',{rows:2,maxlength:160}):el('input',{type:'text',maxlength:80});
+        const input=multi?el('textarea',{rows:2,maxlength:f.maxLength||160}):el('input',{type:'text',maxlength:80});
         input.addEventListener('input',()=>{
           const cp=cur();if(!cp) return;cp.texts[f.k]=input.value;if(cp.captionDraft==null)syncCaption(cp);persist();paintNow();later('post-thumb',saveThumb,700);
         });
