@@ -3547,7 +3547,7 @@
     const styleClosing=post=>STYLE_CLOSINGS[post.opts?.styleClosing]||STYLE_CLOSINGS[0];
     const TEMPLATES = [
       {id:'estilos',name:'ESTILOS',engine:'styles',max:FASHION_STYLES.length,fields:[
-        F('title','Título','ESTILOS','serif',62,2)]},
+        F('title','Título','ESTILOS','serif',35,2,{maxSize:48})]},
       ...FASHION_STYLES.map(style=>({
         id:'estilos-'+style.id,name:'ESTILOS · '+style.name,engine:'varal',styleId:style.id,max:MAX_PHOTOS,
         mid:['title','phrase1','phrase2'],fields:[
@@ -4192,7 +4192,8 @@
       return out;
     }
     function layoutText(P,f,value,maxW,k){
-      const c=P.c;let size=Math.round(f.s*k*(P.d.scale||1)*(P.d.textStyles?.[f.k]?.scale||1)*(P.vertical?1.3:1));const min=Math.max(14,size*.5);let lines,widest;
+      const c=P.c;let size=Math.round(f.s*k*(P.d.scale||1)*(P.d.textStyles?.[f.k]?.scale||1)*(P.vertical?1.3:1));if(f.maxSize)size=Math.min(size,f.maxSize);
+      const min=Math.max(14,size*.5);let lines,widest;
       c.save();
       if(f.f==='caps' && 'letterSpacing' in c) c.letterSpacing=Math.round(size*.2)+'px';
       for(;;){
@@ -4354,15 +4355,15 @@
 
     ENGINES.styles = function(P){
       const {c,W,H}=P,styles=selectedStyles(P.d);
-      const top=P.safeTop+W*.018, bottom=H-P.safeBottom-W*.026;
+      const top=W*(P.story?.053:.013),bottom=H-P.safeBottom-W*.026;
       const height=bottom-top, margin=W*.028,gap=W*.015;
       const cols=styles.length===1?1:styles.length<=4||styles.length===6?2:3;
       const rows=Math.ceil(styles.length/cols);
-      const gridTop=top+height*.095,gridBottom=bottom-height*.075;
+      const gridTop=top+W*.064,gridBottom=bottom-height*.075;
       const cellW=(W-2*margin-(cols-1)*gap)/cols;
       const cellH=(gridBottom-gridTop-(rows-1)*gap)/rows;
       const headerBottom=gridTop-W*.008;
-      const brand=flow(P,[{t:'logo',w:92}],W*.14,1);
+      const brand=flow(P,[{t:'logo',w:72}],W*.14,1);
       brand.draw(margin+W*.052,top+Math.max(0,(headerBottom-top-brand.h)/2));
       column(P,W/2,W*.68,top,headerBottom,[],[{t:'text',f:P.field('title'),c:'ink'}],[]);
 
