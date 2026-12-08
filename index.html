@@ -3187,7 +3187,7 @@
             </section>
             
             <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Mover textos e enquadrar fotos</span></label>
-            <p class="pl-note" id="plHint">Toque no texto para editar. Digite o tamanho da foto no campo abaixo.</p>
+            <p class="pl-note" id="plHint">Toque no texto para editar. Em Dicas de estilo, ative o ajuste acima para arrastar cada foto do varal.</p>
             <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
             <div class="pl-actions"><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer movimento</button></div>
             <div class="pl-group" id="plPhotoAdjust" hidden>
@@ -3675,7 +3675,7 @@
         F('kicker','Chamada','BOA SEMANA','caps',28,1),
         F('script','Destaque manuscrito','Boa semana!','script',180,2),
         F('sub','Frase de apoio','Que seja leve, elegante e cheia de estilo.','sans',42,3)]},
-      {id:'dicas', name:'Dicas de estilo', engine:'arch', max:2, side:'left', mid:['title','script','~','tip1','tip2','tip3'], fields:[
+      {id:'dicas', name:'Dicas de estilo', engine:'varal', max:MAX_PHOTOS, mid:['title','script','~','tip1','tip2','tip3'], fields:[
         F('title','Título','Dicas de estilo','serif',64,2),
         F('script','Destaque manuscrito','para você','script',110,1),
         F('tip1','Dica 1','1. Invista em peças atemporais','sans',34,3),
@@ -4224,6 +4224,56 @@
 
     /* ---------- motores de layout ---------- */
     const ENGINES = {};
+
+    ENGINES.varal = function(P){
+      const {c,W,H}=P;
+      const top=P.safeTop+W*.045,bottom=H-P.safeBottom-W*.035;
+      const span=bottom-top,photoTop=top+span*.24,photoBottom=top+span*.72;
+      const items=midItems(P);
+      column(P,W/2,W*.86,top,photoTop-W*.016,[],items.slice(0,2),[]);
+      column(P,W/2,W*.86,photoBottom+W*.016,bottom,[],items.slice(3),[{t:'logo',w:180}]);
+
+      const count=P.d.photos.length;
+      if(!count&&P.mode==='export')return;
+      const total=Math.max(1,Math.min(count,MAX_PHOTOS));
+      const cols=total<=4?Math.min(total,2):3,rows=Math.ceil(total/cols);
+      const rowHeight=(photoBottom-photoTop)/rows,margin=W*.065;
+      const available=W-margin*2,gap=W*.026;
+      const cellWidth=(available-gap*(cols-1))/cols;
+      c.save();
+      for(let row=0;row<rows;row++){
+        const line=photoTop+row*rowHeight+W*.015;
+        c.strokeStyle=P.th.accent;
+        c.lineWidth=W*.0025;
+        c.beginPath();c.moveTo(margin,line);
+        c.quadraticCurveTo(W/2,line+W*.022,W-margin,line);c.stroke();
+
+        const entries=Math.min(cols,total-row*cols);
+        for(let col=0;col<entries;col++){
+          const index=row*cols+col,ref=P.d.photos[index],photo=P.R.photos[index];
+          const ratio=ref?.shape==='portrait'?.8:ref?.shape==='landscape'?4/3:
+            clamp(photo?photo.naturalWidth/photo.naturalHeight:.8,.62,1.5);
+          const scale=clamp(Number(ref?.hangScale)||1,.55,1.75);
+          const trim=Math.min(W*.011,rowHeight*.045);
+          const height=Math.min((rowHeight-W*.026)*.8,cellWidth/ratio)*scale;
+          const width=Math.min(height*ratio,(available-trim*2));
+          const h=Math.min(width/ratio,photoBottom-photoTop-W*.035);
+          const frameW=h*ratio+trim*2,frameH=h+trim*3;
+          const homeX=W/2+(col-(entries-1)/2)*(cellWidth+gap);
+          const homeY=line+rowHeight*.51+(col%2?W*.009:0);
+          const cx=clamp((ref?.hangX??homeX/W)*W,margin+frameW/2,W-margin-frameW/2);
+          const cy=clamp((ref?.hangY??homeY/H)*H,photoTop+frameH/2,photoBottom-frameH/2);
+          const x=cx-frameW/2,y=cy-frameH/2;
+          c.fillStyle=P.th.dark?'#efe2d1':'#fff8ed';
+          rr(c,x,y,frameW,frameH,trim*.35);c.fill();
+          slot(P,index,{x:x+trim,y:y+trim,w:frameW-2*trim,h},{lockShape:true,nohit:true});
+          c.fillStyle=P.th.accent;
+          rr(c,cx-trim*.42,y-trim*.72,trim*.84,trim*1.72,trim*.18);c.fill();
+          P.photoHits.push({i:index,x,y,w:frameW,h:frameH,has:!!photo,hang:{x:cx/W,y:cy/H}});
+        }
+      }
+      c.restore();
+    };
 
     ENGINES.message = function(P){
       const {W,H}=P;
@@ -5379,7 +5429,9 @@
       ui.plZoomPhoto.replaceChildren(...Array.from({length:count},(_,i)=>el('option',{value:String(i),text:'Foto '+(i+1)})));
       ui.plZoomPhoto.value=String(zoomIndex);
       ui.plPhotoShape.value=p.photos[zoomIndex].shape||'auto';
-      ui.plZoom.value=Math.round((p.photos[zoomIndex].zoom||1)*100);
+      const hanging=p.tpl==='dicas';
+      ui.plZoom.min=hanging?55:100;ui.plZoom.max=hanging?175:400;
+      ui.plZoom.value=Math.round(((hanging?p.photos[zoomIndex].hangScale:p.photos[zoomIndex].zoom)||1)*100);
     }
     function startReplace(p,ref){
       replacement={post:p,ref};
@@ -6019,14 +6071,19 @@
       if(!gesture||gesture.id!==e.pointerId||!gesture.canDrag) return;
       const p=cur(),pt=canvasPoint(e),dx=pt.x-gesture.pt.x,dy=pt.y-gesture.pt.y;
       if(gesture.post!==p) return;
-      if(gesture.kind==='photo'&&Math.max(gesture.hit.ovx,gesture.hit.ovy)<=1) return;
+      if(gesture.kind==='photo'&&!gesture.hit.hang&&Math.max(gesture.hit.ovx,gesture.hit.ovy)<=1) return;
       if(!gesture.moved && Math.hypot(dx,dy)<6*pt.s) return;
       gesture.moved=true;
       if(gesture.kind==='text'){p.offsets[gesture.key]={x:gesture.orig.x+dx/canvas.width,y:gesture.orig.y+dy/canvas.height};}
       else{
         const ref=p.photos[gesture.hit.i],h=gesture.hit;if(!ref) return;
-        if(h.ovx>1) ref.fx=clamp((gesture.orig.fx??.5)-dx/h.ovx,0,1);
-        if(h.ovy>1) ref.fy=clamp((gesture.orig.fy??.35)-dy/h.ovy,0,1);
+        if(h.hang){
+          ref.hangX=clamp(h.hang.x+dx/canvas.width,0,1);
+          ref.hangY=clamp(h.hang.y+dy/canvas.height,0,1);
+        }else{
+          if(h.ovx>1) ref.fx=clamp((gesture.orig.fx??.5)-dx/h.ovx,0,1);
+          if(h.ovy>1) ref.fy=clamp((gesture.orig.fy??.35)-dy/h.ovy,0,1);
+        }
       }
       paintNow();
     });
@@ -6039,7 +6096,11 @@
         if(g.kind==='text') rememberMove(p,()=>{p.offsets[g.key]=g.orig;});
         else{
           const ref=p.photos[g.hit.i];
-          if(ref) rememberMove(p,()=>{ref.fx=g.orig.fx;ref.fy=g.orig.fy;});
+          if(ref) rememberMove(p,()=>{
+            ref.fx=g.orig.fx;ref.fy=g.orig.fy;
+            if(g.orig.hangX==null)delete ref.hangX;else ref.hangX=g.orig.hangX;
+            if(g.orig.hangY==null)delete ref.hangY;else ref.hangY=g.orig.hangY;
+          });
         }
         saveComposition();return;
       }
@@ -6206,7 +6267,10 @@
     ui.plResetPos.addEventListener('click',()=>{
       const p=cur();if(!p) return;
       p.offsets={};
-      p.photos.forEach(ref=>{ref.fx=.5;ref.fy=.35;delete ref.zoom;delete ref.shape;});
+      p.photos.forEach(ref=>{
+        ref.fx=.5;ref.fy=.35;delete ref.zoom;delete ref.shape;
+        delete ref.hangX;delete ref.hangY;delete ref.hangScale;
+      });
       p.linkPosition='bottom';ui.plLinkPosition.value='bottom';updatePhotoControls(p);
       activeKey=null;undoMove=null;updateUndo(p);
       persist();paintNow();later('post-thumb',saveThumb,400);
@@ -6275,8 +6339,9 @@
     });
     ui.plZoom.addEventListener('change',()=>{
       const p=cur(),ref=p?.photos[zoomIndex];if(!ref) return;
-      ui.plZoom.value=clamp(Math.round(Number(ui.plZoom.value)||100),100,400);
-      ref.zoom=Number(ui.plZoom.value)/100;
+      ui.plZoom.value=clamp(Math.round(Number(ui.plZoom.value)||100),Number(ui.plZoom.min),Number(ui.plZoom.max));
+      const key=p.tpl==='dicas'?'hangScale':'zoom';
+      ref[key]=Number(ui.plZoom.value)/100;
       persist();paintNow();later('post-thumb',saveThumb,400);
     });
     ui.plReplacePhoto.addEventListener('click',()=>{const p=cur(),ref=p?.photos[zoomIndex];if(ref)startReplace(p,ref);});
