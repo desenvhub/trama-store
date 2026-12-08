@@ -272,10 +272,29 @@
   .pl-chip.add{border-style:dashed;color:var(--bronze-deep);}
   .pl-empty{text-align:center;display:grid;gap:12px;justify-items:center;padding:34px 20px;}
   .pl-empty p{margin:0;color:var(--muted);}
-  .pl-workspace{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1fr);gap:18px;align-items:start;}
+  .pl-workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;}
   .pl-workspace[hidden],.pl-empty[hidden]{display:none;}
   .pl-editor,.pl-preview{margin:0;min-width:0;display:grid;gap:12px;}
-  .pl-preview{position:sticky;top:12px;}
+  .pl-preview-dialog{
+    width:min(760px,calc(100% - 24px));
+    max-height:calc(100dvh - 24px);
+    padding:0;
+    border:1px solid var(--line);
+    border-radius:14px;
+    background:var(--card);
+    color:var(--ink);
+    overflow:auto;
+    overscroll-behavior:contain;
+  }
+  .pl-preview-dialog::backdrop{background:rgba(36,26,20,.55);}
+  .pl-preview-dialog .pl-preview{border:0;padding:0 16px 16px;}
+  .pl-preview-head{
+    display:flex;justify-content:space-between;align-items:center;gap:12px;
+    position:sticky;top:0;z-index:2;background:var(--card);padding:8px 0;
+  }
+  .pl-preview-head .btn{min-height:44px;}
+  .pl-preview-dialog .pl-stage{width:min(100%,520px,var(--pl-fit-width,520px));}
+  body:has(.pl-preview-dialog[open]){overflow:hidden;}
   .pl-editor h2,.pl-preview h2{margin:6px 0 0;font:600 17px 'Playfair Display',serif;color:var(--ink);display:flex;align-items:center;gap:8px;}
   .pl-editor h2:first-child{margin-top:0;}
   .pl-count{font:500 12px 'Jost',sans-serif;color:var(--muted);}
@@ -377,7 +396,8 @@
   .pl-actions-sub{gap:20px;}
   .pl-actions-sub .pl-link{margin:0;}
   #plPublished.on{border-color:var(--ok);color:var(--ok);}
-  .pl-quick{display:none;}
+  .pl-quick{display:flex;flex-wrap:wrap;gap:8px;order:-2;}
+  .pl-quick .btn{min-height:44px;}
   .pl-appearance{border-top:1px solid var(--line);padding-top:10px;}
   .pl-ai-status{margin:0;padding:9px 12px;background:var(--paper-deep);color:var(--ink);border-radius:7px;font-size:14px;}
   .pl-ai-top{grid-column:1/-1;order:-3;display:grid;gap:10px;}
@@ -410,7 +430,7 @@
       border:1px solid var(--line);border-radius:9px;background:var(--card);
     }
     .pl-quick .btn{min-height:44px;padding:6px;}
-    .pl-preview{position:static;order:-1;}
+    .pl-quick .btn{white-space:normal;}
     .pl-actions .btn{flex:1 1 140px;}
     .pl-week{padding:12px 10px;}
     .pl-days{gap:4px;}
@@ -3061,6 +3081,8 @@
           <nav class="pl-quick" aria-label="Atalhos da postagem">
             <button type="button" class="btn btn-secondary" id="plQuickModel">Modelo</button>
             <button type="button" class="btn btn-secondary" id="plQuickPhotos">Fotos</button>
+            <button type="button" class="btn btn-primary" id="plOpenPreview" aria-haspopup="dialog" aria-controls="plPreviewDialog">Prévia</button>
+            <button type="button" class="btn btn-secondary" id="plClear">Limpar</button>
             <button type="button" class="btn btn-primary" id="plQuickDownload" disabled>Baixar</button>
           </nav>
           <div class="card pl-editor">
@@ -3122,8 +3144,12 @@
             </details>
           </div>
 
-          <div class="card pl-preview">
-            <h2>Prévia</h2>
+          <dialog class="pl-preview-dialog" id="plPreviewDialog" aria-labelledby="plPreviewTitle">
+          <div class="pl-preview">
+            <div class="pl-preview-head">
+              <h2 id="plPreviewTitle">Prévia</h2>
+              <button type="button" class="btn btn-secondary" id="plClosePreview" autofocus>Fechar</button>
+            </div>
             <label class="pl-check"><input type="checkbox" id="plFinalPreview"><span>Prévia da imagem baixada</span></label>
             <div class="pl-stage"><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
             <section class="pl-inline-text" id="plInlineText" aria-label="Editar texto na prévia" hidden>
@@ -3176,6 +3202,7 @@
               <button type="button" id="plDelete" class="pl-link danger">Excluir postagem</button>
             </div>
           </div>
+          </dialog>
         </div>
       </div>
     </section>
@@ -4859,6 +4886,22 @@
       });
     }
     ui.plQuickDownload.addEventListener('click',()=>ui.plDownload.click());
+    const previewDialog=$('plPreviewDialog');
+    function openPreview(){
+      if(!cur()||previewDialog.open)return;
+      previewDialog.dataset.post=cur().id;
+      previewDialog.showModal();
+      previewDialog.scrollTop=0;
+      paintNow();
+    }
+    $('plOpenPreview').addEventListener('click',openPreview);
+    $('plClosePreview').addEventListener('click',()=>previewDialog.close());
+    previewDialog.addEventListener('close',()=>{closeInlineText();activeKey=null;paintNow();});
+    $('plClear').addEventListener('click',()=>{
+      const p=cur();if(!p)return;
+      if(!confirm('Limpar esta postagem? As fotos, textos e ajustes desta edição serão removidos.'))return;
+      resetEditingPost(p,blankPost({id:p.id,date:p.date,tpl:p.tpl}));
+    });
     let weekStart=null,scene=null,sceneVersion=0,activeKey=null,catLimit=48,tab='cat',fieldInputs={},builtFor=null;
     const timers={};
     const later=(name,fn,ms)=>{clearTimeout(timers[name]);timers[name]=setTimeout(fn,ms);};
@@ -4921,6 +4964,25 @@
       state.sel.day=iso;const ps=postsOn(iso);
       state.sel.id=ps.find(p=>p.id===state.sel.id)?state.sel.id:(ps[0]?.id||null);
       activeKey=null;persist();renderAll();
+    }
+    function resetEditingPost(oldPost,next){
+      closeInlineText();
+      if(previewDialog.open)previewDialog.close();
+      sceneVersion++;scene=null;lastP=null;activeKey=null;builtFor=null;replacement=null;undoMove=null;
+      clearTimeout(timers['post-thumb']);
+      clearTimeout(timers.thumbs);
+      sceneOptions.forEach(o=>URL.revokeObjectURL(o.url));
+      sceneOptions=[];
+      renderSceneOptions();
+      delete ui.plAiIdea.dataset.post;
+      ui.plAiPanel.hidden=true;
+      ui.plAiOpen.setAttribute('aria-expanded','false');
+      ui.plFinalPreview.checked=false;
+      ui.plStatus.textContent='';
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ui.plTagDrag.hidden=true;
+      state.posts[state.posts.indexOf(oldPost)]=next;
+      persist(true);renderAll();
     }
     function selectPost(id){state.sel.id=id;activeKey=null;persist();renderAll();}
     function createPost(date,tplId,extra){
@@ -4993,8 +5055,9 @@
         const cv=el('canvas',{width:132,height:132,'aria-hidden':'true'});
         const b=el('button',{type:'button',class:'pl-tpl','data-id':t.id,'aria-label':'Modelo '+t.name,onclick:()=>{
           const p=cur();if(!p||p.tpl===t.id) return;
-          p.tpl=t.id;p.texts={};p.textStyles={};p.offsets={};p.opts={};p.side=null;activeKey=null;persist();
-          fillEditor();loadScene();
+          const next={...p,tpl:t.id,texts:{},textStyles:{},offsets:{},opts:{},side:null,thumb:null};
+          for(const key of Object.keys(next))if(key.startsWith('ai'))delete next[key];
+          resetEditingPost(p,next);
         }},cv,el('span',{text:t.name}));
         ui.plTemplates.appendChild(b);
       });
@@ -5202,6 +5265,7 @@
       replacement={post:p,ref};
       updatePhotoControls(p);
       setTab('cat');
+      if(previewDialog.open)previewDialog.close();
       ui.plPhotosSection.scrollIntoView({behavior:'smooth',block:'start'});
     }
     function saveComposition(){persist();paintNow();refreshThumbs();later('post-thumb',saveThumb,400);}
@@ -5339,7 +5403,9 @@
     });
     async function applyArtBackground(post,file){
       if(!/^image\/(png|jpeg|webp|avif)$/.test(file.type)||file.size>24*1024*1024)throw new Error('image');
-      post.aiBackground=await importFile(file);post.aiOwnBackground=true;
+      const background=await importFile(file);
+      if(!state.posts.includes(post))return;
+      post.aiBackground=background;post.aiOwnBackground=true;
       delete post.aiPlan;
       post.aiScene=true;post.logo=true;
       persist(true);
@@ -5528,7 +5594,7 @@
       if(!p.aiPhotoGrid){delete p.aiArtwork;delete p.aiBackdrop;delete p.aiUnified;delete p.aiReferenceSignature;}
       p.aiPhotoGrid=true;persist(true);
       ui.plAiRemove.hidden=false;await loadScene();
-      if(cur()===p){ui.plAiStatus.textContent='Arte montada com todas as suas fotos.';ui.plCanvas.scrollIntoView({block:'start',behavior:'smooth'});}
+      if(cur()===p){ui.plAiStatus.textContent='Arte montada com todas as suas fotos.';openPreview();}
     });
     async function verifyQuestKey(headers){
       const check=await fetch(polliApi+'/account/key',{headers,signal:AbortSignal.timeout(15000)});
@@ -5613,6 +5679,7 @@
           if(cur()===p)ui.plAiStatus.textContent='Composição pronta. Gerando o cenário escolhido…';
           background=await importFile(await generateArtBackdrop(idea,style,format,headers));
         }
+        if(!state.posts.includes(p))return;
         if(p.format!==format||p.photos.length!==count)throw Error('O formato ou a quantidade de fotos mudou. Gere a arte novamente.');
         p.aiPlan=plan;p.aiStyle=styleKey;p.logo=true;delete p.aiOwnBackground;
         if(background)p.aiBackground=background;else delete p.aiBackground;
@@ -5621,7 +5688,7 @@
         if(cur()===p){
           ui.plAiRemove.hidden=false;await loadScene();
           ui.plAiStatus.textContent='Arte montada com as fotos originais e a logo da loja.';
-          ui.plCanvas.scrollIntoView({block:'start',behavior:'smooth'});
+          openPreview();
         }
       }catch(err){if(cur()===p)ui.plAiStatus.textContent=err.message||'Não foi possível gerar a arte.';}
       finally{ui.plAiGenerate.disabled=false;ui.plAiGenerate.textContent='Criar arte com IA';}
@@ -5660,7 +5727,7 @@
         sceneOptions=ok.map(blob=>({blob,url:URL.createObjectURL(blob)}));
         renderSceneOptions();
         ui.plAiStatus.textContent='Toque no cenário que mais gostar. Se nenhum servir, gere de novo.';
-      }catch(err){ui.plAiStatus.textContent=(err&&err.message||'Não foi possível gerar o cenário.')+' Você ainda pode usar “Criar com cenário pronto”.';}
+      }catch(err){if(cur()===p)ui.plAiStatus.textContent=(err&&err.message||'Não foi possível gerar o cenário.')+' Você ainda pode usar “Criar com cenário pronto”.';}
       finally{ui.plAiScenes.disabled=false;ui.plAiScenes.textContent='Gerar 3 opções de cenário';}
     });
     $('plAiLocal').addEventListener('click',async()=>{
@@ -5672,7 +5739,7 @@
       persist(true);ui.plAiRemove.hidden=false;
       await loadScene();
       ui.plAiStatus.textContent='Arte criada. Toque em “Outra variação” para trocar a disposição das fotos.';
-      ui.plCanvas.scrollIntoView({block:'start',behavior:'smooth'});
+      openPreview();
     });
     ui.plAiShuffle.addEventListener('click',()=>{
       const p=cur();if(!p)return;
@@ -5761,6 +5828,7 @@
       const f=FORMATS[p.format]||FORMATS.square;
       if(canvas.width!==f.w||canvas.height!==f.h){canvas.width=f.w;canvas.height=f.h;}
       canvas.style.aspectRatio=f.w+' / '+f.h;
+      previewDialog.style.setProperty('--pl-fit-width','calc((100dvh - 155px) * '+(f.w/f.h)+')');
       const final=ui.plFinalPreview.checked;
       lastP=renderPostImage(ctx,f,p,final?'export':'edit');
       const hit=final?null:lastP.tagHit;
@@ -6245,12 +6313,13 @@
       if(!state.sel.id){const f=postsOn(state.sel.day)[0];if(f) state.sel.id=f.id;}
       renderWeek();renderDayPosts();renderReminder();
       const p=cur();
+      if(previewDialog.open&&previewDialog.dataset.post!==p?.id)previewDialog.close();
       ui.plWorkspace.hidden=!p;ui.plEmpty.hidden=!!p;
       if(!p){ui.plEmptyText.textContent='Nenhuma postagem planejada para '+fmtFull(state.sel.day)+'.';return;}
       fillEditor();loadScene();
     }
 
-    ui.plMove.checked=true;
+    ui.plMove.checked=false;
     const applyMove=()=>{canvas.classList.toggle('pl-pan',!ui.plMove.checked);};
     ui.plMove.addEventListener('change',applyMove);applyMove();
     ui.plShare.hidden=!canShare;
