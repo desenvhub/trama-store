@@ -3107,6 +3107,7 @@
             </div>
             <div id="plPaneCat">
               <input type="search" id="plSearch" placeholder="Buscar por nome ou cor" aria-label="Buscar peça por nome ou cor">
+              <p class="pl-note" id="plCatResultCount" aria-live="polite"></p>
               <div class="pl-grid" id="plCatGrid"></div>
               <button type="button" id="plCatMore" class="btn btn-secondary pl-more" hidden>Mostrar mais fotos</button>
             </div>
@@ -3751,7 +3752,7 @@
       if(now) run(); else persistTimer=setTimeout(run,250);
     }
 
-    const catalog = ()=>typeof window.getAllCatalogPieces==='function' ? window.getAllCatalogPieces() : [];
+    const catalog = (includeOutOfStock=true)=>typeof window.getAllCatalogPieces==='function' ? window.getAllCatalogPieces({includeOutOfStock}) : [];
     const photoSources = p=>[...new Set([p.photo,...(p.photos||[])].filter(Boolean))];
     const cur = ()=>state.posts.find(p=>p.id===state.sel.id) || null;
     const postsOn = iso=>state.posts.filter(p=>p.date===iso);
@@ -5341,10 +5342,18 @@
     }
     const sameRef=(a,b)=>a.k===b.k&&a.id===b.id&&(a.i||0)===(b.i||0);
     function renderCatalogPicker(p){
-      const q=ui.plSearch.value.trim().toLocaleLowerCase('pt-BR');
-      const pieces=catalog().filter(x=>photoSources(x).length && (x.name+' '+(x.color||'')).toLocaleLowerCase('pt-BR').includes(q));
-      const cells=[];
-      pieces.forEach(piece=>photoSources(piece).forEach((src,i)=>cells.push({piece,src,i})));
+      const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
+      const terms=normalize(ui.plSearch.value.trim()).split(/\s+/).filter(Boolean);
+      const pieces=catalog().filter(piece=>{
+        const label=normalize(piece.name+' '+piece.color);
+        return terms.every(term=>label.includes(term));
+      }).sort((a,b)=>b.createdAt-a.createdAt||a.name.localeCompare(b.name,'pt-BR'));
+      const covers=[],details=[];
+      pieces.forEach(piece=>photoSources(piece).forEach((src,i)=>{
+        (i===0?covers:details).push({piece,src,i});
+      }));
+      const cells=covers.concat(details);
+      const scrollTop=ui.plCatGrid.scrollTop;
       ui.plCatGrid.replaceChildren();
       cells.slice(0,catLimit).forEach(({piece,src,i})=>{
         const ref={k:'c',id:String(piece.id),i};
@@ -5355,8 +5364,10 @@
           el('span',{class:'pl-cell-l',text:piece.name+(piece.color?' · '+piece.color:'')+(i?' · foto '+(i+1):'')}),
           idx>=0?el('span',{class:'pl-cell-n',text:String(idx+1)}):null));
       });
-      if(!cells.length) ui.plCatGrid.appendChild(el('p',{class:'pl-note',text:catalog().length?'Nenhuma foto encontrada para essa busca.':'O catálogo ainda está carregando ou não tem peças em estoque.'}));
+      if(!cells.length)ui.plCatGrid.appendChild(el('p',{class:'pl-note',text:terms.length?'Nenhuma foto encontrada para essa busca.':'Nenhuma peça com foto disponível no catálogo.'}));
+      $('plCatResultCount').textContent=cells.length?Math.min(catLimit,cells.length)+' de '+cells.length+' fotos · Peças mais recentes primeiro':'';
       ui.plCatMore.hidden=cells.length<=catLimit;
+      ui.plCatGrid.scrollTop=scrollTop;
     }
     function renderGalleryPicker(p){
       ui.plGalGrid.replaceChildren();
@@ -6089,7 +6100,7 @@
       const usedIds=state.posts.filter(p=>p.date>=recentFrom&&p.date<=recentTo)
         .flatMap(p=>p.photos.slice(0,TPL[p.tpl]?.max ?? MAX_PHOTOS).filter(ref=>ref.k==='c').map(ref=>String(ref.id)));
       const days=dates.slice(0,6).map((iso,offset)=>({iso,offset})).filter(({iso})=>iso>=today&&!postsOn(iso).length);
-      const pieces=catalog().filter(piece=>photoSources(piece).length);
+      const pieces=catalog(false).filter(piece=>photoSources(piece).length);
       const suggestions=buildWeekSuggestions(days,pieces,usedIds);
       if(!suggestions.length){showToast('Nenhum dia livre para sugerir nesta semana.');return;}
       let first=null;
@@ -6112,8 +6123,27 @@
     });
     ui.plTabCat.addEventListener('click',()=>setTab('cat'));
     ui.plTabGal.addEventListener('click',()=>setTab('gal'));
-    ui.plSearch.addEventListener('input',()=>{catLimit=48;const p=cur();if(p) renderCatalogPicker(p);});
-    ui.plCatMore.addEventListener('click',()=>{catLimit+=48;const p=cur();if(p) renderCatalogPicker(p);});
+    ui.plSearch.addEventListener('input',()=>{
+      catLimit=48;ui.plCatGrid.scrollTop=0;
+      const p=cur();if(p)renderCatalogPicker(p);
+    });
+    function showMoreCatalogPhotos(){
+      const p=cur();if(!p||ui.plCatMore.hidden)return;
+      catLimit+=48;renderCatalogPicker(p);
+    }
+    ui.plCatMore.addEventListener('click',showMoreCatalogPhotos);
+    ui.plCatGrid.addEventListener('scroll',()=>{
+      const grid=ui.plCatGrid;
+      if(grid.clientHeight&&grid.scrollTop+grid.clientHeight>=grid.scrollHeight-80)showMoreCatalogPhotos();
+    },{passive:true});
+    window.addEventListener('trama:catalog-updated',()=>{
+      later('catalog-picker',()=>{
+        const p=cur();
+        if(p&&$('page-planejamento').classList.contains('active')){
+          renderPhotos();syncFieldValues(p);syncCaption(p);loadScene();
+        }
+      },80);
+    });
     ui.plFiles.addEventListener('change',async()=>{
       const p=cur();const files=Array.from(ui.plFiles.files).filter(f=>f.type.startsWith('image/'));ui.plFiles.value='';
       if(!p||!files.length) return;
@@ -8638,6 +8668,7 @@
  function saveCatalog(items){
     for(var i=0;i<items.length;i++){if(!items[i].ref){items[i].ref='TR'+String(i+1).padStart(3,'0');}}
     saveCatalogLocalOnly(items);
+    window.dispatchEvent(new Event('trama:catalog-updated'));
 
     if(!catalogSyncReady){
       /* O app ainda não recebeu do servidor a versão mais atual. Enviar agora
@@ -8915,9 +8946,9 @@ function guessColorHex(name){
   /* Mesma ponte, mas com QUALQUER peça do catálogo (não só as em promoção) —
      usada para preencher a Arte Promocional (nome, fotos, preços e tamanho)
      sem precisar recadastrar nada, mesmo pra postagens sem desconto. */
-  window.getAllCatalogPieces = function(){
+  window.getAllCatalogPieces = function({includeOutOfStock=false}={}){
     return catalog
-      .filter(function(c){ return catalogTotalQty(c) > 0; })
+      .filter(function(c){ return includeOutOfStock || catalogTotalQty(c) > 0; })
       .slice()
       .sort(function(a,b){
         var aPromo = !!(a.promo && a.promoOriginal && a.promoOriginal > a.price);
@@ -8928,6 +8959,7 @@ function guessColorHex(name){
       .map(function(c){
         return {
           id: c.id,
+          createdAt: Number(c.createdAt) || Date.parse(c.createdAt) || 0,
           name: c.name || '',
           color: c.color || '',
           price: c.price,
@@ -9002,6 +9034,7 @@ function guessColorHex(name){
     }
     checkCatalogFieldsForWarning(catalog);
     if(typeof renderCatalogAll === 'function') renderCatalogAll();
+    window.dispatchEvent(new Event('trama:catalog-updated'));
     // O custo/lucro da aba Vendas depende dos dados do catálogo (preço de custo
     // de cada peça). Sem isso, os cards de custo ficavam travados no valor
     // calculado antes do catálogo terminar de sincronizar com o Firebase.
