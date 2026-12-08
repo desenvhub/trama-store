@@ -434,6 +434,29 @@
     #page-vendas .totals-grid{grid-template-columns:repeat(2, minmax(0, 1fr));}
   }
   #formTitle{scroll-margin-top:76px;}
+  #catalogForm:not(.collapsible-hidden){display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:start;gap:14px}
+  #catalogForm > .f-field{grid-column:span 2;min-width:0}
+  #catalogForm > .catalog-name{grid-column:span 4}
+  #catalogProfitField:not(:has(#gProfitBox[style*="block"])){display:none}
+  #catalogForm > .catalog-options,#catalogForm > .catalog-payment-options,#catalogForm > .f-field-sizes{grid-column:1/-1}
+  #catalogForm > .catalog-options{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+  #catalogForm > .catalog-options label{display:inline-flex;align-items:center;gap:7px;margin:0;padding:4px 0;min-height:36px;letter-spacing:normal;text-transform:none}
+  #catalogForm > .catalog-options input{flex:none;margin:0}
+  #catalogForm > .catalog-payment-options{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;max-width:440px}
+  #catalogForm > .catalog-payment-options #gCardHint{grid-column:1/-1;margin:0}
+  #catalogForm .catalog-color-control{display:flex;align-items:center;gap:8px}
+  #catalogForm .catalog-color-control #gColor{flex:1;min-width:0}
+  #catalogForm .catalog-color-control .color-swatch-wrap{flex:none;margin:0}
+  #catalogForm > .f-field > label:not(.promo-toggle-label){line-height:1.2}
+  #catalogForm select,#catalogForm input:not([type="checkbox"]):not([type="color"]):not([type="file"]){min-width:0}
+  #catalogForm > .f-field:not(.f-field-promo) > input:not([type="file"]),#catalogForm > .f-field > select,#catalogForm #gColor{min-height:42px}
+  @media(max-width:540px){
+    #catalogForm:not(.collapsible-hidden){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    #catalogForm > .f-field{grid-column:span 1}
+    #catalogForm > .catalog-name,#catalogForm > .f-field:has(.catalog-color-control),#catalogForm > .catalog-subcategory,#catalogForm > .catalog-card-price{grid-column:1/-1}
+    #catalogForm > .catalog-options{gap:4px 14px}
+  }
+
   #page-vendas .sales-brand-header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
   #page-vendas .sales-brand-header img{object-fit:contain;border-radius:12px;background:#f6f1ea}
   #page-vendas .sales-brand-header h1{margin:0}
@@ -2460,25 +2483,24 @@
               </details>
               <p class="page-title-sub" id="catalogImportStatus" role="status" aria-live="polite">Revise nome, cor e fotos. Preencha custo e preço antes de salvar.</p>
             </div>
-            <div class="f-field">
+            <div class="f-field catalog-name">
               <label>Nome do produto</label>
               <input type="text" id="gName" placeholder="Ex: Vestido Alfaiataria Linho">
             </div>
             <div class="f-field">
               <label>Cor</label>
-              <div style="display:flex;gap:10px;align-items:center;">
+              <div class="catalog-color-control">
                 <input type="text" id="gColor" placeholder="Ex: Bege" style="flex:1;">
                 <label class="color-swatch-wrap" title="Cor da bolinha no catálogo — ajuste se quiser">
                   <input type="color" id="gColorHex" value="#c9a96e">
                   <span class="color-swatch-preview" id="gColorHexPreview" style="background:#c9a96e"></span>
                 </label>
               </div>
-              <div class="page-title-sub" style="margin:6px 0 0;">A bolinha é sugerida automaticamente pelo nome da cor — clique nela pra ajustar manualmente.</div>
             </div>
             <div class="f-field">
               <label>Categoria</label>
               <select id="gCategory">
-                <option value="">Selecione a categoria</option>
+                <option value="">Categoria</option>
                 <option value="Moda Feminina">Moda Feminina</option>
                 <option value="Moda Masculina">Moda Masculina</option>
                 <option value="Calçados">Calçados</option>
@@ -2487,16 +2509,16 @@
             <div class="f-field">
               <label>Gênero</label>
               <select id="gGender">
-                <option value="">Selecione o gênero</option>
+                <option value="">Gênero</option>
                 <option value="Feminino">Feminino</option>
                 <option value="Masculino">Masculino</option>
                 <option value="Unissex">Unissex</option>
               </select>
             </div>
-            <div class="f-field">
+            <div class="f-field catalog-subcategory">
               <label>Subcategoria</label>
               <select id="gSubcategory">
-                <option value="">Selecione a subcategoria</option>
+                <option value="">Subcategoria</option>
                 <option value="Vestidos">Vestidos</option>
                 <option value="Blusas">Blusas</option>
                 <option value="Shorts e bermudas">Shorts e bermudas</option>
@@ -2515,41 +2537,30 @@
                 <option value="Sapatilhas">Sapatilhas</option>
               </select>
             </div>
-            <div class="f-field f-field-promo">
-              <label class="promo-toggle-label">
-                <input type="checkbox" id="gJeans">
-                É jeans?
-              </label>
-              <label class="promo-toggle-label" style="margin-top:8px;">
-                <input type="checkbox" id="gFeatured">
-                ⭐ Destacar no catálogo (seção "Selecionados" no topo)
-              </label>
-            </div>
             <div class="f-field">
-              <label>Preço de custo (R$)</label>
+              <label>Custo (R$)</label>
               <input type="number" id="gCost" placeholder="0,00" step="0.01" min="0">
             </div>
             <div class="f-field">
-              <label>Preço à vista (R$)</label>
+              <label>À vista (R$)</label>
               <input type="number" id="gPrice" placeholder="0,00" step="0.01" min="0">
             </div>
-            <div class="f-field" style="grid-column:1/-1;">
+            <div class="f-field catalog-card-price">
+              <label>Cartão (R$)</label>
+              <input type="number" id="gPriceCard" placeholder="Igual ao valor à vista" step="0.01" min="0">
+            </div>
+            <div class="f-field catalog-payment-options">
+              <select id="gCardMode" aria-label="Parcelas no cartão"></select>
+              <button type="button" class="btn btn-secondary" id="btnSuggestCardPrice">Sugerir preço</button>
+              <div id="gCardHint" style="display:none;font-size:12.5px;color:var(--muted);"></div>
+            </div>
+            <div class="f-field" id="catalogProfitField" style="grid-column:1/-1;">
               <div id="gProfitBox" style="display:none;padding:10px 14px;border-radius:8px;font-size:13px;font-weight:500;"></div>
             </div>
-            <div class="f-field">
-              <label>Preço no cartão (R$)</label>
-              <input type="number" id="gPriceCard" placeholder="Se vazio, usa o preço à vista" step="0.01" min="0">
-              <div style="display:flex;gap:8px;margin-top:8px;align-items:center;flex-wrap:wrap;">
-                <select id="gCardMode" style="flex:1;min-width:130px;"></select>
-                <button type="button" class="btn btn-secondary" id="btnSuggestCardPrice" style="white-space:nowrap;">Sugerir preço</button>
-              </div>
-              <div id="gCardHint" style="display:none;margin-top:6px;font-size:12.5px;color:var(--muted);"></div>
-            </div>
-            <div class="f-field f-field-promo">
-              <label class="promo-toggle-label">
-                <input type="checkbox" id="gPromo">
-                Peça em promoção?
-              </label>
+            <div class="f-field catalog-options">
+              <label class="promo-toggle-label"><input type="checkbox" id="gJeans"> Jeans</label>
+              <label class="promo-toggle-label"><input type="checkbox" id="gFeatured"> Destacar no catálogo</label>
+              <label class="promo-toggle-label"><input type="checkbox" id="gPromo"> Em promoção</label>
             </div>
             <div class="f-field" id="gPromoOriginalWrap" style="display:none">
               <label>Preço original — De (R$)</label>
