@@ -3124,6 +3124,9 @@
 
             <h2 id="plPhotosSection" tabindex="-1">3. Fotos <span id="plPhotoCount" class="pl-count"></span></h2>
             <p class="pl-note" id="plPhotoNote"></p>
+            <label class="pl-field" id="plStyleTargetRow" hidden>Estilo da próxima foto
+              <select id="plStyleTarget"></select>
+            </label>
             <div class="pl-selected" id="plSelected"></div>
             <div class="pl-actions" id="plReplaceMode" hidden>
               <span id="plReplaceHint" role="status"></span>
@@ -3179,6 +3182,7 @@
                 <h2 id="plModelTitle">Escolher modelo</h2>
                 <button type="button" class="btn btn-secondary" id="plCloseModels" autofocus>Fechar</button>
               </div>
+              <button type="button" id="plModelsBack" class="pl-link" hidden>‹ Voltar</button>
               <p id="plModelsStatus" class="pl-note" role="status"></p>
               <div class="pl-model-list" id="plTemplates"></div>
             </div>
@@ -3545,6 +3549,36 @@
     }
     const stylePhrase=(post,style)=>style.phrases[post.opts?.stylePhrases?.[style.id]===1?1:0];
     const styleClosing=post=>STYLE_CLOSINGS[post.opts?.styleClosing]||STYLE_CLOSINGS[0];
+    const STYLE_FOOTER='A moda vai muito além das tendências: é sobre expressar sua personalidade, valorizar sua essência e se sentir bem em cada escolha. Afinal, o melhor estilo é aquele que faz você ser você! 🤍';
+    function bindStylePhotos(post){
+      const used=new Set(post.photos.map(ref=>ref.styleId));
+      let changed=false;
+      for(const ref of post.photos){
+        if(ref.styleId)continue;
+        const style=selectedStyles(post).find(item=>!used.has(item.id));
+        if(!style)break;
+        ref.styleId=style.id;used.add(style.id);changed=true;
+      }
+      return changed;
+    }
+    function putStylePhoto(post,ref,id){
+      const styles=selectedStyles(post);
+      const style=id?styles.find(item=>item.id===id):styles.find(item=>!post.photos.some(photo=>photo.styleId===item.id));
+      if(!style)return false;
+      const index=post.photos.findIndex(photo=>photo.styleId===style.id);
+      const next={...ref,styleId:style.id,fx:.5,fy:.35};
+      if(index<0)post.photos.push(next);
+      else{
+        const {shape,hangScale,hangX,hangY}=post.photos[index];
+        post.photos[index]={...next,shape,hangScale,hangX,hangY};
+      }
+      return true;
+    }
+    function plannerPhotoIndices(post){
+      if(post.tpl!=='estilos')return post.photos.slice(0,photoLimit(post)).map((_,i)=>i);
+      const active=new Set(selectedStyles(post).map(style=>style.id));
+      return post.photos.flatMap((ref,i)=>active.has(ref.styleId)?[i]:[]);
+    }
     const TEMPLATES = [
       {id:'estilos',name:'ESTILOS',engine:'styles',max:FASHION_STYLES.length,fields:[
         F('title','Título','ESTILOS','serif',35,2,{maxSize:48})]},
@@ -4144,8 +4178,9 @@
     }
     function drawFreePhotos(P){
       const {W,H}=P;
-      const refs=P.d.tpl==='estilos'?P.d.photos.slice(0,selectedStyles(P.d).length):P.d.photos;
-      refs.forEach((ref,i)=>{
+      const indices=P.d.tpl==='estilos'?plannerPhotoIndices(P.d):P.d.photos.map((_,i)=>i);
+      indices.forEach(i=>{
+        const ref=P.d.photos[i];
         if(!P.R.photos[i]||P.fixedPhotos.has(i)||!hasFreePlacement(ref)||P.freePhotos.has(i))return;
         const w=W*.4,h=H*.28;
         const fallback=photoFrame({x:(W-w)/2,y:(H-h)/2,w,h},ref.shape);
@@ -4359,7 +4394,7 @@
       const height=bottom-top, margin=W*.028,gap=W*.015;
       const cols=styles.length===1?1:styles.length<=4||styles.length===6?2:3;
       const rows=Math.ceil(styles.length/cols);
-      const gridTop=top+W*.064,gridBottom=bottom-height*.075;
+      const gridTop=top+W*.064,gridBottom=bottom-height*.15;
       const cellW=(W-2*margin-(cols-1)*gap)/cols;
       const cellH=(gridBottom-gridTop-(rows-1)*gap)/rows;
       const headerBottom=gridTop-W*.008;
@@ -4380,18 +4415,25 @@
         const w=cellW,h=cellH*.745,cx=x+cellW/2;
         const frameX=cx-w/2,frameY=y;
         const shape={x:frameX+trim,y:frameY+trim,w:w-2*trim,h:h-2*trim};
-        if(!hasFreePlacement(P.d.photos[i])||!P.R.photos[i]){
+        const bound=P.d.photos.findIndex(ref=>ref.styleId===style.id);
+        const index=bound<0?P.d.photos.length+i:bound;
+        if(!hasFreePlacement(P.d.photos[index])||!P.R.photos[index]){
           c.fillStyle=P.th.dark?'#ebe0d3':'#fffaf1';
           rr(c,frameX,frameY,w,h,trim*.65);c.fill();
         }
-        slot(P,i,shape,{r:trim*.42});
+        slot(P,index,shape,{r:trim*.42});
+        const hit=P.photoHits.at(-1);
+        if(hit?.i===index)hit.styleId=style.id;
         const headingY=y+cellH*.76;
         const ink=INK(P),soft=P.th.soft;
         const headingH=lineText(style.name,cx,headingY,cellW*.96,cellH*.095,Math.min(36,cellH*.097),ink,FONT.serif);
         lineText(stylePhrase(P.d,style),cx,headingY+headingH+trim*.25,cellW*.96,cellH*.226-headingH,
           Math.min(30,cellH*.085),soft,FONT.sans);
       });
-      lineText(styleClosing(P.d),W/2,gridBottom+height*.018,W*.9,height*.055,Math.min(36,height*.055),INK(P),FONT.serif);
+      const questionY=gridBottom+height*.012;
+      const questionH=lineText(styleClosing(P.d),W/2,questionY,W*.91,height*.042,Math.min(36,height*.046),INK(P),FONT.serif);
+      const footerY=questionY+questionH+height*.008;
+      lineText(STYLE_FOOTER,W/2,footerY,W*.92,bottom-footerY,Math.min(28,height*.035),P.th.soft,FONT.sans);
     };
 
     ENGINES.message = function(P){
@@ -5312,21 +5354,33 @@
       for(const key of Object.keys(next))if(key.startsWith('ai'))delete next[key];
       resetEditingPost(p,next);
     }
-    async function showModels(){
+    let modelView='all';
+    function modelChoices(view,p){
+      if(view==='individual')return TEMPLATES.filter(t=>t.styleId);
+      if(view==='styles')return [
+        {id:'estilos',name:'Todos juntos'},
+        {id:TPL[p.tpl]?.styleId?p.tpl:'estilos-classico',name:'Estilo individual',view:'individual'}
+      ];
+      return TEMPLATES.filter(t=>!t.styleId).map(t=>t.id==='estilos'?{...t,view:'styles'}:t);
+    }
+    async function showModels(view='all'){
       const p=cur();
-      if(!p||p.postedImage||modelDialog.open)return;
+      if(!p||p.postedImage)return;
+      modelView=view;
+      $('plModelTitle').textContent=view==='all'?'Escolher modelo':view==='styles'?'ESTILOS':'Escolher estilo individual';
+      $('plModelsBack').hidden=view==='all';
       const version=++modelPreviewVersion;
       const status=$('plModelsStatus'),format=FORMATS[p.format]||FORMATS.square;
       const width=180,scale=width/format.w;
-      const cards=TEMPLATES.map(t=>{
+      const cards=modelChoices(view,p).map(t=>{
         const preview=el('canvas',{width,height:Math.round(format.h*scale),'aria-hidden':'true'});
-        const button=el('button',{type:'button',class:'pl-model-card','aria-pressed':String(p.tpl===t.id),
-          onclick:()=>applyModel(p,t.id)},preview,el('span',{text:t.name}));
+        const button=el('button',{type:'button',class:'pl-model-card','aria-pressed':String(p.tpl===t.id||(t.view==='styles'&&!!TPL[p.tpl]?.styleId)||(t.view==='individual'&&!!TPL[p.tpl]?.styleId)),
+          onclick:()=>{if(t.view)openModelView(t.view);else applyModel(p,t.id);}},preview,el('span',{text:t.name}));
         return {tpl:t.id,preview,button};
       });
       ui.plTemplates.replaceChildren(...cards.map(card=>card.button));
       status.textContent='Carregando prévias…';
-      modelDialog.showModal();
+      if(!modelDialog.open)modelDialog.showModal();
       modelDialog.scrollTop=0;
       try{
         await Promise.all([assetsReady,loadFonts()]);
@@ -5339,6 +5393,10 @@
           if(version!==modelPreviewVersion||!modelDialog.open||cur()!==p)return;
           const {tpl,preview}=cards[i];
           const sample={...p,tpl,texts:{},textStyles:{},offsets:{},opts:{},side:null};
+          if(tpl==='estilos'){
+            sample.photos=p.photos.map(ref=>({...ref}));
+            bindStylePhotos(sample);
+          }
           for(const key of Object.keys(sample))if(key.startsWith('ai'))delete sample[key];
           try{
             const context=preview.getContext('2d');
@@ -5358,9 +5416,9 @@
       }
     }
     $('plCloseModels').addEventListener('click',()=>modelDialog.close());
-    ui.plQuickModel.addEventListener('click',()=>{
-      showModels().catch(error=>showPlannerError(error));
-    });
+    function openModelView(view){showModels(view).catch(error=>showPlannerError(error));}
+    ui.plQuickModel.addEventListener('click',()=>openModelView('all'));
+    $('plModelsBack').addEventListener('click',()=>openModelView(modelView==='individual'?'styles':'all'));
     let inlineHome=null;
     function closeInlineText(){
       if(inlineHome){
@@ -5467,7 +5525,7 @@
     }
     function buildCaption(post,pieces,link){
       const byId=new Map(pieces.map(piece=>[String(piece.id),piece]));
-      const ids=new Set(post.photos.slice(0,photoLimit(post)).filter(ref=>ref.k==='c').map(ref=>String(ref.id)));
+      const ids=new Set(plannerPhotoIndices(post).map(i=>post.photos[i]).filter(ref=>ref.k==='c').map(ref=>String(ref.id)));
       const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
       const validPrice=value=>value!=null&&value!==''&&Number.isFinite(Number(value))&&Number(value)>=0;
       const lines=[];
@@ -5489,7 +5547,7 @@
       }
       if(post.tpl==='estilos'){
         const intro=selectedStyles(post).map(style=>style.name+' · '+stylePhrase(post,style)).join('\n');
-        return [intro,...lines,styleClosing(post),'Confira as peças no catálogo da Trama Store:\n'+link].join('\n\n');
+        return [intro,...lines,styleClosing(post),STYLE_FOOTER,'Confira as peças no catálogo da Trama Store:\n'+link].join('\n\n');
       }
       if(!lines.length&&CAPTIONS[post.tpl]){
         const link2=link||'';
@@ -5567,6 +5625,7 @@
       if(builtFor!==p.id+'|'+p.tpl) buildFields(p);
       syncFieldValues(p);
       $('plCurrentModel').textContent=t.name;
+      if(p.tpl==='estilos'&&bindStylePhotos(p))persist();
       fillStyleOptions(p);
       ui.plBases.replaceChildren();
       Object.entries(BASES).forEach(([k,b])=>ui.plBases.appendChild(el('button',{type:'button',class:'pl-swatch'+(p.base===k?' sel':''),title:b.name,'aria-label':'Fundo '+b.name,'aria-pressed':String(p.base===k),
@@ -5595,17 +5654,36 @@
       renderPhotos();
     }
 
-    let zoomIndex=0, zoomPost=null, replacement=null, undoMove=null;
+    let zoomIndex=0, zoomPost=null, replacement=null, undoMove=null,styleTarget=null;
+    function currentStyleTarget(p){
+      return p.tpl==='estilos'&&styleTarget?.post===p&&selectedStyles(p).some(style=>style.id===styleTarget.id)?styleTarget.id:'';
+    }
+    function syncStyleTarget(p){
+      $('plStyleTargetRow').hidden=p.tpl!=='estilos';
+      if(p.tpl!=='estilos')return;
+      const select=$('plStyleTarget');
+      select.replaceChildren(el('option',{value:'',text:'Próximo estilo sem foto'}),
+        ...selectedStyles(p).map(style=>el('option',{value:style.id,text:style.name})));
+      select.value=currentStyleTarget(p);
+    }
+    function pickStyleTarget(p,id){
+      styleTarget={post:p,id};replacement=null;
+      syncStyleTarget(p);updatePhotoControls(p);renderCatalogPicker(p);renderGalleryPicker(p);
+    }
+    $('plStyleTarget').addEventListener('change',()=>{
+      const p=cur();if(p?.tpl==='estilos')pickStyleTarget(p,$('plStyleTarget').value);
+    });
     function updatePhotoControls(p){
       if(zoomPost!==p){zoomPost=p;zoomIndex=0;}
       if(replacement?.post!==p||!p.photos.includes(replacement.ref)) replacement=null;
       ui.plReplaceMode.hidden=!replacement;
       if(replacement) ui.plReplaceHint.textContent='Escolha a nova foto para a posição '+(p.photos.indexOf(replacement.ref)+1)+'.';
-      const count=Math.min(p.photos.length,photoLimit(p));
-      ui.plPhotoAdjust.hidden=!count;
-      if(!count) return;
-      zoomIndex=clamp(zoomIndex,0,count-1);
-      ui.plZoomPhoto.replaceChildren(...Array.from({length:count},(_,i)=>el('option',{value:String(i),text:p.tpl==='estilos'?selectedStyles(p)[i].name:'Foto '+(i+1)})));
+      const indices=plannerPhotoIndices(p);
+      ui.plPhotoAdjust.hidden=!indices.length;
+      if(!indices.length)return;
+      if(!indices.includes(zoomIndex))zoomIndex=indices[0];
+      ui.plZoomPhoto.replaceChildren(...indices.map(i=>el('option',{value:String(i),
+        text:FASHION_STYLES.find(style=>p.tpl==='estilos'&&style.id===p.photos[i].styleId)?.name||'Foto '+(i+1)})));
       ui.plZoomPhoto.value=String(zoomIndex);
       ui.plPhotoShape.value=p.photos[zoomIndex].shape||'auto';
       const hanging=TPL[p.tpl].engine==='varal';
@@ -5613,6 +5691,7 @@
       ui.plZoom.value=Math.round((p.photos[zoomIndex].hangScale||1)*100);
     }
     function startReplace(p,ref){
+      if(p.tpl==='estilos')pickStyleTarget(p,ref.styleId);
       replacement={post:p,ref};
       updatePhotoControls(p);
       setTab('cat');
@@ -5653,13 +5732,15 @@
       const p=cur();if(!p) return;
       const t=TPL[p.tpl],items=await resolveRefs(p);
       if(cur()!==p) return;
-      ui.plPhotoCount.textContent=p.photos.length+'/'+photoLimit(p);
-      ui.plPhotoNote.textContent=p.tpl==='estilos'?'Uma foto por estilo, seguindo a ordem da lista selecionada.':t.min?'Use de '+t.min+' a '+t.max+' fotos diferentes para completar o perfil.':
+      const visible=new Set(plannerPhotoIndices(p));
+      syncStyleTarget(p);
+      ui.plPhotoCount.textContent=visible.size+'/'+photoLimit(p);
+      ui.plPhotoNote.textContent=p.tpl==='estilos'?'Escolha o estilo aqui ou toque no espaço da foto na prévia.':t.min?'Use de '+t.min+' a '+t.max+' fotos diferentes para completar o perfil.':
         'Adicione até '+photoLimit(p)+' fotos. As extras aparecem abaixo da composição.';
       updatePhotoControls(p);
       ui.plSelected.replaceChildren();
       p.photos.forEach((ref,i)=>{
-        const it=items[i],used=i<photoLimit(p);
+        const it=items[i],used=visible.has(i);
         const fig=el('figure',{class:'pl-sel'+(used?'':' unused'),title:used?'':'Não usada neste modelo'},
           it?el('img',{src:it.src,alt:it.label||'',loading:'lazy'}):el('div',{class:'pl-missing',text:'?'}),
           el('span',{class:'pl-sel-n',text:String(i+1)}),
@@ -5668,7 +5749,8 @@
             el('button',{type:'button','aria-label':'Mover para antes',text:'‹',disabled:i===0,onclick:()=>{[p.photos[i-1],p.photos[i]]=[p.photos[i],p.photos[i-1]];persist();photosChanged();}}),
             el('button',{type:'button','aria-label':'Mover para depois',text:'›',disabled:i===p.photos.length-1,onclick:()=>{[p.photos[i+1],p.photos[i]]=[p.photos[i],p.photos[i+1]];persist();photosChanged();}})));
         const card=el('div',{},fig,el('button',{type:'button',class:'pl-link',
-          'aria-label':'Substituir foto '+(i+1),text:'Substituir',onclick:()=>startReplace(p,ref)}));
+          'aria-label':'Substituir foto '+(i+1),text:'Substituir',onclick:()=>startReplace(p,ref)}),
+          p.tpl==='estilos'?el('span',{class:'pl-note',text:FASHION_STYLES.find(style=>style.id===ref.styleId)?.name||''}):null);
         ui.plSelected.appendChild(card);
       });
       renderCatalogPicker(p);renderGalleryPicker(p);
@@ -5676,6 +5758,12 @@
     function photosChanged(){const p=cur();if(!p)return;renderPhotos();syncFieldValues(p);syncCaption(p);loadScene();}
     function addRef(ref){
       const p=cur();if(!p) return;
+      if(p.tpl==='estilos'){
+        if(!putStylePhoto(p,ref,currentStyleTarget(p)||replacement?.ref?.styleId)){
+          showToast('Escolha o estilo cuja foto você quer trocar.');return;
+        }
+        replacement=null;undoMove=null;updateUndo(p);persist();photosChanged();return;
+      }
       if(replacement?.post===p){
         const index=p.photos.indexOf(replacement.ref);
         if(index>=0){
@@ -5707,9 +5795,9 @@
       ui.plCatGrid.replaceChildren();
       cells.slice(0,catLimit).forEach(({piece,src,i})=>{
         const ref={k:'c',id:String(piece.id),i};
-        const idx=p.photos.findIndex(r=>sameRef(r,ref));
+        const idx=p.photos.findIndex(r=>sameRef(r,ref)&&(!currentStyleTarget(p)||r.styleId===currentStyleTarget(p)));
         ui.plCatGrid.appendChild(el('button',{type:'button',class:'pl-cell'+(idx>=0?' on':''),title:piece.name+(piece.color?' · '+piece.color:''),'aria-pressed':String(idx>=0),
-          onclick:()=>{if(replacement?.post===p||idx<0) addRef(ref);else{p.photos.splice(idx,1);persist();photosChanged();}}},
+          onclick:()=>{if(replacement?.post===p||currentStyleTarget(p)||idx<0) addRef(ref);else{p.photos.splice(idx,1);persist();photosChanged();}}},
           el('img',{src,alt:'',loading:'lazy',decoding:'async'}),
           el('span',{class:'pl-cell-l',text:piece.name+(piece.color?' · '+piece.color:'')+(i?' · foto '+(i+1):'')}),
           idx>=0?el('span',{class:'pl-cell-n',text:String(idx+1)}):null));
@@ -5722,9 +5810,9 @@
     function renderGalleryPicker(p){
       ui.plGalGrid.replaceChildren();
       state.gallery.forEach(g=>{
-        const idx=p.photos.findIndex(r=>r.k==='g'&&r.id===g.id);
+        const idx=p.photos.findIndex(r=>r.k==='g'&&r.id===g.id&&(!currentStyleTarget(p)||r.styleId===currentStyleTarget(p)));
         const cell=el('button',{type:'button',class:'pl-cell'+(idx>=0?' on':''),'aria-pressed':String(idx>=0),title:g.name,
-          onclick:()=>{if(replacement?.post===p||idx<0) addRef({k:'g',id:g.id});else{p.photos.splice(idx,1);persist();photosChanged();}}},
+          onclick:()=>{if(replacement?.post===p||currentStyleTarget(p)||idx<0) addRef({k:'g',id:g.id});else{p.photos.splice(idx,1);persist();photosChanged();}}},
           el('span',{class:'pl-cell-l',text:g.name}),idx>=0?el('span',{class:'pl-cell-n',text:String(idx+1)}):null);
         galleryURL(g.id).then(u=>{if(u){const im=el('img',{src:u,alt:'',decoding:'async'});cell.prepend(im);}else cell.classList.add('gone');});
         const del=el('span',{class:'pl-cell-x',role:'button','aria-label':'Apagar da galeria',text:'×',onclick:async ev=>{
@@ -6283,6 +6371,7 @@
       if(g.kind==='text'&&fieldInputs[g.key]){openInlineText(g.key);}
       else if(g.kind==='photo'&&!g.hit.has){
         if(previewDialog.open)previewDialog.close();
+        if(g.post.tpl==='estilos'&&g.hit.styleId)pickStyleTarget(g.post,g.hit.styleId);
         setTab('cat');ui.plPhotosSection.scrollIntoView({behavior:'smooth',block:'start'});
       }
     }
@@ -6333,6 +6422,7 @@
 
     /* ----- exportação ----- */
     function missingPhotoSlots(p,images){
+      if(p.tpl==='estilos')return plannerPhotoIndices(p).filter(i=>!images[i]);
       const count=p.tpl==='batalha'?2:Math.max(TPL[p.tpl].engine==='festas'?1:0,Math.min(p.photos.length,photoLimit(p)));
       return Array.from({length:count},(_,i)=>i).filter(i=>!images[i]);
     }
@@ -6484,18 +6574,22 @@
       ui.plStatus.textContent='Importando '+files.length+' foto(s)...';
       let added=0;
       const target=replacement?.post===p?replacement.ref:null;
+      const style=currentStyleTarget(p)||target?.styleId;
       for(const file of files){
         try{
           const id=await importFile(file);await galleryURL(id);
-          if(target){
+          if(p.tpl==='estilos'){
+            if(cur()===p&&(!style||!added)&&putStylePhoto(p,{k:'g',id},style))added++;
+          }else if(target){
             if(!added&&cur()===p&&replacement?.ref===target&&p.photos.includes(target)){
               addRef({k:'g',id});added++;
             }
           }else if(p.photos.length<photoLimit(p)){p.photos.push({k:'g',id,fx:.5,fy:.35});added++;}
         }catch(_){showToast('Não consegui ler a foto '+file.name+'.');}
       }
-      ui.plStatus.textContent='';persist(true);setTab('gal');photosChanged();
-      if(!target&&added<files.length) showToast('Limite de '+photoLimit(p)+' fotos por postagem. As demais ficaram na galeria.');
+      ui.plStatus.textContent='';persist(true);
+      if(cur()===p){if(p.tpl==='estilos')replacement=null;setTab('gal');photosChanged();}
+      if(!target&&added<files.length)showToast(p.tpl==='estilos'?'As fotos extras ficaram na galeria. Selecione outro estilo para usá-las.':'Limite de '+photoLimit(p)+' fotos por postagem. As demais ficaram na galeria.');
     });
     ui.plOccBase.addEventListener('change',()=>{state.prefs.occBase=ui.plOccBase.checked;persist();});
     ui.plLogo.addEventListener('change',()=>{const p=cur();p.logo=ui.plLogo.checked;persist();paintNow();later('post-thumb',saveThumb,400);});
