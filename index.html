@@ -395,6 +395,11 @@
     .pl-preview .pl-inline-text{align-self:start;}
   }
   .pl-stage{position:relative;width:min(100%,520px);justify-self:center;}
+  .pl-photo-adjust{padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--paper-deep);scroll-margin-block:50px;}
+  .pl-photo-adjust[hidden]{display:none;}
+  .pl-photo-adjust-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px;}
+  .pl-photo-adjust-fields label,.pl-photo-adjust-fields input,.pl-photo-adjust-fields select{min-width:0;width:100%;}
+  @media(max-width:380px){.pl-photo-adjust-fields{grid-template-columns:minmax(0,1fr);}}
   .pl-tag-drag{position:absolute;touch-action:none;cursor:grab;}
   .pl-tag-drag:active{cursor:grabbing;}
   .pl-preview canvas{display:block;width:100%;height:auto;border-radius:8px;background:var(--paper-deep);box-shadow:0 8px 30px rgba(40,25,15,.18);touch-action:none;cursor:default;}
@@ -3200,18 +3205,23 @@
               <button type="button" id="plCloseInline" class="btn btn-secondary">Fechar edição</button>
               <div id="plInlineField" class="pl-fields"></div>
             </section>
-            
-            <p class="pl-note" id="plHint">Ative o ajuste acima e arraste a foto. Selecione uma foto para mudar seu tamanho.</p>
-            <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
-            <div class="pl-actions"><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer movimento</button></div>
-            <div class="pl-group" id="plPhotoAdjust" hidden>
+            <div class="pl-group pl-photo-adjust" id="plPhotoAdjust" hidden>
               <label class="pl-group">Foto para ajustar <select id="plZoomPhoto" class="input"></select></label>
               <label class="pl-group">Formato da foto
                 <select id="plPhotoShape" class="input"><option value="auto">Automático</option><option value="portrait">Retrato 4:5</option><option value="landscape">Paisagem 4:3</option></select>
               </label>
+              <div class="pl-photo-adjust-fields">
               <label class="pl-group">Tamanho da foto (%) <input id="plZoom" type="number" min="100" max="400" step="1" value="100" inputmode="numeric"></label>
-              <button type="button" id="plReplacePhoto" class="btn btn-secondary">Substituir foto</button>
+                <label class="pl-group">Enquadramento
+                  <select id="plPhotoFit" class="input"><option value="cover">Preencher moldura</option><option value="contain">Mostrar peça inteira</option></select>
+                </label>
+              </div>
+              <button type="button" id="plReplacePhoto" class="btn btn-secondary">Trocar foto</button>
             </div>
+            
+            <p class="pl-note" id="plHint">Ative o ajuste acima e arraste a foto. Selecione uma foto para mudar seu tamanho.</p>
+            <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
+            <div class="pl-actions"><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer movimento</button></div>
             <label class="pl-group" id="plLinkPositionWrap" hidden>Espaço para o adesivo de link
               <select id="plLinkPosition" class="input"><option value="bottom">Embaixo</option><option value="middle">No meio</option><option value="top">Em cima</option></select>
             </label>
@@ -3581,8 +3591,8 @@
       const next={...ref,styleId:style.id,fx:.5,fy:.35};
       if(index<0)post.photos.push(next);
       else{
-        const {shape,hangScale,hangX,hangY}=post.photos[index];
-        post.photos[index]={...next,shape,hangScale,hangX,hangY};
+        const {shape,fit,hangScale,hangX,hangY}=post.photos[index];
+        post.photos[index]={...next,shape,fit,hangScale,hangX,hangY};
       }
       return true;
     }
@@ -4169,6 +4179,11 @@
       const x=Math.min(...corners.map(p=>p.x)),y=Math.min(...corners.map(p=>p.y));
       return {x,y,w:Math.max(...corners.map(p=>p.x))-x,h:Math.max(...corners.map(p=>p.y))-y};
     }
+    function containPhotoRect(image,frame){
+      const scale=Math.min(frame.w/image.naturalWidth,frame.h/image.naturalHeight);
+      const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
+      return {x:frame.x+(frame.w-w)/2,y:frame.y+(frame.h-h)/2,w,h};
+    }
     function slot(P,i,r,o={}){
       const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i];
       if(ph&&!o.lockShape)r=photoFrame(r,ref?.shape);
@@ -4181,7 +4196,10 @@
       c.save();
       if(o.path&&(!ph||!ref?.shape||ref.shape==='auto')) o.path(c); else rr(c,r.x,r.y,r.w,r.h,o.r||0);
       c.clip();
-      if(ph){
+      if(ph&&ref?.fit==='contain'){
+        c.fillStyle=P.th.dark?'#dfd1c0':'#f3ece2';c.fillRect(r.x,r.y,r.w,r.h);
+        const fit=containPhotoRect(ph,r);c.drawImage(ph,fit.x,fit.y,fit.w,fit.h);
+      }else if(ph){
         const fx=ref?.fx??.5,fy=ref?.fy??.35,cr=coverRect(ph,r.w,r.h,fx,fy,ref?.zoom);
         c.drawImage(ph,cr.sx,cr.sy,cr.sw,cr.sh,r.x,r.y,r.w,r.h);
       }else{
@@ -4190,7 +4208,13 @@
           c.strokeStyle=P.th.accent;c.globalAlpha=.55;c.lineWidth=3;c.setLineDash([14,12]);
           c.strokeRect(r.x+14,r.y+14,r.w-28,r.h-28);c.setLineDash([]);c.globalAlpha=1;
           c.fillStyle=P.th.soft;c.font=FONT.sans(Math.min(40,r.w/6));c.textAlign='center';c.textBaseline='middle';
-          c.fillText('+ foto '+(i+1),r.x+r.w/2,r.y+r.h/2,r.w-40);
+          const cx=r.x+r.w/2,cy=r.y+r.h/2;
+          if(o.label){
+            const size=Math.min(32,r.w/8,r.h/4);
+            c.font=FONT.sans(size);
+            c.fillText('Adicionar foto',cx,cy-size*.55,r.w*.82);
+            c.fillText(o.label,cx,cy+size*.7,r.w*.82);
+          }else c.fillText('+ foto '+(i+1),cx,cy,r.w-40);
         }
       }
       c.restore();
@@ -4364,9 +4388,21 @@
     /* ---------- motores de layout ---------- */
     const ENGINES = {};
 
+    const RECOMMENDATION_FRAMES={
+      classico:{radius:.012,border:'#a98b70'},
+      minimalista:{radius:0,border:'#ae9a86'},
+      despojado:{radius:.018,offset:.035},
+      romantico:{radius:.045,border:'#c6a39c'},
+      elegante:{radius:.008,border:'#957550'},
+      moderno:{radius:0,offset:.045},
+      casual:{radius:.018},
+      criativo:{radius:.025,offset:.065,border:'#9c765e'},
+      atemporal:{radius:.012,border:'#a68c73'}
+    };
     ENGINES.varal = function(P){
       const {c,W,H}=P;
       const individual=!!P.tpl.styleId,recommendation=P.tpl.recommendation;
+      const frame=recommendation?RECOMMENDATION_FRAMES[P.tpl.styleId]:null;
       const items=midItems(P);
       let photoTop,photoBottom;
       if(recommendation){
@@ -4417,18 +4453,24 @@
             clamp(photo?photo.naturalWidth/photo.naturalHeight:.8,.62,1.5);
           const scale=clamp(Number(ref?.hangScale)||1,.55,1.75);
           const trim=Math.min(W*(recommendation?.007:.011),rowHeight*.045);
-          const height=Math.min((rowHeight-W*(recommendation?.012:.026))*(recommendation?.94:.8),cellWidth/ratio)*scale;
+          const offset=col%2?(frame?.offset||0)*rowHeight:0;
+          const height=Math.min((rowHeight-W*(recommendation?.012:.026))*(recommendation?.94:.8)-2*offset,cellWidth/ratio)*scale;
           const width=Math.min(height*ratio,(available-trim*2));
           const h=Math.min(width/ratio,photoBottom-photoTop-W*.035);
           const frameW=h*ratio+trim*2,frameH=h+trim*3;
           const homeX=W/2+(col-(entries-1)/2)*(cellWidth+gap);
-          const homeY=rowTop+rowHeight*(recommendation?.5:.51)+(col%2&&!recommendation?W*.009:0);
+          const homeY=rowTop+rowHeight*(recommendation?.5:.51)+(col%2&&!recommendation?W*.009:0)+offset;
           const cx=clamp((ref?.hangX??homeX/W)*W,frameW/2,W-frameW/2);
           const cy=clamp((ref?.hangY??homeY/H)*H,frameH/2,H-frameH/2);
           const x=cx-frameW/2,y=cy-frameH/2;
           c.fillStyle=P.th.dark?'#efe2d1':'#fff8ed';
-          rr(c,x,y,frameW,frameH,trim*.35);c.fill();
-          slot(P,index,{x:x+trim,y:y+trim,w:frameW-2*trim,h},{lockShape:true,nohit:true,fixed:true});
+          const radius=frame?Math.min(frameW,frameH)*frame.radius:trim*.35;
+          rr(c,x,y,frameW,frameH,radius);c.fill();
+          if(frame?.border){
+            c.strokeStyle=frame.border;c.lineWidth=Math.max(1,trim*.24);c.stroke();
+          }
+          slot(P,index,{x:x+trim,y:y+trim,w:frameW-2*trim,h},
+            {lockShape:true,nohit:true,fixed:true,r:Math.max(0,radius-trim)});
           P.photoHits.push({raised:true,i:index,x,y,w:frameW,h:frameH,has:!!photo,hang:{x:cx/W,y:cy/H}});
         }
       }
@@ -4478,7 +4520,7 @@
           c.fillStyle=P.th.dark?'#ebe0d3':'#fffaf1';
           rr(c,frameX,frameY,w,h,trim*.65);c.fill();
         }
-        slot(P,index,shape,{r:trim*.42});
+        slot(P,index,shape,{r:trim*.42,label:style.name});
         const hit=P.photoHits.at(-1);
         if(hit?.i===index)hit.styleId=style.id;
         const headingY=y+cellH*.76;
@@ -5774,6 +5816,7 @@
         text:FASHION_STYLES.find(style=>p.tpl==='estilos'&&style.id===p.photos[i].styleId)?.name||'Foto '+(i+1)})));
       ui.plZoomPhoto.value=String(zoomIndex);
       ui.plPhotoShape.value=p.photos[zoomIndex].shape||'auto';
+      $('plPhotoFit').value=p.photos[zoomIndex].fit||'cover';
       const hanging=TPL[p.tpl].engine==='varal';
       ui.plZoom.min=hanging?55:35;ui.plZoom.max=hanging?175:250;
       ui.plZoom.value=Math.round((p.photos[zoomIndex].hangScale||1)*100);
@@ -5858,7 +5901,7 @@
           if(p.photos.some((item,i)=>i!==index&&sameRef(item,ref))){
             showToast('Essa foto já está na arte. Escolha outra.');return;
           }
-          p.photos[index]={...ref,fx:.5,fy:.35,shape:replacement.ref.shape};
+          p.photos[index]={...ref,fx:.5,fy:.35,shape:replacement.ref.shape,fit:replacement.ref.fit};
           replacement=null;undoMove=null;updateUndo(p);persist();photosChanged();return;
         }
         replacement=null;
@@ -6461,6 +6504,10 @@
         if(previewDialog.open)previewDialog.close();
         if(g.post.tpl==='estilos'&&g.hit.styleId)pickStyleTarget(g.post,g.hit.styleId);
         setTab('cat');ui.plPhotosSection.scrollIntoView({behavior:'smooth',block:'start'});
+      }else if(g.kind==='photo'&&g.hit.has&&g.post===cur()){
+        closeInlineText();activeKey=null;paintNow();
+        zoomIndex=g.hit.i;updatePhotoControls(g.post);
+        ui.plPhotoAdjust.scrollIntoView({block:'nearest',behavior:'smooth'});
       }
     }
     canvas.addEventListener('pointerup',endGesture);
@@ -6530,6 +6577,11 @@
         return true;
       }
       if(scene.artwork)return true;
+      if(p.tpl==='estilos'){
+        const complete=new Set(p.photos.flatMap((ref,i)=>scene.photos[i]?[ref.styleId]:[]));
+        const missing=selectedStyles(p).filter(style=>!complete.has(style.id));
+        return !missing.length||confirm('Estilos sem foto: '+missing.map(style=>style.name).join(', ')+'. Continuar mesmo assim?');
+      }
       if(photoMinimumMessage(p,scene.photos))return false;
       const missing=missingPhotoSlots(p,scene.photos);
       return !missing.length||confirm('A arte está sem '+photoLabel(missing)+'. Continuar mesmo assim?');
@@ -6692,6 +6744,11 @@
       undoMove.restore();undoMove=null;updateUndo(p);updatePhotoControls(p);saveComposition();
     });
     ui.plZoomPhoto.addEventListener('change',()=>{zoomIndex=Number(ui.plZoomPhoto.value);updatePhotoControls(cur());});
+    $('plPhotoFit').addEventListener('change',()=>{
+      const p=cur(),ref=p?.photos[zoomIndex];if(!ref)return;
+      if($('plPhotoFit').value==='contain')ref.fit='contain';else delete ref.fit;
+      saveComposition();
+    });
     ui.plPhotoShape.addEventListener('change',()=>{
       const p=cur(),ref=p?.photos[zoomIndex];
       if(!ref)return;
