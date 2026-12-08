@@ -2477,8 +2477,6 @@
               <input type="url" id="catalogProductLink" placeholder="Cole o link da página do produto">
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
                 <button type="button" class="btn btn-secondary" id="catalogImportLink">Importar do link</button>
-                <button type="button" class="btn btn-secondary" id="catalogImportSaved">Usar HTML salvo</button>
-                <input type="file" id="catalogImportHtml" accept=".html,.htm,text/html" hidden>
               </div>
               <p class="page-title-sub" id="catalogImportStatus" role="status" aria-live="polite">Revise nome, cor e fotos. Preencha custo e preço antes de salvar.</p>
             </div>
@@ -10285,44 +10283,44 @@ let editingCatalogId = null;
       color:color.length===1?color[0]:meta('product:color'),images};
   }
 
+  const rennerImportEndpoint='https://trama-importador.janainacarolino23.workers.dev';
   const catalogLink=document.getElementById('catalogProductLink');
   const catalogImportButton=document.getElementById('catalogImportLink');
-  const catalogSavedButton=document.getElementById('catalogImportSaved');
-  const catalogImportFile=document.getElementById('catalogImportHtml');
   const catalogImportStatus=document.getElementById('catalogImportStatus');
   let catalogImportVersion=0;
-  catalogSavedButton.addEventListener('click',()=>catalogImportFile.click());
   catalogImportButton.addEventListener('click',()=>importCatalogProduct());
-  catalogImportFile.addEventListener('change',()=>{
-    const file=catalogImportFile.files[0];catalogImportFile.value='';
-    if(file)importCatalogProduct(file);
-  });
-  async function importCatalogProduct(file){
+  async function importCatalogProduct(){
     const version=++catalogImportVersion,entry=editingCatalogId;
     const isCurrent=()=>version===catalogImportVersion&&entry===editingCatalogId;
-    const buttons=[catalogImportButton,catalogSavedButton];
+    const buttons=[catalogImportButton];
     buttons.forEach(button=>button.disabled=true);
     catalogImportStatus.textContent='Lendo o produto…';
     try{
       let url;
       try{url=new URL(catalogLink.value.trim());}catch(_){throw Error('Cole o endereço completo do produto.');}
       if(url.protocol!=='https:'||url.username||url.password)throw Error('Use um endereço HTTPS de produto.');
-      let page,base=url.href;
-      if(file){
-        if(file.size>8*1024*1024)throw Error('O HTML salvo deve ter até 8 MB.');
-        page=await file.text();
+      let info;
+      if(url.origin==='https://www.lojasrenner.com.br'){
+        if(!rennerImportEndpoint)throw Error('A importação por link da Renner precisa ser habilitada no serviço do app.');
+        const address=new URL('/product',rennerImportEndpoint);
+        address.searchParams.set('url',url.href);
+        const response=await fetch(address,{credentials:'omit',signal:AbortSignal.timeout(15000)});
+        const data=await response.json();
+        if(!response.ok)throw Error(data.error||'Não foi possível ler o produto da Renner.');
+        info={name:data.name,color:data.color,images:data.photos.map(photo=>new URL('/photo/'+photo,rennerImportEndpoint).href)};
       }else{
+        let page,base=url.href;
         try{
           const response=await fetch(base,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
           if(!response.ok)throw Error('HTTP '+response.status);
           base=response.url||base;page=await response.text();
         }catch(_){
-          throw Error('O navegador não conseguiu ler essa página. Salve a página como HTML e use “Usar HTML salvo”, ou anexe as fotos manualmente.');
+          throw Error('Este fornecedor não permite importação direta pelo navegador. Você pode anexar as fotos manualmente.');
         }
+        const template=document.createElement('template');
+        template.innerHTML=page;
+        info=catalogProductMetadata(template.content,base);
       }
-      const template=document.createElement('template');
-      template.innerHTML=page;
-      const info=catalogProductMetadata(template.content,base);
       if(!info.name&&!info.images.length)throw Error('A página não informou dados de produto. Confira o link.');
       if(!isCurrent())return;
       const name=document.getElementById('gName'),color=document.getElementById('gColor');
@@ -10610,7 +10608,7 @@ let editingCatalogId = null;
     resetSizeRows();
     catalogImportVersion++;
     catalogLink.value='';
-    catalogImportButton.disabled=catalogSavedButton.disabled=false;
+    catalogImportButton.disabled=false;
     catalogImportStatus.textContent='Revise nome, cor e fotos. Preencha custo e preço antes de salvar.';
     currentCatalogPhotoData = null;
     gPhotoThumb.classList.remove('has-photo');
