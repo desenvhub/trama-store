@@ -3048,8 +3048,7 @@
           </div>
           <div class="pl-days" id="plDays"></div>
           <div class="pl-dayposts" id="plDayPosts"></div>
-          <button type="button" id="plRecordPosted" class="pl-link">Registrar arte já postada</button>
-          <input type="file" id="plPostedFile" accept="image/jpeg,image/png,image/webp" hidden>
+          <button type="button" id="plRecordPosted" class="pl-link" aria-pressed="false">Marcar como postada</button>
         </div>
 
         <div class="card pl-empty" id="plEmpty" hidden>
@@ -3806,6 +3805,40 @@
     const cur = ()=>state.posts.find(p=>p.id===state.sel.id) || null;
     const postsOn = iso=>state.posts.filter(p=>p.date===iso);
     const inWeek=(post,start)=>post.date>=start&&post.date<addDays(start,7);
+    const postedRef=configRef.child('plannerPostedDays');
+    let sharedPostedDays={};
+    state.postedPending??={};
+    const dayIsPosted=day=>state.postedPending[day]??sharedPostedDays[day]??postsOn(day).some(post=>post.published);
+    function refreshPostedDays(){
+      if(!weekStart||!state.sel.day)return;
+      renderWeek();renderDayPosts();renderReminder();
+    }
+    function syncPostedDay(day,value){
+      postedRef.child(day).set(value).then(()=>{
+        if(state.postedPending[day]!==value)return;
+        sharedPostedDays[day]=value;
+        delete state.postedPending[day];persist(true);refreshPostedDays();
+      }).catch(error=>console.error('Falha ao sincronizar postagem:',error));
+    }
+    function markPostedDay(day,value){
+      state.postedPending[day]=value;
+      persist(true);refreshPostedDays();syncPostedDay(day,value);
+    }
+    function initPostedSync(){
+      postedRef.on('value',snapshot=>{
+        sharedPostedDays=snapshot.val()||{};
+        refreshPostedDays();
+      },error=>console.error('Falha ao ler dias postados:',error));
+      for(const [day,value] of Object.entries(state.postedPending)){
+        if(isoRe.test(day)&&typeof value==='boolean')syncPostedDay(day,value);
+      }
+      if(!state.postedDaysImported){
+        const dates=[...new Set(state.posts.filter(post=>post.published&&isoRe.test(post.date)).map(post=>post.date))];
+        Promise.all(dates.map(day=>postedRef.child(day).transaction(value=>value===null?true:undefined)))
+          .then(()=>{state.postedDaysImported=true;persist(true);})
+          .catch(error=>console.error('Falha ao migrar dias postados:',error));
+      }
+    }
 
     /* ---------- galeria (IndexedDB) ---------- */
     const memBlobs = new Map(), galUrls = new Map();
@@ -4973,10 +5006,10 @@
       ui.plWeekLabel.textContent=fmtShort(weekStart)+' – '+fmtShort(addDays(weekStart,6));
       ui.plDays.replaceChildren();
       $('plWeekSaved').textContent=state.savedWeeks?.[weekStart]?'✓ Semana salva':'';
-      $('plClearWeek').disabled=!state.posts.some(p=>inWeek(p,weekStart));
+      $('plClearWeek').disabled=!state.posts.some(p=>inWeek(p,weekStart))&&!Array.from({length:7},(_,i)=>addDays(weekStart,i)).some(dayIsPosted);
       for(let i=0;i<7;i++){
         const iso=addDays(weekStart,i),posts=postsOn(iso),first=posts[0];
-        const done=posts.length && posts.every(p=>p.published);
+        const done=dayIsPosted(iso);
         const b=el('button',{type:'button',class:'pl-day'+(iso===state.sel.day?' sel':'')+(iso===today?' today':'')+(posts.length?' has':''),
           'aria-label':fmtFull(iso)+(posts.length?', '+posts.length+' postagem(ns)':', sem postagens'),'aria-pressed':String(iso===state.sel.day),
           onclick:()=>selectDay(iso)},
@@ -4993,9 +5026,13 @@
       const day=state.sel.day,posts=postsOn(day);
       ui.plDayPosts.replaceChildren(el('span',{class:'pl-dayposts-label',text:fmtFull(day)}));
       const row=el('div',{class:'pl-chips'});
+      const posted=dayIsPosted(day);
+      const mark=$('plRecordPosted');
+      mark.textContent=posted?'✓ Postada':'Marcar como postada';
+      mark.setAttribute('aria-pressed',String(posted));
       posts.forEach(p=>row.appendChild(el('button',{type:'button',class:'pl-chip'+(p.id===state.sel.id?' sel':''),onclick:()=>selectPost(p.id)},
         p.thumb?el('img',{src:p.thumb,alt:''}):null,
-        el('span',{text:(TPL[p.tpl]||TEMPLATES[0]).name+(p.format==='story'?' · Stories':' · '+(FORMATS[p.format]?.name||'Feed'))+' · '+statusLabel[statusOf(p)]}))));
+        el('span',{text:p.postedOnly?'Registro de postagem':(TPL[p.tpl]||TEMPLATES[0]).name+(p.format==='story'?' · Stories':' · '+(FORMATS[p.format]?.name||'Feed'))+' · '+statusLabel[statusOf(p)]}))));
       row.appendChild(el('button',{type:'button',class:'pl-chip add',onclick:()=>createPost(day),text:'＋ Nova postagem'}));
       ui.plDayPosts.appendChild(row);
     }
@@ -6216,13 +6253,14 @@
       ui.plPublished.classList.toggle('on',!!p.published);
       ui.plPublished.setAttribute('aria-pressed',String(!!p.published));
     }
-    ui.plPublished.addEventListener('click',()=>{
-      const p=cur();if(!p)return;
+    function togglePosted(p){
       const previous={published:p.published,ready:p.ready};
       p.published=!p.published;p.ready=false;
       if(!persist(true))Object.assign(p,previous);
-      syncPosted(p);renderWeek();renderDayPosts();renderReminder();
-    });
+      else markPostedDay(p.date,postsOn(p.date).some(post=>post.published));
+      syncPosted(p);refreshPostedDays();
+    }
+    ui.plPublished.addEventListener('click',()=>{const p=cur();if(p)togglePosted(p);});
     ui.plCaption.addEventListener('input',()=>{
       const p=cur();if(p){p.captionDraft=ui.plCaption.value;persist();}
     });
@@ -6270,8 +6308,9 @@
     });
     $('plClearWeek').addEventListener('click',()=>{
       const start=weekStart,posts=state.posts,remaining=posts.filter(p=>!inWeek(p,start));
+      const markedDays=Array.from({length:7},(_,i)=>addDays(start,i)).filter(dayIsPosted);
       const count=posts.length-remaining.length;
-      if(!count||!confirm('Apagar as '+count+' postagem(ns) da semana de '+fmtShort(start)+' a '+fmtShort(addDays(start,6))+'? Isso inclui artes marcadas como postadas.'))return;
+      if(!(count||markedDays.length)||!confirm('Limpar a semana de '+fmtShort(start)+' a '+fmtShort(addDays(start,6))+'? Isso inclui as artes e as marcações de postagem.'))return;
       const saved=state.savedWeeks?.[start];
       if(state.savedWeeks)delete state.savedWeeks[start];
       state.posts=remaining;
@@ -6279,32 +6318,12 @@
         state.posts=posts;if(saved)state.savedWeeks[start]=saved;
         return;
       }
+      markedDays.forEach(day=>markPostedDay(day,false));
       sceneVersion++;scene=null;lastP=null;renderAll();
     });
-    const postedFile=$('plPostedFile');
     $('plRecordPosted').addEventListener('click',()=>{
-      postedFile.dataset.day=state.sel.day;postedFile.click();
-    });
-    postedFile.addEventListener('change',async()=>{
-      const day=postedFile.dataset.day,file=postedFile.files[0];
-      postedFile.value='';
-      if(!file||!isoRe.test(day))return;
-      if(!/^image\/(jpeg|png|webp)$/.test(file.type)){showToast('Escolha uma imagem JPG, PNG ou WebP.');return;}
-      if(postsOn(day).length&&!confirm('Substituir as postagens de '+fmtFull(day)+' por esta arte já postada?'))return;
-      const id='posted-'+uid();
-      try{
-        const url=URL.createObjectURL(file);
-        let image;
-        try{image=await loadImage(url,true);}finally{URL.revokeObjectURL(url);}
-        const ratio=image.naturalWidth/image.naturalHeight;
-        await idb.put(id,file);
-        const previousPosts=state.posts,previousSelection=state.sel;
-        const post=blankPost({date:day,tpl:'redes',format:ratio<.72?'story':ratio<.92?'portrait':'square',postedImage:id,published:true});
-        state.posts=state.posts.filter(p=>p.date!==day).concat(post);
-        state.sel={day,id:post.id};
-        if(!persist(true)){state.posts=previousPosts;state.sel=previousSelection;await idb.del(id);return;}
-        renderAll();showToast('Arte registrada como postada.');
-      }catch(_){showToast('Não foi possível salvar a imagem neste navegador.');}
+      const day=state.sel.day;
+      if(isoRe.test(day))markPostedDay(day,!dayIsPosted(day));
     });
     ui.plTime.addEventListener('change',()=>{const p=cur();if(!p)return;p.time=ui.plTime.value||undefined;p.notified=false;persist(true);});
     function renderReminder(){
@@ -6340,8 +6359,9 @@
       renderWeek();renderDayPosts();renderReminder();
       const p=cur();
       if(previewDialog.open&&previewDialog.dataset.post!==p?.id)previewDialog.close();
-      ui.plWorkspace.hidden=!p;ui.plEmpty.hidden=!!p;
+      ui.plWorkspace.hidden=!p||!!p.postedOnly;ui.plEmpty.hidden=!!p;
       if(!p){ui.plEmptyText.textContent='Nenhuma postagem planejada para '+fmtFull(state.sel.day)+'.';return;}
+      if(p.postedOnly)return;
       fillEditor();loadScene();
     }
 
@@ -6350,6 +6370,7 @@
     ui.plMove.addEventListener('change',applyMove);applyMove();
     ui.plShare.hidden=!canShare;
     setTab('cat');
+    initPostedSync();
     persist(true);
     return function render(){
       if(!state.sel.day) state.sel.day=toISO(new Date());
