@@ -287,6 +287,17 @@
     overscroll-behavior:contain;
   }
   .pl-preview-dialog::backdrop{background:rgba(36,26,20,.55);}
+  .pl-model-panel{padding:0 14px 14px;}
+  .pl-model-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:10px;}
+  .pl-model-card{
+    display:grid;gap:7px;align-content:start;justify-items:center;padding:8px;
+    background:var(--paper-deep);color:var(--ink);border:1px solid var(--line);
+    border-radius:9px;cursor:pointer;font:inherit;
+  }
+  .pl-model-card[aria-pressed=true]{border-color:var(--bronze);box-shadow:inset 0 0 0 1px var(--bronze);}
+  .pl-model-card canvas{width:100%;height:auto;max-height:220px;object-fit:contain;display:block;}
+  .pl-model-card span{text-align:center;font-size:13px;line-height:1.25;}
+  @media(max-width:380px){.pl-model-list{grid-template-columns:repeat(2,minmax(0,1fr));}}
   .pl-preview-dialog .pl-preview{border:0;padding:0 16px 16px;}
   .pl-preview-head{
     display:flex;justify-content:space-between;align-items:center;gap:12px;
@@ -418,7 +429,7 @@
   .pl-appearance summary{cursor:pointer;color:var(--ink);font-weight:600;}
   .pl-appearance-content{display:grid;gap:12px;margin-top:12px;}
   .pl-appearance:not([open]) .pl-appearance-content{display:none;}
-  #plModelsSection,#plPhotosSection,#plCanvas{scroll-margin-top:76px;}
+  #plPhotosSection,#plCanvas{scroll-margin-top:76px;}
   @media(max-width:860px){
     .pl-workspace{grid-template-columns:1fr;gap:12px;}
     .pl-quick{
@@ -3079,7 +3090,7 @@
             </div>
           </div>
           <nav class="pl-quick" aria-label="Atalhos da postagem">
-            <button type="button" class="btn btn-secondary" id="plQuickModel">Modelo</button>
+            <button type="button" class="btn btn-secondary" id="plQuickModel" aria-haspopup="dialog" aria-controls="plModelDialog">Modelo</button>
             <button type="button" class="btn btn-secondary" id="plQuickPhotos">Fotos</button>
             <button type="button" class="btn btn-primary" id="plOpenPreview" aria-haspopup="dialog" aria-controls="plPreviewDialog">Prévia</button>
             <button type="button" class="btn btn-secondary" id="plPublished" aria-pressed="false">Marcar postada</button>
@@ -3087,9 +3098,7 @@
             <button type="button" class="btn btn-primary" id="plQuickDownload" disabled>Baixar</button>
           </nav>
           <div class="card pl-editor">
-            <label id="plModelsSection" class="pl-field" tabindex="-1">Modelo
-              <select id="plTemplates" aria-label="Modelo da postagem"></select>
-            </label>
+            <div class="pl-note">Modelo atual <strong id="plCurrentModel"></strong></div>
 
             <h2>2. Textos <button type="button" id="plResetText" class="pl-link">Restaurar</button></h2>
             <div class="pl-fields" id="plFields"></div>
@@ -3145,6 +3154,16 @@
             </details>
           </div>
 
+          <dialog class="pl-preview-dialog" id="plModelDialog" aria-labelledby="plModelTitle">
+            <div class="pl-model-panel">
+              <div class="pl-preview-head">
+                <h2 id="plModelTitle">Escolher modelo</h2>
+                <button type="button" class="btn btn-secondary" id="plCloseModels" autofocus>Fechar</button>
+              </div>
+              <p id="plModelsStatus" class="pl-note" role="status"></p>
+              <div class="pl-model-list" id="plTemplates"></div>
+            </div>
+          </dialog>
           <dialog class="pl-preview-dialog" id="plPreviewDialog" aria-labelledby="plPreviewTitle">
           <div class="pl-preview">
             <div class="pl-preview-head">
@@ -4906,17 +4925,15 @@
     ['plPrev','plNext','plWeekLabel','plToday','plAuto','plDays','plDayPosts','plEmpty','plEmptyText','plEmptyNew','plWorkspace',
      'plTemplates','plFields','plResetText','plPhotoCount','plPhotoNote','plSelected','plTabCat','plTabGal','plPaneCat','plPaneGal',
      'plOccBase','plSearch','plCatGrid','plCatMore','plGalGrid','plFiles','plBases','plFormats','plSideWrap','plSide','plToggles','plLogo','plScale',
-     'plAiOpen','plAiPanel','plAiStyles','plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreview','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiTitle','plAiGenerate','plAiCompose','plPolliConnect','plAiRemove','plAiFile','plAiStatus'
+     'plAiOpen','plAiPanel','plAiStyles','plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreview','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiTitle','plAiGenerate','plAiCompose','plPolliConnect','plAiRemove','plAiFile','plAiStatus'
     ].forEach(id=>ui[id]=$(id));
     ['plAiScenes','plAiShuffle','plAiOptions','plReminder','plTime'].forEach(id=>ui[id]=$(id));
     const canvas=ui.plCanvas,ctx=canvas.getContext('2d');
     ui.plAppearance.open = !window.matchMedia('(max-width:860px)').matches;
-    for(const [shortcut,target] of [[ui.plQuickModel,ui.plModelsSection],[ui.plQuickPhotos,ui.plPhotosSection]]){
-      shortcut.addEventListener('click',()=>{
-        target.scrollIntoView({block:'start'});
-        target.focus({preventScroll:true});
-      });
-    }
+    ui.plQuickPhotos.addEventListener('click',()=>{
+      ui.plPhotosSection.scrollIntoView({block:'start'});
+      ui.plPhotosSection.focus({preventScroll:true});
+    });
     ui.plQuickDownload.addEventListener('click',()=>ui.plDownload.click());
     const previewDialog=$('plPreviewDialog');
     function openPreview(){
@@ -5019,15 +5036,63 @@
     }
 
     /* ----- editor ----- */
-    function buildTemplates(){
-      ui.plTemplates.replaceChildren(...TEMPLATES.map(t=>el('option',{value:t.id,text:t.name})));
-    }
-    ui.plTemplates.addEventListener('change',()=>{
-      const p=cur(),tpl=ui.plTemplates.value;
-      if(!p||p.tpl===tpl||!TPL[tpl])return;
+    const modelDialog=$('plModelDialog');
+    let modelPreviewVersion=0;
+    function applyModel(p,tpl){
+      modelDialog.close();
+      if(cur()!==p||p.tpl===tpl)return;
       const next={...p,tpl,texts:{},textStyles:{},offsets:{},opts:{},side:null,thumb:null};
       for(const key of Object.keys(next))if(key.startsWith('ai'))delete next[key];
       resetEditingPost(p,next);
+    }
+    async function showModels(){
+      const p=cur();
+      if(!p||p.postedImage||modelDialog.open)return;
+      const version=++modelPreviewVersion;
+      const status=$('plModelsStatus'),format=FORMATS[p.format]||FORMATS.square;
+      const width=180,scale=width/format.w;
+      const cards=TEMPLATES.map(t=>{
+        const preview=el('canvas',{width,height:Math.round(format.h*scale),'aria-hidden':'true'});
+        const button=el('button',{type:'button',class:'pl-model-card','aria-pressed':String(p.tpl===t.id),
+          onclick:()=>applyModel(p,t.id)},preview,el('span',{text:t.name}));
+        return {tpl:t.id,preview,button};
+      });
+      ui.plTemplates.replaceChildren(...cards.map(card=>card.button));
+      status.textContent='Carregando prévias…';
+      modelDialog.showModal();
+      modelDialog.scrollTop=0;
+      try{
+        await Promise.all([assetsReady,loadFonts()]);
+        const refs=await resolveRefs(p);
+        const photos=await Promise.all(refs.map(ref=>ref?loadImage(ref.src).catch(()=>null):null));
+        let missing=0;
+        for(let i=0;i<cards.length;i++){
+          if(version!==modelPreviewVersion||!modelDialog.open||cur()!==p)return;
+          if(i%4===0)await new Promise(resolve=>requestAnimationFrame(resolve));
+          if(version!==modelPreviewVersion||!modelDialog.open||cur()!==p)return;
+          const {tpl,preview}=cards[i];
+          const sample={...p,tpl,texts:{},textStyles:{},offsets:{},opts:{},side:null};
+          for(const key of Object.keys(sample))if(key.startsWith('ai'))delete sample[key];
+          try{
+            const context=preview.getContext('2d');
+            context.setTransform(scale,0,0,scale,0,0);
+            drawScene(context,format.w,format.h,sample,{photos,tok:tokensFor(sample)},'thumb');
+          }catch(error){
+            preview.hidden=true;missing++;
+            console.error('Falha na prévia do modelo',tpl,error);
+          }
+        }
+        status.textContent=missing?'Algumas prévias ficaram indisponíveis.':'';
+      }catch(error){
+        if(version===modelPreviewVersion&&modelDialog.open){
+          status.textContent='Não foi possível carregar as prévias.';
+          console.error('Falha nas prévias dos modelos:',error);
+        }
+      }
+    }
+    $('plCloseModels').addEventListener('click',()=>modelDialog.close());
+    ui.plQuickModel.addEventListener('click',()=>{
+      showModels().catch(error=>showPlannerError(error));
     });
     let inlineHome=null;
     function closeInlineText(){
@@ -5185,7 +5250,7 @@
       ui.plAiStyles.querySelectorAll('.pl-ai-style').forEach(b=>b.classList.toggle('sel',b.dataset.k===(p.aiStyle||'boutique')));
       if(builtFor!==p.id+'|'+p.tpl) buildFields(p);
       syncFieldValues(p);
-      ui.plTemplates.value=p.tpl;
+      $('plCurrentModel').textContent=t.name;
       ui.plBases.replaceChildren();
       Object.entries(BASES).forEach(([k,b])=>ui.plBases.appendChild(el('button',{type:'button',class:'pl-swatch'+(p.base===k?' sel':''),title:b.name,'aria-label':'Fundo '+b.name,'aria-pressed':String(p.base===k),
         style:'background:linear-gradient(160deg,'+b.stops.join(',')+');color:'+(b.dark?'#f6ead9':'#2b1f18'),onclick:()=>{p.base=k;state.prefs.base=k;persist();fillEditor();paintNow();later('post-thumb',saveThumb,500);}},
@@ -6284,7 +6349,7 @@
     const applyMove=()=>{canvas.classList.toggle('pl-pan',!ui.plMove.checked);};
     ui.plMove.addEventListener('change',applyMove);applyMove();
     ui.plShare.hidden=!canShare;
-    buildTemplates();setTab('cat');
+    setTab('cat');
     persist(true);
     return function render(){
       if(!state.sel.day) state.sel.day=toISO(new Date());
