@@ -4415,11 +4415,21 @@
 
     ENGINES.styles = function(P){
       const {c,W,H}=P,styles=selectedStyles(P.d);
-      const top=W*(P.story?.053:.013),bottom=H-P.safeBottom-W*.026;
-      const height=bottom-top, margin=W*.028,gap=W*.015;
+      const linked=P.d.link!=='none',bottomLink=(P.d.linkPosition||'bottom')==='bottom';
+      const reserved=!linked?W*(P.story?.04:.018):
+        !P.story?W*.112:bottomLink?W*.194:W*.04;
+      const top=W*(P.story?.053:.013),bottom=H-reserved;
+      const height=bottom-top,margin=W*.028,gap=W*.015;
+      const question=styleClosing(P.d);
+      const questionLayout=fitArtHeadline(c,question,W*.91,height*.045,36,FONT.serif);
+      const footerLayout=fitArtHeadline(c,STYLE_FOOTER,W*.92,height*.095,28,FONT.sans);
+      const questionHeight=questionLayout.lines.length*questionLayout.lineHeight;
+      const footerHeight=footerLayout.lines.length*footerLayout.lineHeight;
+      const footerY=bottom-footerHeight;
+      const questionY=footerY-W*.011-questionHeight;
       const cols=styles.length===1?1:styles.length<=4||styles.length===6?2:3;
       const rows=Math.ceil(styles.length/cols);
-      const gridTop=top+W*.064,gridBottom=bottom-height*.15;
+      const gridTop=top+W*.064,gridBottom=questionY-W*.017;
       const cellW=(W-2*margin-(cols-1)*gap)/cols;
       const cellH=(gridBottom-gridTop-(rows-1)*gap)/rows;
       const headerBottom=gridTop-W*.008;
@@ -4455,10 +4465,14 @@
         lineText(stylePhrase(P.d,style),cx,headingY+headingH+trim*.25,cellW*.96,cellH*.226-headingH,
           Math.min(30,cellH*.085),soft,FONT.sans);
       });
-      const questionY=gridBottom+height*.012;
-      const questionH=lineText(styleClosing(P.d),W/2,questionY,W*.91,height*.042,Math.min(36,height*.046),INK(P),FONT.serif);
-      const footerY=questionY+questionH+height*.008;
-      lineText(STYLE_FOOTER,W/2,footerY,W*.92,bottom-footerY,Math.min(28,height*.035),P.th.soft,FONT.sans);
+      function drawFooterText(layout,y,font,ink){
+        c.textAlign='center';c.textBaseline='middle';
+        c.font=font(layout.size);c.fillStyle=ink;
+        layout.lines.forEach((line,i)=>c.fillText(line,W/2,y+(i+.5)*layout.lineHeight));
+      }
+      drawFooterText(questionLayout,questionY,FONT.serif,INK(P));
+      drawFooterText(footerLayout,footerY,FONT.sans,P.th.soft);
+      if(linked&&(!P.story||bottomLink))P.compactLinkTop=bottom;
     };
 
     ENGINES.message = function(P){
@@ -4946,6 +4960,28 @@
       if(P.d.link==='none') return;
       const {c,W,H,th}=P,msg=String(linkMsg(P.d)).trim(),url=String(linkUrl(P.d)).trim();
       const fitSerif=(text,max,maxW)=>{let s=max;for(;s>20;s-=2){c.font=FONT.serif(s);if(c.measureText(text).width<=maxW)break;}return s;};
+      if(P.compactLinkTop!=null){
+        const top=P.compactLinkTop,calloutY=top+W*.034;
+        c.save();c.textAlign='center';c.textBaseline='middle';
+        if(msg){
+          c.fillStyle=th.ink;c.font=FONT.serif(fitSerif(msg,36,W*.84));
+          c.fillText(msg,W/2,calloutY,W*.84);
+        }
+        if(P.story){
+          const box={x:W*.23,y:top+W*(msg?.061:.035),w:W*.54,h:W*.076};
+          P.linkBox=box;
+          if(P.mode==='edit'){
+            rr(c,box.x,box.y,box.w,box.h,W*.022);
+            c.strokeStyle=th.accent;c.lineWidth=2;c.setLineDash([10,7]);c.stroke();
+            c.fillStyle=th.soft;c.font=FONT.sans(25);
+            c.fillText('Espaço para adesivo de link',W/2,box.y+box.h/2,box.w-20);
+          }
+        }else if(url){
+          c.fillStyle=th.soft;c.font=FONT.sans(24);
+          c.fillText(url.replace(/^https?:\/\//,'').replace(/\/$/,''),W/2,top+W*(msg?.075:.048),W*.87);
+        }
+        c.restore();return;
+      }
       if(!P.story){
         const top=H-P.safeBottom;
         c.save();
