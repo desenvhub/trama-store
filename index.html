@@ -10336,17 +10336,30 @@ let editingCatalogId = null;
         if(!response.ok)throw Error(data.error||'Não foi possível ler o produto da Renner.');
         info={name:data.name,color:data.color,images:data.photos.map(photo=>new URL('/photo/'+photo,rennerImportEndpoint).href)};
       }else{
-        let page,base=url.href;
+        const address=new URL('/store-product',rennerImportEndpoint);
+        address.searchParams.set('url',url.href);
+        let serviceError;
         try{
-          const response=await fetch(base,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
-          if(!response.ok)throw Error('HTTP '+response.status);
-          base=response.url||base;page=await response.text();
-        }catch(_){
-          throw Error('Este fornecedor não permite importação direta pelo navegador. Você pode anexar as fotos manualmente.');
+          const response=await fetch(address,{credentials:'omit',signal:AbortSignal.timeout(22000)});
+          const data=await response.json();
+          if(!response.ok)throw Error(data.error||'O serviço não conseguiu ler este produto.');
+          info={name:data.name,color:data.color,images:data.images.map(image=>{
+            const photo=new URL('/store-photo',rennerImportEndpoint);
+            photo.searchParams.set('url',image);
+            return photo.href;
+          })};
+        }catch(error){serviceError=error;}
+        if(!info){
+          try{
+            const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+            if(!response.ok)throw Error('Página indisponível.');
+            const template=document.createElement('template');
+            template.innerHTML=await response.text();
+            info=catalogProductMetadata(template.content,response.url||url.href);
+          }catch(_){
+            throw Error((serviceError?.message||'A loja não disponibilizou os dados para importação.')+' Você pode completar o cadastro manualmente.');
+          }
         }
-        const template=document.createElement('template');
-        template.innerHTML=page;
-        info=catalogProductMetadata(template.content,base);
       }
       if(!info.name&&!info.images.length)throw Error('A página não informou dados de produto. Confira o link.');
       if(!isCurrent())return;
@@ -10358,7 +10371,7 @@ let editingCatalogId = null;
       for(const image of info.images){
         if(!isCurrent())return;
         try{
-          const result=await fetch(image,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(7000)});
+          const result=await fetch(image,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(17000)});
           if(!result.ok)continue;
           const blob=await result.blob();
           if(!/^image\/(jpeg|png|webp|avif|gif)$/i.test(blob.type)||blob.size>20*1024*1024)continue;
