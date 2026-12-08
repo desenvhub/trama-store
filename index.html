@@ -3547,7 +3547,7 @@
     const styleClosing=post=>STYLE_CLOSINGS[post.opts?.styleClosing]||STYLE_CLOSINGS[0];
     const TEMPLATES = [
       {id:'estilos',name:'ESTILOS',engine:'styles',max:FASHION_STYLES.length,fields:[
-        F('title','Título','ESTILOS','serif',104,2)]},
+        F('title','Título','ESTILOS','serif',62,2)]},
       ...FASHION_STYLES.map(style=>({
         id:'estilos-'+style.id,name:'ESTILOS · '+style.name,engine:'varal',styleId:style.id,max:MAX_PHOTOS,
         mid:['title','phrase1','phrase2'],fields:[
@@ -4355,14 +4355,16 @@
     ENGINES.styles = function(P){
       const {c,W,H}=P,styles=selectedStyles(P.d);
       const top=P.safeTop+W*.018, bottom=H-P.safeBottom-W*.026;
-      const height=bottom-top, margin=W*.057,gap=W*.025;
+      const height=bottom-top, margin=W*.028,gap=W*.015;
       const cols=styles.length===1?1:styles.length<=4||styles.length===6?2:3;
       const rows=Math.ceil(styles.length/cols);
-      const gridTop=top+height*.14,gridBottom=bottom-height*.12;
+      const gridTop=top+height*.095,gridBottom=bottom-height*.075;
       const cellW=(W-2*margin-(cols-1)*gap)/cols;
       const cellH=(gridBottom-gridTop-(rows-1)*gap)/rows;
-      column(P,W/2,W*.86,top,gridTop-W*.012,[{t:'logo',w:115}],
-        [{t:'text',f:P.field('title'),c:'ink'}],[]);
+      const headerBottom=gridTop-W*.008;
+      const brand=flow(P,[{t:'logo',w:92}],W*.14,1);
+      brand.draw(margin+W*.052,top+Math.max(0,(headerBottom-top-brand.h)/2));
+      column(P,W/2,W*.68,top,headerBottom,[],[{t:'text',f:P.field('title'),c:'ink'}],[]);
 
       const lineText=(text,x,y,w,h,size,color,font)=>{
         const fit=fitArtHeadline(c,text,w,h,Math.round(size),font);
@@ -4370,25 +4372,25 @@
         fit.lines.forEach((line,j)=>c.fillText(line,x,y+(j+.5)*fit.lineHeight,w));
         return fit.lines.length*fit.lineHeight;
       };
-      const trim=Math.min(cellW*.028,cellH*.035);
+      const trim=Math.min(cellW*.015,cellH*.022);
       styles.forEach((style,i)=>{
         const col=i%cols,row=Math.floor(i/cols),n=Math.min(cols,styles.length-row*cols);
         const x=(W-n*cellW-(n-1)*gap)/2+col*(cellW+gap),y=gridTop+row*(cellH+gap);
-        const w=Math.min(cellW*.91,cellH*1.45),h=cellH*.64,cx=x+cellW/2;
-        const frameX=cx-w/2,frameY=y+(col%2?trim*.65:0);
-        const shape={x:frameX+trim,y:frameY+trim,w:w-2*trim,h:h-2.6*trim};
+        const w=cellW,h=cellH*.745,cx=x+cellW/2;
+        const frameX=cx-w/2,frameY=y;
+        const shape={x:frameX+trim,y:frameY+trim,w:w-2*trim,h:h-2*trim};
         if(!hasFreePlacement(P.d.photos[i])||!P.R.photos[i]){
           c.fillStyle=P.th.dark?'#ebe0d3':'#fffaf1';
           rr(c,frameX,frameY,w,h,trim*.65);c.fill();
         }
         slot(P,i,shape,{r:trim*.42});
-        const headingY=y+cellH*.685;
+        const headingY=y+cellH*.76;
         const ink=INK(P),soft=P.th.soft;
-        const headingH=lineText(style.name,cx,headingY,cellW*.95,cellH*.12,Math.min(40,cellH*.105),ink,FONT.serif);
-        lineText(stylePhrase(P.d,style),cx,headingY+headingH+trim*.36,cellW*.94,cellH*.255-headingH,
+        const headingH=lineText(style.name,cx,headingY,cellW*.96,cellH*.095,Math.min(36,cellH*.097),ink,FONT.serif);
+        lineText(stylePhrase(P.d,style),cx,headingY+headingH+trim*.25,cellW*.96,cellH*.226-headingH,
           Math.min(30,cellH*.085),soft,FONT.sans);
       });
-      lineText(styleClosing(P.d),W/2,gridBottom+height*.035,W*.86,height*.08,Math.min(43,height*.065),INK(P),FONT.serif);
+      lineText(styleClosing(P.d),W/2,gridBottom+height*.018,W*.9,height*.055,Math.min(36,height*.055),INK(P),FONT.serif);
     };
 
     ENGINES.message = function(P){
