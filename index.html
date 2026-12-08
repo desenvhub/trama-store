@@ -3017,6 +3017,7 @@
     <section class="page" id="page-planejamento" aria-labelledby="plannerTitle">
       <div class="page-vendas-inner">
         <div class="page-header"><h1 class="page-title" id="plannerTitle">Planejamento de postagens</h1></div>
+        <p id="plStartupError" class="card" role="alert" hidden>O planejamento não carregou. Atualize a página para tentar novamente.</p>
         <div class="pl-reminder" id="plReminder" hidden></div>
 
         <div class="card pl-week">
@@ -3432,7 +3433,21 @@
   });
 
   /* ================= PLANEJAMENTO DE POSTAGENS ================= */
-  const renderPlanner = (function(){
+  let plannerRender;
+  function showPlannerError(error){
+    console.error('Falha no planejamento de postagens:',error);
+    document.getElementById('plStartupError').hidden=false;
+  }
+  function renderPlanner(){
+    try{
+      if(!plannerRender)return;
+      plannerRender();
+      document.getElementById('plStartupError').hidden=true;
+    }catch(error){
+      showPlannerError(error);
+    }
+  }
+  function initPlanner(){
     'use strict';
     const KEY = 'trama_planejamento_postagens_v2';
     const OLD_KEY = 'trama_planejamento_postagens_v1';
@@ -6275,7 +6290,12 @@
       if(!state.sel.day) state.sel.day=toISO(new Date());
       renderAll();
     };
-  })();
+  }
+  try{
+    plannerRender=initPlanner();
+  }catch(error){
+    showPlannerError(error);
+  }
 
   /* ==== Modo escuro ==== */
   (function initDarkMode(){
