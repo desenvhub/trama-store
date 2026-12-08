@@ -321,6 +321,11 @@
   .pl-chip[hidden]{display:none;}
   .pl-chip[aria-pressed=true]{border-color:var(--bronze);background:var(--bronze-light);}
   .pl-fields{display:grid;gap:10px;}
+  .pl-style-settings{border:1px solid var(--line);border-radius:9px;padding:10px 12px;}
+  .pl-style-settings[hidden]{display:none;}
+  .pl-style-settings summary{cursor:pointer;color:var(--ink);font-weight:600;}
+  .pl-style-options{display:grid;gap:10px;margin:12px 0;}
+  .pl-style-option{display:grid;gap:4px;}
   .pl-field{display:grid;gap:4px;font-size:12.5px;color:var(--muted);}
   .pl-field[hidden]{display:none;}
   .pl-font-samples{display:grid;gap:6px;margin:6px 0;max-height:280px;overflow:auto;}
@@ -3108,6 +3113,11 @@
           </nav>
           <div class="card pl-editor">
             <div class="pl-note">Modelo atual <strong id="plCurrentModel"></strong></div>
+            <details id="plStyleSettings" class="pl-style-settings" hidden>
+              <summary>Estilos e frases da arte</summary>
+              <div id="plStyleOptions" class="pl-style-options"></div>
+              <label class="pl-field">Frase de encerramento <select id="plStyleClosing"></select></label>
+            </details>
 
             <h2>2. Textos <button type="button" id="plResetText" class="pl-link">Restaurar</button></h2>
             <div class="pl-fields" id="plFields"></div>
@@ -3511,7 +3521,33 @@
     /* ano da virada: de julho em diante, o "próximo" ano (ex.: dez/2026 → 2027) */
     const NY = (d=>d.getMonth()>=6?d.getFullYear()+1:d.getFullYear())(new Date());
     const DIAS_VIRADA = Math.round((new Date(NY,0,1,12)-(d=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),12))(new Date()))/864e5);
+    const FASHION_STYLES=[
+      {id:'classico',name:'Clássico',phrases:['Elegância que nunca sai de moda.','O charme está nos detalhes e na simplicidade.']},
+      {id:'minimalista',name:'Minimalista',phrases:['Menos excessos, mais essência.','A beleza de ser simples e sofisticada.']},
+      {id:'despojado',name:'Despojado',phrases:['Leveza, conforto e personalidade.','Estilo sem esforço, do seu jeito.']},
+      {id:'romantico',name:'Romântico',phrases:['Delicadeza em cada detalhe.','A moda também é uma forma de expressar doçura.']},
+      {id:'elegante',name:'Elegante',phrases:['Sofisticação que transmite presença.','Vista-se de confiança e elegância.']},
+      {id:'moderno',name:'Moderno',phrases:['Tendências que revelam sua personalidade.','O novo também pode ter a sua identidade.']},
+      {id:'casual',name:'Casual',phrases:['Conforto para viver cada momento.','Praticidade com um toque de estilo.']},
+      {id:'criativo',name:'Criativo',phrases:['Ouse combinar, invente possibilidades.','Seu estilo, suas regras.']},
+      {id:'atemporal',name:'Atemporal',phrases:['Peças que permanecem, estilo que transforma.','Muito além das tendências.']}
+    ];
+    const STYLE_CLOSINGS=[
+      'Qual desses estilos combina mais com você?',
+      'Vista quem você é!',
+      'Seu estilo, sua essência!',
+      'A moda é uma forma de expressão.',
+      'Não siga apenas tendências, descubra sua identidade!'
+    ];
+    function selectedStyles(post){
+      const active=FASHION_STYLES.filter(style=>post.opts?.hiddenStyles?.[style.id]!==true);
+      return active.length?active:FASHION_STYLES;
+    }
+    const stylePhrase=(post,style)=>style.phrases[post.opts?.stylePhrases?.[style.id]===1?1:0];
+    const styleClosing=post=>STYLE_CLOSINGS[post.opts?.styleClosing]||STYLE_CLOSINGS[0];
     const TEMPLATES = [
+      {id:'estilos',name:'ESTILOS',engine:'styles',max:FASHION_STYLES.length,fields:[
+        F('title','Título','ESTILOS','serif',104,2)]},
       {id:'mensagem',name:'Mensagem da loja',engine:'message',max:0,fields:[
         F('title','Título','Um bom look começa com você.','serif',78,3),
         F('sub','Frase de apoio','Escolha o que combina com o seu dia.','sans',44,3)]},
@@ -4100,7 +4136,8 @@
     }
     function drawFreePhotos(P){
       const {W,H}=P;
-      P.d.photos.forEach((ref,i)=>{
+      const refs=P.d.tpl==='estilos'?P.d.photos.slice(0,selectedStyles(P.d).length):P.d.photos;
+      refs.forEach((ref,i)=>{
         if(!P.R.photos[i]||P.fixedPhotos.has(i)||!hasFreePlacement(ref)||P.freePhotos.has(i))return;
         const w=W*.4,h=H*.28;
         const fallback=photoFrame({x:(W-w)/2,y:(H-h)/2,w,h},ref.shape);
@@ -4304,6 +4341,45 @@
         }
       }
       c.restore();
+    };
+
+    ENGINES.styles = function(P){
+      const {c,W,H}=P,styles=selectedStyles(P.d);
+      const top=P.safeTop+W*.018, bottom=H-P.safeBottom-W*.026;
+      const height=bottom-top, margin=W*.057,gap=W*.025;
+      const cols=styles.length===1?1:styles.length<=4||styles.length===6?2:3;
+      const rows=Math.ceil(styles.length/cols);
+      const gridTop=top+height*.14,gridBottom=bottom-height*.12;
+      const cellW=(W-2*margin-(cols-1)*gap)/cols;
+      const cellH=(gridBottom-gridTop-(rows-1)*gap)/rows;
+      column(P,W/2,W*.86,top,gridTop-W*.012,[{t:'logo',w:115}],
+        [{t:'text',f:P.field('title'),c:'ink'}],[]);
+
+      const lineText=(text,x,y,w,h,size,color,font)=>{
+        const fit=fitArtHeadline(c,text,w,h,Math.round(size),font);
+        c.fillStyle=color;c.textBaseline='middle';c.textAlign='center';c.font=font(fit.size);
+        fit.lines.forEach((line,j)=>c.fillText(line,x,y+(j+.5)*fit.lineHeight,w));
+        return fit.lines.length*fit.lineHeight;
+      };
+      const trim=Math.min(cellW*.028,cellH*.035);
+      styles.forEach((style,i)=>{
+        const col=i%cols,row=Math.floor(i/cols),n=Math.min(cols,styles.length-row*cols);
+        const x=(W-n*cellW-(n-1)*gap)/2+col*(cellW+gap),y=gridTop+row*(cellH+gap);
+        const w=Math.min(cellW*.91,cellH*1.45),h=cellH*.64,cx=x+cellW/2;
+        const frameX=cx-w/2,frameY=y+(col%2?trim*.65:0);
+        const shape={x:frameX+trim,y:frameY+trim,w:w-2*trim,h:h-2.6*trim};
+        if(!hasFreePlacement(P.d.photos[i])||!P.R.photos[i]){
+          c.fillStyle=P.th.dark?'#ebe0d3':'#fffaf1';
+          rr(c,frameX,frameY,w,h,trim*.65);c.fill();
+        }
+        slot(P,i,shape,{r:trim*.42});
+        const headingY=y+cellH*.685;
+        const ink=INK(P),soft=P.th.soft;
+        const headingH=lineText(style.name,cx,headingY,cellW*.95,cellH*.12,Math.min(40,cellH*.105),ink,FONT.serif);
+        lineText(stylePhrase(P.d,style),cx,headingY+headingH+trim*.36,cellW*.94,cellH*.255-headingH,
+          Math.min(30,cellH*.085),soft,FONT.sans);
+      });
+      lineText(styleClosing(P.d),W/2,gridBottom+height*.035,W*.86,height*.08,Math.min(43,height*.065),INK(P),FONT.serif);
     };
 
     ENGINES.message = function(P){
@@ -5394,6 +5470,10 @@
           validPrice(card)?'💳 '+money.format(Number(card))+' no cartão':''];
         lines.push(block.filter(Boolean).join('\n'));
       }
+      if(post.tpl==='estilos'){
+        const intro=selectedStyles(post).map(style=>style.name+' · '+stylePhrase(post,style)).join('\n');
+        return [intro,...lines,styleClosing(post),'Confira as peças no catálogo da Trama Store:\n'+link].join('\n\n');
+      }
       if(!lines.length&&CAPTIONS[post.tpl]){
         const link2=link||'';
         return CAPTIONS[post.tpl].replace(/\n\n(#[^\n]*)$/,'\n\nConfira as peças no catálogo da Trama Store:\n'+link2+'\n\n$1');
@@ -5414,6 +5494,46 @@
     }
     function catalogLink(){return state.links.catalog||'https://desenvhub.github.io/catalogotramastore/';}
 
+    function fillStyleOptions(p){
+      const panel=$('plStyleSettings');
+      panel.hidden=p.tpl!=='estilos';
+      if(panel.hidden)return;
+      const options=$('plStyleOptions'),closing=$('plStyleClosing');
+      const selected=selectedStyles(p);
+      options.replaceChildren(...FASHION_STYLES.map(style=>{
+        const active=selected.includes(style);
+        const check=el('input',{type:'checkbox'});
+        check.checked=active;check.disabled=active&&selected.length===1;
+        const phrase=el('select',{'aria-label':'Frase de '+style.name,disabled:!active},
+          ...style.phrases.map((text,i)=>el('option',{value:String(i),text})));
+        phrase.value=p.opts.stylePhrases?.[style.id]===1?'1':'0';
+        check.addEventListener('change',()=>{
+          if(cur()!==p)return;
+          p.opts.hiddenStyles??={};
+          if(check.checked)delete p.opts.hiddenStyles[style.id];
+          else p.opts.hiddenStyles[style.id]=true;
+          const opened=panel.open;
+          fillStyleOptions(p);panel.open=opened;
+          const updated=options.querySelectorAll('input')[FASHION_STYLES.indexOf(style)];
+          if(!updated.disabled)updated.focus({preventScroll:true});
+          renderPhotos();syncCaption(p);saveComposition();
+        });
+        phrase.addEventListener('change',()=>{
+          if(cur()!==p)return;
+          p.opts.stylePhrases??={};
+          p.opts.stylePhrases[style.id]=Number(phrase.value);
+          syncCaption(p);saveComposition();
+        });
+        return el('div',{class:'pl-style-option'},el('label',{class:'pl-check'},check,style.name),phrase);
+      }));
+      closing.replaceChildren(...STYLE_CLOSINGS.map((text,i)=>el('option',{value:String(i),text})));
+      closing.value=String(STYLE_CLOSINGS.indexOf(styleClosing(p)));
+    }
+    $('plStyleClosing').addEventListener('change',()=>{
+      const p=cur();if(p?.tpl!=='estilos')return;
+      p.opts.styleClosing=Number($('plStyleClosing').value);
+      syncCaption(p);saveComposition();
+    });
     function fillEditor(){
       const p=cur();if(!p) return;
       const t=TPL[p.tpl];
@@ -5430,6 +5550,7 @@
       if(builtFor!==p.id+'|'+p.tpl) buildFields(p);
       syncFieldValues(p);
       $('plCurrentModel').textContent=t.name;
+      fillStyleOptions(p);
       ui.plBases.replaceChildren();
       Object.entries(BASES).forEach(([k,b])=>ui.plBases.appendChild(el('button',{type:'button',class:'pl-swatch'+(p.base===k?' sel':''),title:b.name,'aria-label':'Fundo '+b.name,'aria-pressed':String(p.base===k),
         style:'background:linear-gradient(160deg,'+b.stops.join(',')+');color:'+(b.dark?'#f6ead9':'#2b1f18'),onclick:()=>{p.base=k;state.prefs.base=k;persist();fillEditor();paintNow();later('post-thumb',saveThumb,500);}},
@@ -5467,7 +5588,7 @@
       ui.plPhotoAdjust.hidden=!count;
       if(!count) return;
       zoomIndex=clamp(zoomIndex,0,count-1);
-      ui.plZoomPhoto.replaceChildren(...Array.from({length:count},(_,i)=>el('option',{value:String(i),text:'Foto '+(i+1)})));
+      ui.plZoomPhoto.replaceChildren(...Array.from({length:count},(_,i)=>el('option',{value:String(i),text:p.tpl==='estilos'?selectedStyles(p)[i].name:'Foto '+(i+1)})));
       ui.plZoomPhoto.value=String(zoomIndex);
       ui.plPhotoShape.value=p.photos[zoomIndex].shape||'auto';
       const hanging=p.tpl==='dicas';
@@ -5510,13 +5631,13 @@
         return refToSrcSync(ref);
       }));
     }
-    const photoLimit=p=>Math.max(TPL[p.tpl].max,MAX_PHOTOS);
+    const photoLimit=p=>p.tpl==='estilos'?selectedStyles(p).length:Math.max(TPL[p.tpl].max,MAX_PHOTOS);
     async function renderPhotos(){
       const p=cur();if(!p) return;
       const t=TPL[p.tpl],items=await resolveRefs(p);
       if(cur()!==p) return;
       ui.plPhotoCount.textContent=p.photos.length+'/'+photoLimit(p);
-      ui.plPhotoNote.textContent=t.min?'Use de '+t.min+' a '+t.max+' fotos diferentes para completar o perfil.':
+      ui.plPhotoNote.textContent=p.tpl==='estilos'?'Uma foto por estilo, seguindo a ordem da lista selecionada.':t.min?'Use de '+t.min+' a '+t.max+' fotos diferentes para completar o perfil.':
         'Adicione até '+photoLimit(p)+' fotos. As extras aparecem abaixo da composição.';
       updatePhotoControls(p);
       ui.plSelected.replaceChildren();
@@ -6143,7 +6264,10 @@
         saveComposition();return;
       }
       if(g.kind==='text'&&fieldInputs[g.key]){openInlineText(g.key);}
-      else if(g.kind==='photo'&&!g.hit.has){setTab('cat');ui.plPaneCat.scrollIntoView({behavior:'smooth',block:'center'});}
+      else if(g.kind==='photo'&&!g.hit.has){
+        if(previewDialog.open)previewDialog.close();
+        setTab('cat');ui.plPhotosSection.scrollIntoView({behavior:'smooth',block:'start'});
+      }
     }
     canvas.addEventListener('pointerup',endGesture);
     canvas.addEventListener('pointercancel',e=>{
