@@ -287,6 +287,7 @@
     overscroll-behavior:contain;
   }
   .pl-preview-dialog::backdrop{background:rgba(36,26,20,.55);}
+  .pl-posted-image{display:block;width:auto;max-width:100%;max-height:calc(100dvh - 100px);margin:auto;object-fit:contain;}
   .pl-model-panel{padding:0 14px 14px;}
   .pl-model-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:10px;}
   .pl-model-card{
@@ -3049,6 +3050,15 @@
           <div class="pl-days" id="plDays"></div>
           <div class="pl-dayposts" id="plDayPosts"></div>
           <button type="button" id="plRecordPosted" class="pl-link" aria-pressed="false">Marcar como postada</button>
+          <dialog class="pl-preview-dialog" id="plPostedDialog" aria-labelledby="plPostedTitle">
+            <div class="pl-model-panel">
+              <div class="pl-preview-head">
+                <h2 id="plPostedTitle">Arte postada</h2>
+                <button type="button" id="plClosePosted" class="btn btn-secondary" autofocus>Fechar</button>
+              </div>
+              <img id="plPostedImage" class="pl-posted-image" alt="Arte publicada pela Trama Store">
+            </div>
+          </dialog>
         </div>
 
         <div class="card pl-empty" id="plEmpty" hidden>
@@ -3806,6 +3816,43 @@
     const postsOn = iso=>state.posts.filter(p=>p.date===iso);
     const inWeek=(post,start)=>post.date>=start&&post.date<addDays(start,7);
     const postedRef=configRef.child('plannerPostedDays');
+    const postedImagesRef=configRef.child('plannerPostedImages');
+    let postedImages={},imageWeek=null,stopPostedImages=null;
+    function postedImageFor(day){
+      const image=postedImages[day];
+      return dayIsPosted(day)&&typeof image==='string'&&image.length<=1000000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image)?image:null;
+    }
+    function watchPostedImages(start){
+      if(imageWeek===start)return;
+      stopPostedImages?.();
+      imageWeek=start;postedImages={};
+      const query=postedImagesRef.orderByKey().startAt(start).endAt(addDays(start,6));
+      const receive=snapshot=>{
+        if(imageWeek!==start)return;
+        postedImages=snapshot.val()||{};
+        refreshPostedDays();
+      };
+      query.on('value',receive,error=>console.error('Falha ao ler artes postadas:',error));
+      stopPostedImages=()=>query.off('value',receive);
+    }
+    async function savePostedImage(post){
+      if(post!==cur()||scene?.id!==post.id)return;
+      const date=post.date;
+      const source=document.createElement('canvas');
+      const format=FORMATS[post.format]||FORMATS.square;
+      const original=scene.original;
+      source.width=original?.naturalWidth||format.w;
+      source.height=original?.naturalHeight||format.h;
+      const context=source.getContext('2d');
+      if(original)context.drawImage(original,0,0);
+      else renderPostImage(context,format,post,'export');
+      const target=document.createElement('canvas');
+      const scale=Math.min(1,1280/Math.max(source.width,source.height));
+      target.width=Math.round(source.width*scale);target.height=Math.round(source.height*scale);
+      target.getContext('2d').drawImage(source,0,0,target.width,target.height);
+      await postedImagesRef.child(date).set(target.toDataURL('image/jpeg',.84));
+    }
+
     let sharedPostedDays={};
     state.postedPending??={};
     const dayIsPosted=day=>state.postedPending[day]??sharedPostedDays[day]??postsOn(day).some(post=>post.published);
@@ -5009,14 +5056,14 @@
       $('plClearWeek').disabled=!state.posts.some(p=>inWeek(p,weekStart))&&!Array.from({length:7},(_,i)=>addDays(weekStart,i)).some(dayIsPosted);
       for(let i=0;i<7;i++){
         const iso=addDays(weekStart,i),posts=postsOn(iso),first=posts[0];
-        const done=dayIsPosted(iso);
+        const done=dayIsPosted(iso),thumb=postedImageFor(iso)||first?.thumb;
         const b=el('button',{type:'button',class:'pl-day'+(iso===state.sel.day?' sel':'')+(iso===today?' today':'')+(posts.length?' has':''),
           'aria-label':fmtFull(iso)+(posts.length?', '+posts.length+' postagem(ns)':', sem postagens'),'aria-pressed':String(iso===state.sel.day),
           onclick:()=>selectDay(iso)},
           el('span',{class:'pl-day-wk',text:DAY_LABELS[i]}),
           el('span',{class:'pl-day-n',text:String(toDate(iso).getDate())}),
           el('span',{class:'pl-day-thumb'},
-            first && first.thumb ? el('img',{src:first.thumb,alt:'',loading:'lazy'}) : el('span',{class:'pl-day-plus',text:first?'•':'+'}),
+            thumb ? el('img',{src:thumb,alt:'',loading:'lazy'}) : el('span',{class:'pl-day-plus',text:first?'•':'+'}),
             posts.length>1 ? el('span',{class:'pl-day-count',text:String(posts.length)}) : null,
             done ? el('span',{class:'pl-day-done',text:'✓'}) : posts.some(p=>statusOf(p)==='ready') ? el('span',{class:'pl-day-done',text:'●',title:'Tem postagem pronta'}) : null));
         ui.plDays.appendChild(b);
@@ -5026,7 +5073,11 @@
       const day=state.sel.day,posts=postsOn(day);
       ui.plDayPosts.replaceChildren(el('span',{class:'pl-dayposts-label',text:fmtFull(day)}));
       const row=el('div',{class:'pl-chips'});
-      const posted=dayIsPosted(day);
+      const posted=dayIsPosted(day),image=postedImageFor(day);
+      if(image)row.appendChild(el('button',{type:'button',class:'pl-chip',onclick:()=>{
+        $('plPostedImage').src=image;
+        $('plPostedDialog').showModal();
+      }},el('img',{src:image,alt:''}),el('span',{text:'Ver arte postada'})));
       const mark=$('plRecordPosted');
       mark.textContent=posted?'✓ Postada':'Marcar como postada';
       mark.setAttribute('aria-pressed',String(posted));
@@ -6257,7 +6308,10 @@
       const previous={published:p.published,ready:p.ready};
       p.published=!p.published;p.ready=false;
       if(!persist(true))Object.assign(p,previous);
-      else markPostedDay(p.date,postsOn(p.date).some(post=>post.published));
+      else {
+        markPostedDay(p.date,postsOn(p.date).some(post=>post.published));
+        if(p.published)savePostedImage(p).catch(reportPostedImageError);
+      }
       syncPosted(p);refreshPostedDays();
     }
     ui.plPublished.addEventListener('click',()=>{const p=cur();if(p)togglePosted(p);});
@@ -6321,9 +6375,18 @@
       markedDays.forEach(day=>markPostedDay(day,false));
       sceneVersion++;scene=null;lastP=null;renderAll();
     });
+    function reportPostedImageError(error){
+      console.error('Falha ao compartilhar a arte postada:',error);
+      showToast('A marcação foi mantida. A imagem não pôde ser compartilhada.');
+    }
+    $('plClosePosted').addEventListener('click',()=>$('plPostedDialog').close());
     $('plRecordPosted').addEventListener('click',()=>{
       const day=state.sel.day;
-      if(isoRe.test(day))markPostedDay(day,!dayIsPosted(day));
+      if(!isoRe.test(day))return;
+      const value=!dayIsPosted(day);
+      markPostedDay(day,value);
+      const p=cur();
+      if(value&&p&&p.photos.length)savePostedImage(p).catch(reportPostedImageError);
     });
     ui.plTime.addEventListener('change',()=>{const p=cur();if(!p)return;p.time=ui.plTime.value||undefined;p.notified=false;persist(true);});
     function renderReminder(){
@@ -6356,6 +6419,7 @@
       if(!weekStart||mondayOf(state.sel.day)!==weekStart) weekStart=mondayOf(state.sel.day);
       if(state.sel.id && !cur()) state.sel.id=null;
       if(!state.sel.id){const f=postsOn(state.sel.day)[0];if(f) state.sel.id=f.id;}
+      watchPostedImages(weekStart);
       renderWeek();renderDayPosts();renderReminder();
       const p=cur();
       if(previewDialog.open&&previewDialog.dataset.post!==p?.id)previewDialog.close();
