@@ -2424,6 +2424,13 @@
                 <button type="button" class="btn btn-secondary" id="catalogImportPage">Importar página salva</button>
                 <input type="file" id="catalogImportArchive" accept=".mhtml,.mht,.html,.htm,message/rfc822,text/html" hidden>
               </div>
+              <details style="margin-top:8px">
+                <summary>Montar arquivo com fotos</summary>
+                <button type="button" class="btn btn-secondary" id="catalogPackSelect">Selecionar página salva</button>
+                <input type="file" id="catalogPackFile" accept=".mhtml,.mht,.html,.htm" hidden>
+                <button type="button" class="btn btn-secondary" id="catalogPackDownload" hidden>Baixar arquivo com fotos</button>
+                <p class="page-title-sub" id="catalogPackStatus" role="status" aria-live="polite"></p>
+              </details>
               <p class="page-title-sub" id="catalogImportStatus" role="status" aria-live="polite">Revise nome, cor e fotos. Preencha custo e preço antes de salvar.</p>
             </div>
             <div class="f-field">
@@ -10358,6 +10365,80 @@ let editingCatalogId = null;
 
   const rennerImportEndpoint='https://trama-importador.janainacarolino23.workers.dev';
   const catalogLink=document.getElementById('catalogProductLink');
+  function packCatalogPage(name,color,base,photos){
+    const boundary='trama-'+crypto.randomUUID();
+    const parts=['MIME-Version: 1.0','Content-Type: multipart/related; boundary="'+boundary+'"',''];
+    function addPart(url,type,body){
+      parts.push('--'+boundary,'Content-Type: '+type,'Content-Transfer-Encoding: base64',
+        'Content-Location: '+url,'',body.match(/.{1,76}/g).join('\r\n'));
+    }
+    const data=JSON.stringify({'@type':'Product',name,color,url:base,image:photos.map(photo=>photo.url)}).replace(/</g,'\\u003c');
+    const page='<html><head><meta charset="utf-8"><scr'+'ipt type="application/ld+json">'+data+'</scr'+'ipt></head></html>';
+    addPart(base,'text/html; charset=utf-8',btoa(String.fromCharCode(...new TextEncoder().encode(page))));
+    photos.forEach(photo=>addPart(photo.url,photo.type,photo.body));
+    return new Blob([parts.join('\r\n')+'\r\n--'+boundary+'--\r\n'],{type:'message/rfc822'});
+  }
+
+  const packFile=document.getElementById('catalogPackFile'),packSelect=document.getElementById('catalogPackSelect');
+  const packDownload=document.getElementById('catalogPackDownload'),packStatus=document.getElementById('catalogPackStatus');
+  let packedCatalog;
+  packSelect.addEventListener('click',()=>packFile.click());
+  packFile.addEventListener('change',async()=>{
+    const file=packFile.files[0];packFile.value='';
+    if(!file)return;
+    packedCatalog=null;packDownload.hidden=true;packSelect.disabled=true;
+    packStatus.textContent='Lendo a página…';
+    try{
+      if(file.size>35*1024*1024)throw Error('A página salva deve ter até 35 MB.');
+      const archive=catalogArchive(await file.text());
+      const doc=document.createElement('template');doc.innerHTML=archive.html;
+      const metadata=doc.content.querySelector('meta[property="og:url"]')?.content||
+        doc.content.querySelector('link[rel="canonical"]')?.getAttribute('href');
+      let base;
+      for(const address of [archive.base,metadata,catalogLink.value.trim()]){
+        try{const url=new URL(address);if(url.protocol==='https:'&&!url.username&&!url.password){base=url.href;break;}}catch(_){}
+      }
+      if(!base)throw Error('Cole também o link original do produto no campo acima.');
+      const info=catalogProductMetadata(doc.content,base);
+      if(new URL(base).hostname==='www.riachuelo.com.br'&&!info.color){
+        const color=info.name.match(/[-–]\s*([^|]+)\s*\|/)?.[1]?.trim();
+        if(color&&color.length<=35)info.color=color.charAt(0).toUpperCase()+color.slice(1);
+      }
+      if(!info.images.length)throw Error('A página salva não informou as fotos do produto.');
+      const photos=[];
+      for(const [i,url] of info.images.entries()){
+        packStatus.textContent='Verificando foto '+(i+1)+' de '+info.images.length+'…';
+        const saved=catalogArchivedImage(archive.files,url);
+        if(saved){photos.push({url,type:saved.type,body:saved.body.replace(/\s/g,'')});continue;}
+        const proxy=new URL('/store-photo',rennerImportEndpoint);proxy.searchParams.set('url',url);
+        for(const address of [url,proxy.href]){
+          try{
+            const response=await fetch(address,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(4500)});
+            if(!response.ok)continue;
+            const blob=await response.blob();
+            if(!/^image\/(jpeg|png|webp|avif|gif)$/i.test(blob.type)||!blob.size||blob.size>8000000)continue;
+            const data=await resizeImageFile(blob,1280,.82);
+            photos.push({url,type:'image/jpeg',body:data.split(',')[1]});break;
+          }catch(_){}
+        }
+      }
+      if(!photos.length)throw Error('O arquivo veio sem fotos e a loja bloqueou o download automático. Nenhum arquivo foi criado.');
+      const blob=packCatalogPage(info.name,info.color,base,photos);
+      if(blob.size>35*1024*1024)throw Error('O arquivo final excede 35 MB.');
+      packedCatalog=blob;packDownload.hidden=false;
+      packStatus.textContent=photos.length+' de '+info.images.length+' fotos incluídas no arquivo.';
+    }catch(error){packStatus.textContent=error.message;}
+    finally{packSelect.disabled=false;}
+  });
+  packDownload.addEventListener('click',()=>{
+    if(!packedCatalog)return;
+    const url=URL.createObjectURL(packedCatalog),link=document.createElement('a');
+    link.href=url;link.download='produto-com-fotos.mhtml';
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  });
+
+
   const catalogImportButton=document.getElementById('catalogImportLink');
   const catalogImportStatus=document.getElementById('catalogImportStatus');
   let catalogImportVersion=0;
