@@ -3180,14 +3180,14 @@
               <button type="button" class="btn btn-secondary" id="plClosePreview" autofocus>Fechar</button>
             </div>
             <label class="pl-check" id="plFinalPreviewRow"><input type="checkbox" id="plFinalPreview"><span>Prévia da imagem baixada</span></label>
+            <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Mover textos e enquadrar fotos</span></label>
             <div class="pl-stage"><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
             <section class="pl-inline-text" id="plInlineText" aria-label="Editar texto na prévia" hidden>
               <button type="button" id="plCloseInline" class="btn btn-secondary">Fechar edição</button>
               <div id="plInlineField" class="pl-fields"></div>
             </section>
             
-            <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Mover textos e enquadrar fotos</span></label>
-            <p class="pl-note" id="plHint">Toque no texto para editar. Em Dicas de estilo, ative o ajuste acima para mover as fotos livremente.</p>
+            <p class="pl-note" id="plHint">Ative o ajuste acima e arraste a foto. Selecione uma foto para mudar seu tamanho.</p>
             <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
             <div class="pl-actions"><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer movimento</button></div>
             <div class="pl-group" id="plPhotoAdjust" hidden>
@@ -4018,6 +4018,7 @@
       const th=BASES[d.base]||BASES.nude, tpl=TPL[d.tpl]||TEMPLATES[0], story=d.format==='story';
       const tok=R.tok||{};
       const P={c,W,H,d,R,th,tpl,mode,story,
+        slotTransform:c.getTransform().inverse(),freePhotos:new Map(),fixedPhotos:new Set(),
         vertical:H>W*1.5,
         safeTop:story?120:0,
         safeBottom:story?(d.link!=='none'&&(!d.linkPosition||d.linkPosition==='bottom')?520:120):(d.link!=='none'?170:0),
@@ -4059,16 +4060,30 @@
       const sc=Math.max(w/img.naturalWidth,h/img.naturalHeight)*clamp(Number(zoom)||1,1,4),sw=w/sc,sh=h/sc;
       return {sx:(img.naturalWidth-sw)*fx,sy:(img.naturalHeight-sh)*fy,sw,sh,ovx:img.naturalWidth*sc-w,ovy:img.naturalHeight*sc-h};
     }
-    function slot(P,i,r,o){
-      o=o||{};
+    function hasFreePlacement(ref){
+      return ref&&(ref.hangX!=null||ref.hangY!=null||ref.hangScale!=null);
+    }
+    function slotBounds(P,c,r){
+      const matrix=P.slotTransform.multiply(c.getTransform());
+      const corners=[[r.x,r.y],[r.x+r.w,r.y],[r.x,r.y+r.h],[r.x+r.w,r.y+r.h]]
+        .map(([x,y])=>matrix.transformPoint({x,y}));
+      const x=Math.min(...corners.map(p=>p.x)),y=Math.min(...corners.map(p=>p.y));
+      return {x,y,w:Math.max(...corners.map(p=>p.x))-x,h:Math.max(...corners.map(p=>p.y))-y};
+    }
+    function slot(P,i,r,o={}){
       const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i];
       if(ph&&!o.lockShape)r=photoFrame(r,ref?.shape);
+      if(o.fixed)P.fixedPhotos.add(i);
+      const bounds=o.nohit?null:slotBounds(P,c,r);
+      if(bounds&&!o.floating&&ph&&hasFreePlacement(ref)){
+        if(!P.freePhotos.has(i))P.freePhotos.set(i,{bounds,w:r.w,h:r.h,radius:o.r||0});
+        return;
+      }
       c.save();
       if(o.path&&(!ph||!ref?.shape||ref.shape==='auto')) o.path(c); else rr(c,r.x,r.y,r.w,r.h,o.r||0);
       c.clip();
-      let ov={ovx:0,ovy:0};
       if(ph){
-        const fx=ref?.fx??.5,fy=ref?.fy??.35,cr=coverRect(ph,r.w,r.h,fx,fy,ref?.zoom);ov=cr;
+        const fx=ref?.fx??.5,fy=ref?.fy??.35,cr=coverRect(ph,r.w,r.h,fx,fy,ref?.zoom);
         c.drawImage(ph,cr.sx,cr.sy,cr.sw,cr.sh,r.x,r.y,r.w,r.h);
       }else{
         c.fillStyle=P.th.dark?'rgba(255,255,255,.08)':'rgba(125,85,55,.12)';c.fillRect(r.x,r.y,r.w,r.h);
@@ -4080,13 +4095,35 @@
         }
       }
       c.restore();
-      if(!o.nohit) P.photoHits.push({i,x:r.x,y:r.y,w:r.w,h:r.h,ovx:ov.ovx,ovy:ov.ovy,has:!!ph});
+      if(bounds)P.photoHits.push({i,...bounds,has:!!ph,raised:!!o.floating,
+        hang:{x:(bounds.x+bounds.w/2)/P.W,y:(bounds.y+bounds.h/2)/(P.fullHeight||P.H)}});
+    }
+    function drawFreePhotos(P){
+      const {W,H}=P;
+      P.d.photos.forEach((ref,i)=>{
+        if(!P.R.photos[i]||P.fixedPhotos.has(i)||!hasFreePlacement(ref)||P.freePhotos.has(i))return;
+        const w=W*.4,h=H*.28;
+        const fallback=photoFrame({x:(W-w)/2,y:(H-h)/2,w,h},ref.shape);
+        P.freePhotos.set(i,{bounds:fallback,w:fallback.w,h:fallback.h,radius:8});
+      });
+      for(const [i,photo] of P.freePhotos){
+        const ref=P.d.photos[i],{bounds,radius}=photo;
+        const scale=Math.min(clamp(Number(ref.hangScale)||1,.35,2.5),W/photo.w,H/photo.h);
+        const w=photo.w*scale,h=photo.h*scale;
+        const insetX=w>=W-1?w*.18:w/2;
+        const cx=clamp((ref.hangX??(bounds.x+bounds.w/2)/W)*W,insetX,W-insetX);
+        const insetY=h>=H-1?h*.18:h/2;
+        const cy=clamp((ref.hangY??(bounds.y+bounds.h/2)/H)*H,insetY,H-insetY);
+        slot(P,i,{x:cx-w/2,y:cy-h/2,w,h},{lockShape:true,floating:true,r:radius*scale});
+      }
     }
     function withFade(P,r,edge,fade,fn){
       const real=P.c,s=real.getTransform().a||1;
       const oc=document.createElement('canvas');oc.width=Math.max(1,Math.ceil(r.w*s));oc.height=Math.max(1,Math.ceil(r.h*s));
       const o=oc.getContext('2d');o.scale(s,s);o.translate(-r.x,-r.y);
-      P.c=o;try{fn();}finally{P.c=real;}
+      const transform=P.slotTransform;
+      P.c=o;P.slotTransform=o.getTransform().inverse();
+      try{fn();}finally{P.c=real;P.slotTransform=transform;}
       o.setTransform(1,0,0,1,0,0);o.globalCompositeOperation='destination-in';
       const f=fade*s;
       const g=edge==='r'?o.createLinearGradient(oc.width-f,0,oc.width,0):edge==='l'?o.createLinearGradient(f,0,0,0):o.createLinearGradient(0,oc.height-f,0,oc.height);
@@ -4262,8 +4299,8 @@
           const x=cx-frameW/2,y=cy-frameH/2;
           c.fillStyle=P.th.dark?'#efe2d1':'#fff8ed';
           rr(c,x,y,frameW,frameH,trim*.35);c.fill();
-          slot(P,index,{x:x+trim,y:y+trim,w:frameW-2*trim,h},{lockShape:true,nohit:true});
-          P.photoHits.push({i:index,x,y,w:frameW,h:frameH,has:!!photo,hang:{x:cx/W,y:cy/H}});
+          slot(P,index,{x:x+trim,y:y+trim,w:frameW-2*trim,h},{lockShape:true,nohit:true,fixed:true});
+          P.photoHits.push({raised:true,i:index,x,y,w:frameW,h:frameH,has:!!photo,hang:{x:cx/W,y:cy/H}});
         }
       }
       c.restore();
@@ -4713,9 +4750,13 @@
       cfg.pos.forEach(([dx,dy,deg],i)=>{
         const cw=cfg.cw,ch=cw*1.24,m=cw*.055;
         c.save();c.translate(cx+dx*cw,cy+dy*ch);c.rotate(deg*Math.PI/180);
+        if(hasFreePlacement(P.d.photos[i])){
+          slot(P,i,{x:-cw/2+m,y:-ch/2+m,w:cw-2*m,h:ch-m*2-cw*.17});
+          c.restore();return;
+        }
         c.shadowColor='rgba(40,25,15,.3)';c.shadowBlur=cw*.07;c.shadowOffsetY=cw*.03;
         c.fillStyle=th.paper;c.fillRect(-cw/2,-ch/2,cw,ch);c.shadowColor='transparent';
-        slot(P,i,{x:-cw/2+m,y:-ch/2+m,w:cw-2*m,h:ch-m*2-cw*.17},{nohit:true});
+        slot(P,i,{x:-cw/2+m,y:-ch/2+m,w:cw-2*m,h:ch-m*2-cw*.17});
         c.rotate(-.05);c.fillStyle='rgba(222,194,158,.7)';c.fillRect(-cw*.15,-ch/2-cw*.035,cw*.3,cw*.085);
         c.restore();
       });
@@ -4844,7 +4885,13 @@
       return !post.aiUnified||post.aiReferenceSignature===photoReferenceSignature(post);
     }
     function drawScene(c,W,H,d,R,mode){
+      const P=drawLayout(c,W,H,d,R,mode);
+      drawFreePhotos(P);
+      return P;
+    }
+    function drawLayout(c,W,H,d,R,mode){
       const P=makeP(c,W,H,d,R,mode);
+      P.fullHeight=H;
       const plan=d.aiPlan;
       if(plan?.format===d.format&&plan.photos.length===d.photos.length&&!R.integrated){
         const pad=W*.05,top=H*(P.story?.09:.04),photoTop=H*.24,photoH=H*.59,photoW=W-2*pad;
@@ -5424,8 +5471,8 @@
       ui.plZoomPhoto.value=String(zoomIndex);
       ui.plPhotoShape.value=p.photos[zoomIndex].shape||'auto';
       const hanging=p.tpl==='dicas';
-      ui.plZoom.min=hanging?55:100;ui.plZoom.max=hanging?175:400;
-      ui.plZoom.value=Math.round(((hanging?p.photos[zoomIndex].hangScale:p.photos[zoomIndex].zoom)||1)*100);
+      ui.plZoom.min=hanging?55:35;ui.plZoom.max=hanging?175:250;
+      ui.plZoom.value=Math.round((p.photos[zoomIndex].hangScale||1)*100);
     }
     function startReplace(p,ref){
       replacement={post:p,ref};
@@ -6053,7 +6100,7 @@
       if(box&&pt.x>=box.x&&pt.x<=box.x+box.w&&pt.y>=box.y&&pt.y<=box.y+box.h) return;
       const contains=h=>pt.x>=h.x&&pt.x<=h.x+h.w&&pt.y>=h.y&&pt.y<=h.y+h.h;
       const photoHit=[...lastP.photoHits].reverse().find(contains);
-      const th=photoHit?.hang?null:[...lastP.hits].reverse().find(contains);
+      const th=photoHit?.raised?null:[...lastP.hits].reverse().find(contains);
       const ph=th?null:photoHit;
       if(!th&&!ph) {if(activeKey){activeKey=null;paintNow();}return;}
       const canDrag=ui.plMove.checked||e.pointerType!=='touch';
@@ -6067,19 +6114,14 @@
       if(!gesture||gesture.id!==e.pointerId||!gesture.canDrag) return;
       const p=cur(),pt=canvasPoint(e),dx=pt.x-gesture.pt.x,dy=pt.y-gesture.pt.y;
       if(gesture.post!==p) return;
-      if(gesture.kind==='photo'&&!gesture.hit.hang&&Math.max(gesture.hit.ovx,gesture.hit.ovy)<=1) return;
       if(!gesture.moved && Math.hypot(dx,dy)<6*pt.s) return;
       gesture.moved=true;
       if(gesture.kind==='text'){p.offsets[gesture.key]={x:gesture.orig.x+dx/canvas.width,y:gesture.orig.y+dy/canvas.height};}
       else{
         const ref=p.photos[gesture.hit.i],h=gesture.hit;if(!ref) return;
-        if(h.hang){
-          ref.hangX=clamp(h.hang.x+dx/canvas.width,0,1);
-          ref.hangY=clamp(h.hang.y+dy/canvas.height,0,1);
-        }else{
-          if(h.ovx>1) ref.fx=clamp((gesture.orig.fx??.5)-dx/h.ovx,0,1);
-          if(h.ovy>1) ref.fy=clamp((gesture.orig.fy??.35)-dy/h.ovy,0,1);
-        }
+        if(!h.has)return;
+        ref.hangX=clamp(h.hang.x+dx/canvas.width,0,1);
+        ref.hangY=clamp(h.hang.y+dy/canvas.height,0,1);
       }
       paintNow();
     });
@@ -6336,8 +6378,8 @@
     ui.plZoom.addEventListener('change',()=>{
       const p=cur(),ref=p?.photos[zoomIndex];if(!ref) return;
       ui.plZoom.value=clamp(Math.round(Number(ui.plZoom.value)||100),Number(ui.plZoom.min),Number(ui.plZoom.max));
-      const key=p.tpl==='dicas'?'hangScale':'zoom';
-      ref[key]=Number(ui.plZoom.value)/100;
+      const scale=Number(ui.plZoom.value)/100;
+      if(scale===1)delete ref.hangScale;else ref.hangScale=scale;
       persist();paintNow();later('post-thumb',saveThumb,400);
     });
     ui.plReplacePhoto.addEventListener('click',()=>{const p=cur(),ref=p?.photos[zoomIndex];if(ref)startReplace(p,ref);});
