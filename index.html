@@ -304,20 +304,17 @@
   .pl-editor input:not([type=checkbox]):not([type=range]),.pl-editor select,.pl-editor textarea{
     box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;}
   .pl-editor textarea{resize:vertical;min-height:62px;}
-  .pl-templates{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity;}
-  .pl-tpl{flex:0 0 auto;width:112px;display:grid;gap:5px;justify-items:center;padding:6px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;scroll-snap-align:start;font:500 12px 'Jost',sans-serif;}
-  .pl-tpl[hidden]{display:none;}
   .pl-chips{display:flex;gap:6px;flex-wrap:wrap;}
   .pl-chip{padding:6px 12px;border:1.5px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:500 12px 'Jost',sans-serif;cursor:pointer;}
   .pl-chip[hidden]{display:none;}
   .pl-chip[aria-pressed=true]{border-color:var(--bronze);background:var(--bronze-light);}
-  .pl-tpl canvas{width:100%;height:auto;border-radius:6px;display:block;background:var(--paper-deep);}
-  .pl-tpl.sel{border-color:var(--bronze);box-shadow:0 0 0 2px var(--bronze-light);}
   .pl-fields{display:grid;gap:10px;}
   .pl-field{display:grid;gap:4px;font-size:12.5px;color:var(--muted);}
   .pl-field[hidden]{display:none;}
   .pl-font-samples{display:grid;gap:6px;margin:6px 0;max-height:280px;overflow:auto;}
-  .pl-font-samples button{text-align:left;display:grid;gap:3px;white-space:normal;}
+  .pl-font-samples button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;text-align:left;}
+  .pl-font-samples button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .pl-quick .btn[hidden],.pl-editor[hidden],.pl-ai-top[hidden],.pl-preview [hidden]{display:none;}
   .pl-font-samples small{font-size:12px;}
   .pl-text-style summary{cursor:pointer;color:var(--bronze-deep);padding:7px 0;}
   .pl-text-style-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:8px;}
@@ -3031,14 +3028,16 @@
             </div>
             <div class="pl-week-tools">
               <button type="button" id="plToday" class="btn btn-secondary">Hoje</button>
-              <button type="button" id="plCopyWeek" class="btn btn-secondary" title="Copia as postagens da semana anterior para esta semana, como rascunho">⧉ Copiar semana anterior</button>
-              <button type="button" id="plWeekZip" class="btn btn-secondary" title="Baixa todas as artes da semana e as legendas em um arquivo ZIP">⬇ Baixar semana (ZIP)</button>
+              <button type="button" id="plSaveWeek" class="btn btn-secondary">Salvar semana</button>
+              <button type="button" id="plClearWeek" class="pl-link danger">Limpar semana</button>
+              <span id="plWeekSaved" class="pl-note" role="status"></span>
               <button type="button" id="plAuto" class="btn btn-secondary" title="Preenche os dias livres da semana com modelos e fotos do catálogo">✨ Sugerir semana</button>
             </div>
           </div>
           <div class="pl-days" id="plDays"></div>
-          <button type="button" id="plNextReady" class="btn btn-secondary" disabled>Próxima pronta da semana</button>
           <div class="pl-dayposts" id="plDayPosts"></div>
+          <button type="button" id="plRecordPosted" class="pl-link">Registrar arte já postada</button>
+          <input type="file" id="plPostedFile" accept="image/jpeg,image/png,image/webp" hidden>
         </div>
 
         <div class="card pl-empty" id="plEmpty" hidden>
@@ -3082,16 +3081,16 @@
             <button type="button" class="btn btn-secondary" id="plQuickModel">Modelo</button>
             <button type="button" class="btn btn-secondary" id="plQuickPhotos">Fotos</button>
             <button type="button" class="btn btn-primary" id="plOpenPreview" aria-haspopup="dialog" aria-controls="plPreviewDialog">Prévia</button>
+            <button type="button" class="btn btn-secondary" id="plPublished" aria-pressed="false">Marcar postada</button>
             <button type="button" class="btn btn-secondary" id="plClear">Limpar</button>
             <button type="button" class="btn btn-primary" id="plQuickDownload" disabled>Baixar</button>
           </nav>
           <div class="card pl-editor">
-            <h2 id="plModelsSection" tabindex="-1">1. Modelo</h2>
-            <div class="pl-field"><span>Filtrar modelos</span><div class="pl-chips" id="plChips" role="group" aria-label="Filtrar modelos"></div><select id="plCategory" hidden><option value="all">Todos</option><option value="used">Mais usados</option><option value="sell">Vender</option><option value="show">Mostrar peças</option><option value="interact">Interagir</option><option value="message">Mensagens</option><option value="xmas">Natal</option><option value="newyear">Ano Novo</option><option value="dates">Datas</option><option value="occ" hidden>Da época</option></select></div>
-            <div class="pl-templates" id="plTemplates" role="group" aria-label="Modelos de postagem"></div>
+            <label id="plModelsSection" class="pl-field" tabindex="-1">Modelo
+              <select id="plTemplates" aria-label="Modelo da postagem"></select>
+            </label>
 
             <h2>2. Textos <button type="button" id="plResetText" class="pl-link">Restaurar</button></h2>
-            <p class="pl-note">Edite os campos abaixo, ou toque num texto direto na arte. Deixe um campo vazio para ocultá-lo.</p>
             <div class="pl-fields" id="plFields"></div>
 
             <h2 id="plPhotosSection" tabindex="-1">3. Fotos <span id="plPhotoCount" class="pl-count"></span></h2>
@@ -3129,8 +3128,8 @@
               <label class="pl-check"><input type="checkbox" id="plLogo" checked><span>Mostrar logo</span></label>
               <span id="plToggles"></span>
             </div>
-            <label class="pl-group"><span class="pl-lbl">Tamanho dos textos <b id="plScaleVal"></b></span>
-              <input type="range" id="plScale" min="70" max="130" step="5" value="100"></label>
+            <label class="pl-group"><span class="pl-lbl">Tamanho dos textos </span>
+              <input type="number" id="plScale" min="4" max="36" step="1" value="12" inputmode="numeric" aria-label="Tamanho dos textos (12 é o padrão do modelo)"></label>
             <h2>5. Link na postagem</h2>
             <label class="pl-group"><span class="pl-lbl">Chamada para ação</span>
               <select id="plLink"><option value="none">Sem link</option><option value="whatsapp">Chamar no WhatsApp</option><option value="catalog">Ver o catálogo</option></select></label>
@@ -3151,15 +3150,15 @@
               <h2 id="plPreviewTitle">Prévia</h2>
               <button type="button" class="btn btn-secondary" id="plClosePreview" autofocus>Fechar</button>
             </div>
-            <label class="pl-check"><input type="checkbox" id="plFinalPreview"><span>Prévia da imagem baixada</span></label>
+            <label class="pl-check" id="plFinalPreviewRow"><input type="checkbox" id="plFinalPreview"><span>Prévia da imagem baixada</span></label>
             <div class="pl-stage"><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
             <section class="pl-inline-text" id="plInlineText" aria-label="Editar texto na prévia" hidden>
               <button type="button" id="plCloseInline" class="btn btn-secondary">Fechar edição</button>
               <div id="plInlineField" class="pl-fields"></div>
             </section>
             
-            <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Arrastar textos e ajustar fotos com pinça</span></label>
-            <p class="pl-note" id="plHint">Toque num texto para editar. Com “arrastar” ligado, mova textos e enquadre as fotos com o dedo ou o mouse.</p>
+            <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Mover textos e enquadrar fotos</span></label>
+            <p class="pl-note" id="plHint">Toque no texto para editar. Digite o tamanho da foto no campo abaixo.</p>
             <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
             <div class="pl-actions"><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer movimento</button></div>
             <div class="pl-group" id="plPhotoAdjust" hidden>
@@ -3167,7 +3166,7 @@
               <label class="pl-group">Formato da foto
                 <select id="plPhotoShape" class="input"><option value="auto">Automático</option><option value="portrait">Retrato 4:5</option><option value="landscape">Paisagem 4:3</option></select>
               </label>
-              <label class="pl-group">Tamanho da foto <output id="plZoomValue"></output><input id="plZoom" type="range" min="100" max="400" step="5" value="100"></label>
+              <label class="pl-group">Tamanho da foto (%) <input id="plZoom" type="number" min="100" max="400" step="1" value="100" inputmode="numeric"></label>
               <button type="button" id="plReplacePhoto" class="btn btn-secondary">Substituir foto</button>
             </div>
             <label class="pl-group" id="plLinkPositionWrap" hidden>Espaço para o adesivo de link
@@ -3177,9 +3176,6 @@
             <div class="pl-actions">
               <button type="button" id="plDownload" class="btn btn-primary" disabled>Baixar imagem</button>
               <button type="button" id="plShare" class="btn btn-secondary" hidden>Compartilhar</button>
-              <label class="pl-group">Status da postagem
-                <select id="plPublished" class="input"><option value="draft">Rascunho</option><option value="ready">Pronta para postar</option><option value="published">Publicada</option></select>
-              </label>
             </div>
             <label class="pl-group">Horário planejado para postar <input type="time" id="plTime" class="input"></label>
             <details class="pl-appearance pl-caption">
@@ -3748,14 +3744,16 @@
     let persistTimer;
     function persist(now){
       clearTimeout(persistTimer);
-      const run=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch(_){showToast('Não foi possível salvar o rascunho neste navegador.');}};
-      if(now) run(); else persistTimer=setTimeout(run,250);
+      const run=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));return true;}catch(_){showToast('Não foi possível salvar neste navegador.');return false;}};
+      if(now) return run();
+      persistTimer=setTimeout(run,250);
     }
 
     const catalog = (includeOutOfStock=true)=>typeof window.getAllCatalogPieces==='function' ? window.getAllCatalogPieces({includeOutOfStock}) : [];
     const photoSources = p=>[...new Set([p.photo,...(p.photos||[])].filter(Boolean))];
     const cur = ()=>state.posts.find(p=>p.id===state.sel.id) || null;
     const postsOn = iso=>state.posts.filter(p=>p.date===iso);
+    const inWeek=(post,start)=>post.date>=start&&post.date<addDays(start,7);
 
     /* ---------- galeria (IndexedDB) ---------- */
     const memBlobs = new Map(), galUrls = new Map();
@@ -4874,10 +4872,10 @@
     const ui = {};
     ['plPrev','plNext','plWeekLabel','plToday','plAuto','plDays','plDayPosts','plEmpty','plEmptyText','plEmptyNew','plWorkspace',
      'plTemplates','plFields','plResetText','plPhotoCount','plPhotoNote','plSelected','plTabCat','plTabGal','plPaneCat','plPaneGal',
-     'plOccBase','plSearch','plCatGrid','plCatMore','plGalGrid','plFiles','plBases','plFormats','plSideWrap','plSide','plToggles','plLogo','plScale','plScaleVal',
-     'plAiOpen','plAiPanel','plAiStyles','plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plZoomValue','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreview','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiTitle','plAiGenerate','plAiCompose','plPolliConnect','plAiRemove','plAiFile','plAiStatus','plNextReady','plCategory'
+     'plOccBase','plSearch','plCatGrid','plCatMore','plGalGrid','plFiles','plBases','plFormats','plSideWrap','plSide','plToggles','plLogo','plScale',
+     'plAiOpen','plAiPanel','plAiStyles','plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plModelsSection','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreviewRow','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiTitle','plAiGenerate','plAiCompose','plPolliConnect','plAiRemove','plAiFile','plAiStatus'
     ].forEach(id=>ui[id]=$(id));
-    ['plAiScenes','plAiShuffle','plAiOptions','plReminder','plTime','plCopyWeek','plWeekZip'].forEach(id=>ui[id]=$(id));
+    ['plAiScenes','plAiShuffle','plAiOptions','plReminder','plTime'].forEach(id=>ui[id]=$(id));
     const canvas=ui.plCanvas,ctx=canvas.getContext('2d');
     ui.plAppearance.open = !window.matchMedia('(max-width:860px)').matches;
     for(const [shortcut,target] of [[ui.plQuickModel,ui.plModelsSection],[ui.plQuickPhotos,ui.plPhotosSection]]){
@@ -4918,24 +4916,14 @@
     }
 
     const statusOf=p=>p.published?'published':p.ready?'ready':'draft';
-    const statusLabel={draft:'Rascunho',ready:'Pronta para postar',published:'Publicada'};
-    function readyInWeek(){
-      const end=addDays(weekStart,7);
-      return state.posts.filter(p=>p.date>=weekStart&&p.date<end&&statusOf(p)==='ready')
-        .sort((a,b)=>a.date.localeCompare(b.date));
-    }
-    ui.plNextReady.addEventListener('click',()=>{
-      const posts=readyInWeek();
-      const next=posts.find(p=>p.date>=state.sel.day&&p.id!==state.sel.id)||posts[0];
-      if(next){state.sel.day=next.date;selectPost(next.id);}
-    });
-
+    const statusLabel={draft:'Rascunho',ready:'Pronta para postar',published:'Postada'};
     /* ----- semana ----- */
     function renderWeek(){
       const today=toISO(new Date());
       ui.plWeekLabel.textContent=fmtShort(weekStart)+' – '+fmtShort(addDays(weekStart,6));
       ui.plDays.replaceChildren();
-      ui.plNextReady.disabled=!readyInWeek().length;
+      $('plWeekSaved').textContent=state.savedWeeks?.[weekStart]?'✓ Semana salva':'';
+      $('plClearWeek').disabled=!state.posts.some(p=>inWeek(p,weekStart));
       for(let i=0;i<7;i++){
         const iso=addDays(weekStart,i),posts=postsOn(iso),first=posts[0];
         const done=posts.length && posts.every(p=>p.published);
@@ -4998,72 +4986,16 @@
     }
 
     /* ----- editor ----- */
-    const modelGroups={
-      sell:['promo','destaque','colecao','novidades','contato','promo_fimano','black_friday'],
-      show:['essencia','detalhes','elegancia','mural','polaroid','look','estilo','colecao','novidades','natal','ano_novo'],
-      interact:['batalha','dicas','redes'],
-      message:['mensagem','frase','boasemana','contato','estilo','natal_feliz','natal_festas','natal_foto','natal_frase','ano_feliz','ano_ano','ano_foto','ano_gratidao','ano_frase','dia_maes','dia_namorados','dia_pais','dia_mulher','dia_cliente'],
-      xmas:['natal_feliz','natal_festas','natal_foto','natal_frase','natal_prazo','natal','promo_fimano'],
-      newyear:['ano_feliz','ano_ano','ano_foto','ano_gratidao','ano_frase','ano_contagem','ano_novo','promo_fimano'],
-      dates:['dia_maes','dia_namorados','dia_pais','dia_mulher','dia_cliente','black_friday'],
-      occ:[]
-    };
-    function activeOccasion(){
-      const p=cur(),today=toISO(new Date());
-      return (p&&occasionFor(p.date))||occasionFor(today);
-    }
-    const CHIP_ORDER=['occ','used','all','sell','show','interact','message','dates','xmas','newyear'];
-    function updateChips(){
-      const occ=activeOccasion();
-      if(!ui.plChips) return;
-      ui.plChips.querySelectorAll('.pl-chip').forEach(ch=>{
-        const k=ch.dataset.cat;
-        if(k==='occ'){ch.hidden=!occ;if(occ)ch.textContent='⭐ '+occ.name;}
-        ch.setAttribute('aria-pressed',String(ui.plCategory.value===k));
-      });
-    }
-    function buildChips(){
-      ui.plChips=document.getElementById('plChips');
-      if(!ui.plChips) return;
-      ui.plChips.replaceChildren();
-      const labels=Object.fromEntries(Array.from(ui.plCategory.options,o=>[o.value,o.textContent]));
-      CHIP_ORDER.filter(k=>labels[k]).forEach(k=>{
-        ui.plChips.appendChild(el('button',{type:'button',class:'pl-chip','data-cat':k,text:labels[k],onclick:()=>{
-          ui.plCategory.value=k;filterModels();ui.plTemplates.scrollLeft=0;
-        }}));
-      });
-      updateChips();
-    }
-    function filterModels(){
-      const occ=activeOccasion();modelGroups.occ=occ?occ.tpls:[];
-      if(ui.plCategory.value==='occ'&&!occ) ui.plCategory.value='all';
-      const category=ui.plCategory.value;
-      const counts=new Map();
-      state.posts.forEach(p=>counts.set(p.tpl,(counts.get(p.tpl)||0)+1));
-      const order=TEMPLATES.map(t=>t.id).filter(id=>category==='all'||(category==='used'?counts.has(id):modelGroups[category]?.includes(id)));
-      if(category==='used')order.sort((a,b)=>counts.get(b)-counts.get(a));
-      const buttons=new Map(Array.from(ui.plTemplates.querySelectorAll('.pl-tpl'),b=>[b.dataset.id,b]));
-      for(const [id,b] of buttons)b.hidden=!order.includes(id);
-      for(const id of order)ui.plTemplates.appendChild(buttons.get(id));
-      ui.plTemplates.querySelector('.pl-note')?.remove();
-      if(!order.length)ui.plTemplates.appendChild(el('p',{class:'pl-note',text:'Os modelos mais usados aparecem aqui conforme você cria postagens.'}));
-      updateChips();
-    }
-    ui.plCategory.addEventListener('change',()=>{filterModels();ui.plTemplates.scrollLeft=0;});
     function buildTemplates(){
-      ui.plTemplates.replaceChildren();
-      TEMPLATES.forEach(t=>{
-        const cv=el('canvas',{width:132,height:132,'aria-hidden':'true'});
-        const b=el('button',{type:'button',class:'pl-tpl','data-id':t.id,'aria-label':'Modelo '+t.name,onclick:()=>{
-          const p=cur();if(!p||p.tpl===t.id) return;
-          const next={...p,tpl:t.id,texts:{},textStyles:{},offsets:{},opts:{},side:null,thumb:null};
-          for(const key of Object.keys(next))if(key.startsWith('ai'))delete next[key];
-          resetEditingPost(p,next);
-        }},cv,el('span',{text:t.name}));
-        ui.plTemplates.appendChild(b);
-      });
-      buildChips();
+      ui.plTemplates.replaceChildren(...TEMPLATES.map(t=>el('option',{value:t.id,text:t.name})));
     }
+    ui.plTemplates.addEventListener('change',()=>{
+      const p=cur(),tpl=ui.plTemplates.value;
+      if(!p||p.tpl===tpl||!TPL[tpl])return;
+      const next={...p,tpl,texts:{},textStyles:{},offsets:{},opts:{},side:null,thumb:null};
+      for(const key of Object.keys(next))if(key.startsWith('ai'))delete next[key];
+      resetEditingPost(p,next);
+    });
     let inlineHome=null;
     function closeInlineText(){
       if(inlineHome){
@@ -5091,7 +5023,7 @@
         const multi=f.multi || f.f==='sans' && f.lines>2;
         const input=multi?el('textarea',{rows:2,maxlength:160}):el('input',{type:'text',maxlength:80});
         input.addEventListener('input',()=>{
-          const cp=cur();if(!cp) return;cp.texts[f.k]=input.value;if(cp.captionDraft==null)syncCaption(cp);persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,700);
+          const cp=cur();if(!cp) return;cp.texts[f.k]=input.value;if(cp.captionDraft==null)syncCaption(cp);persist();paintNow();later('post-thumb',saveThumb,700);
         });
         input.addEventListener('focus',()=>{activeKey=f.k;paintNow();});
         input.addEventListener('blur',()=>{if(activeKey===f.k){activeKey=null;paintNow();}});
@@ -5105,7 +5037,7 @@
               font.value=value;
               for(const item of samples.children)item.setAttribute('aria-pressed',String(item===button));
               applyStyle(palette.value==='custom'?picker.value:palette.value);
-            }},el('small',{text:label}),el('span',{style:'font:'+FONT[value||f.f](29),text:'Trama · Seu estilo'}));
+            }},el('small',{text:label}),el('span',{style:'font:'+FONT[value||f.f](17),text:'Trama'}));
           samples.appendChild(button);
         }
         const palette=el('select',{'aria-label':'Cor de '+f.l},
@@ -5113,10 +5045,9 @@
           Object.entries(TEXT_COLORS).map(([value,text])=>el('option',{value,text})),
           el('option',{value:'custom',text:'Personalizada'}));
         const picker=el('input',{type:'color','aria-label':'Cor personalizada de '+f.l});
-        const size=el('input',{type:'range',min:55,max:145,step:5,value:Math.round((style.scale||1)*100)});
-        const sizeValue=el('output',{text:size.value+'%'});
-        size.addEventListener('input',()=>{
-          sizeValue.textContent=size.value+'%';
+        const size=el('input',{type:'number',min:4,max:36,step:1,inputmode:'numeric',value:Math.round((style.scale||1)*12)});
+        size.addEventListener('change',()=>{
+          size.value=clamp(Math.round(Number(size.value)||12),4,36);
           applyStyle(palette.value==='custom'?picker.value:palette.value);
         });
         picker.value=validTextColor(style.color)?style.color:'#2b1f18';
@@ -5124,10 +5055,10 @@
         function applyStyle(color){
           const post=cur();if(post!==p)return;
           post.textStyles??={};
-          const scale=Number(size.value)/100;
+          const scale=Number(size.value)/12;
           if(font.value||color||scale!==1)post.textStyles[f.k]={font:font.value,color,scale};
           else delete post.textStyles[f.k];
-          persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,400);
+          persist();paintNow();later('post-thumb',saveThumb,400);
         }
         palette.addEventListener('change',()=>{
           if(validTextColor(palette.value))picker.value=palette.value;
@@ -5139,7 +5070,7 @@
           el('details',{class:'pl-text-style'},el('summary',{text:'Fonte e cor'}),
             el('div',{class:'pl-text-style-controls'},
               fontChoice,
-              el('label',{class:'pl-field'},'Tamanho do texto',sizeValue,size),
+              el('label',{class:'pl-field'},'Tamanho do texto (12 é o padrão)',size),
               el('label',{class:'pl-field'},'Cor',palette),
               el('label',{class:'pl-field'},'Cor personalizada',picker))));
         if(f.needs) wrap.hidden=!(p.opts[f.needs]??t.toggles?.find(option=>option.k===f.needs)?.d);
@@ -5151,7 +5082,7 @@
         cb.addEventListener('change',()=>{
           const cp=cur();cp.opts[tg.k]=cb.checked;persist();
           t.fields.filter(f=>f.needs===tg.k).forEach(f=>{fieldInputs[f.k].closest('[data-k]').hidden=!cb.checked;});
-          paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,700);
+          paintNow();later('post-thumb',saveThumb,700);
         });
         ui.plToggles.appendChild(el('label',{class:'pl-check'},cb,el('span',{text:tg.l})));
       });
@@ -5221,18 +5152,18 @@
       ui.plAiStyles.querySelectorAll('.pl-ai-style').forEach(b=>b.classList.toggle('sel',b.dataset.k===(p.aiStyle||'boutique')));
       if(builtFor!==p.id+'|'+p.tpl) buildFields(p);
       syncFieldValues(p);
-      ui.plTemplates.querySelectorAll('.pl-tpl').forEach(b=>b.classList.toggle('sel',b.dataset.id===p.tpl));
+      ui.plTemplates.value=p.tpl;
       ui.plBases.replaceChildren();
       Object.entries(BASES).forEach(([k,b])=>ui.plBases.appendChild(el('button',{type:'button',class:'pl-swatch'+(p.base===k?' sel':''),title:b.name,'aria-label':'Fundo '+b.name,'aria-pressed':String(p.base===k),
-        style:'background:linear-gradient(160deg,'+b.stops.join(',')+');color:'+(b.dark?'#f6ead9':'#2b1f18'),onclick:()=>{p.base=k;state.prefs.base=k;persist();fillEditor();paintNow();refreshThumbs();later('post-thumb',saveThumb,500);}},
+        style:'background:linear-gradient(160deg,'+b.stops.join(',')+');color:'+(b.dark?'#f6ead9':'#2b1f18'),onclick:()=>{p.base=k;state.prefs.base=k;persist();fillEditor();paintNow();later('post-thumb',saveThumb,500);}},
         el('span',{text:b.name}))));
       seg(ui.plFormats,FORMATS,()=>p.format,k=>{p.format=k;p.offsets={};persist();fillEditor();loadScene();});
       const hasSide=['split','arch','tag','phone'].includes(t.engine);
       ui.plSideWrap.hidden=!hasSide;
-      if(hasSide) seg(ui.plSide,{left:{l:'Foto à esquerda'},right:{l:'Foto à direita'}},()=>p.side||t.side||'left',k=>{p.side=k;persist();fillEditor();paintNow();refreshThumbs();later('post-thumb',saveThumb,500);});
+      if(hasSide) seg(ui.plSide,{left:{l:'Foto à esquerda'},right:{l:'Foto à direita'}},()=>p.side||t.side||'left',k=>{p.side=k;persist();fillEditor();paintNow();later('post-thumb',saveThumb,500);});
       ui.plLogo.checked=p.logo!==false;
       ui.plOccBase.checked=state.prefs.occBase!==false;
-      ui.plScale.value=Math.round((p.scale||1)*100);ui.plScaleVal.textContent=ui.plScale.value+'%';
+      ui.plScale.value=Math.round((p.scale||1)*12);
       ui.plLink.value=p.link;ui.plCopyLink.disabled=p.link==='none';
       ui.plLinkPosition.value=p.linkPosition||'bottom';
       ui.plLinkPositionWrap.hidden=p.format!=='story'||p.link==='none';
@@ -5241,8 +5172,11 @@
       updatePhotoControls(p);
       syncCaption(p);
       ui.plDate.value=p.date;
-      ui.plPublished.value=statusOf(p);ui.plTime.value=p.time||'';
-      filterModels();
+      syncPosted(p);ui.plTime.value=p.time||'';
+      const archived=!!p.postedImage;
+      document.querySelector('#plWorkspace .pl-editor').hidden=archived;
+      document.querySelector('#plWorkspace .pl-ai-top').hidden=archived;
+      for(const id of ['plQuickModel','plQuickPhotos','plClear','plMoveWrap','plHint','plResetPos','plUndoMove','plMakeFeed','plFinalPreview'])$(id).hidden=archived;
       renderPhotos();
     }
 
@@ -5260,7 +5194,6 @@
       ui.plZoomPhoto.value=String(zoomIndex);
       ui.plPhotoShape.value=p.photos[zoomIndex].shape||'auto';
       ui.plZoom.value=Math.round((p.photos[zoomIndex].zoom||1)*100);
-      ui.plZoomValue.textContent=ui.plZoom.value+'%';
     }
     function startReplace(p,ref){
       replacement={post:p,ref};
@@ -5269,7 +5202,7 @@
       if(previewDialog.open)previewDialog.close();
       ui.plPhotosSection.scrollIntoView({behavior:'smooth',block:'start'});
     }
-    function saveComposition(){persist();paintNow();refreshThumbs();later('post-thumb',saveThumb,400);}
+    function saveComposition(){persist();paintNow();later('post-thumb',saveThumb,400);}
     function syncLinkBox(p){
       ui.plLinkBox.hidden=p.link==='none';
       if(p.link==='none') return;
@@ -5397,7 +5330,7 @@
     ui.plAiTitle.addEventListener('input',()=>{
       const p=cur();if(!p)return;
       p.aiTitle=ui.plAiTitle.value;
-      persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,400);
+      persist();paintNow();later('post-thumb',saveThumb,400);
     });
     $('plAiNeutral').addEventListener('change',()=>{
       const p=cur();if(!p)return;
@@ -5795,6 +5728,17 @@
       const v=++sceneVersion;
       ui.plDownload.disabled=true;ui.plQuickDownload.disabled=true;ui.plShare.disabled=true;
       await Promise.all([assetsReady,loadFonts()]);
+      if(p.postedImage){
+        const url=await galleryURL(p.postedImage);
+        const original=url?await loadImage(url).catch(()=>null):null;
+        if(v!==sceneVersion)return;
+        scene={id:p.id,original,photos:[]};
+        ui.plStatus.textContent=original?'':'A imagem registrada está indisponível neste navegador.';
+        paintNow();
+        if(original)later('post-thumb',saveThumb,400);
+        ui.plDownload.disabled=!original;ui.plQuickDownload.disabled=!original;ui.plShare.disabled=!original||!canShare;
+        return;
+      }
       const refs=await resolveRefs(p);
       const [imgs,background,artwork]=await Promise.all([
         Promise.all(refs.map(r=>r?loadImage(r.src).catch(()=>null):null)),
@@ -5823,7 +5767,7 @@
       const minimum=aiS?(p.photos.length?'':'Adicione ao menos 1 foto para a arte com IA.'):(artwork||usesArtPhotoGrid(p)?'':photoMinimumMessage(p,imgs));
       const backdropNote='';
       ui.plStatus.textContent=minimum||cutoutMessage||backdropNote||(missing.length?'Revise '+photoLabel(missing)+' na seção Fotos antes de baixar.':'');
-      paintNow();refreshThumbs();later('post-thumb',saveThumb,400);
+      paintNow();later('post-thumb',saveThumb,400);
       ui.plDownload.disabled=!!minimum;ui.plQuickDownload.disabled=!!minimum;ui.plShare.disabled=!canShare||!!minimum;
     }
     let lastP=null;
@@ -5836,11 +5780,18 @@
     ui.plFinalPreview.addEventListener('change',paintNow);
     function paintNow(){
       const p=cur();if(!p||!scene||scene.id!==p.id||!assets.logo) return;
-      const f=FORMATS[p.format]||FORMATS.square;
+      const f=p.postedImage&&scene.original
+        ? {w:scene.original.naturalWidth,h:scene.original.naturalHeight}
+        : FORMATS[p.format]||FORMATS.square;
       if(canvas.width!==f.w||canvas.height!==f.h){canvas.width=f.w;canvas.height=f.h;}
       canvas.style.aspectRatio=f.w+' / '+f.h;
       previewDialog.style.setProperty('--pl-fit-width','calc((100dvh - 155px) * '+(f.w/f.h)+')');
       const final=ui.plFinalPreview.checked;
+      if(p.postedImage){
+        ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,f.w,f.h);
+        if(scene.original)ctx.drawImage(scene.original,0,0);
+        lastP=null;ui.plTagDrag.hidden=true;return;
+      }
       lastP=renderPostImage(ctx,f,p,final?'export':'edit');
       const hit=final?null:lastP.tagHit;
       ui.plTagDrag.hidden=!hit;
@@ -5849,27 +5800,8 @@
           width:100*hit.w/f.w+'%',height:100*hit.h/f.h+'%'});
       }
     }
-    function renderTo(target,tw,p,tplId){
-      const f=FORMATS[p.format]||FORMATS.square,s=tw/f.w;
-      target.width=Math.round(tw);target.height=Math.round(f.h*s);
-      const c=target.getContext('2d');c.setTransform(s,0,0,s,0,0);
-      const d=Object.assign({},p,{tpl:tplId,texts:{},textStyles:{},offsets:{},opts:{},side:null});
-      drawScene(c,f.w,f.h,d,{photos:scene.photos,tok:scene.tok},'thumb');
-    }
-    function refreshThumbs(){
-      const p=cur();if(!p||!scene||scene.id!==p.id||!assets.logo) return;
-      ui.plTemplates.querySelectorAll('.pl-tpl').forEach(b=>{
-        const cv=b.querySelector('canvas'),id=b.dataset.id;
-        try{
-          const q=Object.assign({},p);
-          if(id===p.tpl){const f=FORMATS[p.format]||FORMATS.square,s=132/f.w;cv.width=132;cv.height=Math.round(f.h*s);const c=cv.getContext('2d');c.setTransform(s,0,0,s,0,0);
-            drawScene(c,f.w,f.h,p,{photos:scene.photos,tok:scene.tok,background:scene.background,artwork:scene.artwork,integrated:scene.integrated},'thumb');}
-          else renderTo(cv,132,q,id);
-        }catch(_){}
-      });
-    }
     function saveThumb(){
-      const p=cur();if(!p||!scene||scene.id!==p.id||!lastP) return;
+      const p=cur();if(!p||!scene||scene.id!==p.id||(!lastP&&!scene.original)) return;
       try{
         const s=canvas.width,t=document.createElement('canvas'),k=120/s;t.width=120;t.height=Math.round(canvas.height*k);
         t.getContext('2d').drawImage(canvas,0,0,t.width,t.height);
@@ -5878,22 +5810,11 @@
     }
 
     /* ----- interação na arte ----- */
-    let gesture=null,pinch=null;
-    const photoTouches=new Map();
-    const pinchDistance=points=>Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
+    let gesture=null;
     const canShare=!!(navigator.canShare && navigator.share);
     function canvasPoint(e){const r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height,s:canvas.width/r.width};}
     canvas.addEventListener('pointerdown',e=>{
       const p=cur();if(ui.plFinalPreview.checked||!p||!lastP||e.button>0) return;
-      if(e.pointerType==='touch'&&ui.plMove.checked){
-        photoTouches.set(e.pointerId,canvasPoint(e));
-        canvas.setPointerCapture(e.pointerId);
-        if(photoTouches.size===2&&gesture?.kind==='photo'&&gesture.hit.has){
-          const ref=p.photos[gesture.hit.i],distance=pinchDistance([...photoTouches.values()]);
-          if(ref&&distance>0){pinch={post:p,ref,distance,zoom:ref.zoom||1};gesture=null;}
-          e.preventDefault();return;
-        }
-      }
       if(!e.isPrimary)return;
       if(lastP.d!==p) return;
       const pt=canvasPoint(e),box=lastP.linkBox;
@@ -5909,16 +5830,6 @@
       if(canDrag){canvas.setPointerCapture(e.pointerId);e.preventDefault();}
     });
     canvas.addEventListener('pointermove',e=>{
-      if(photoTouches.has(e.pointerId))photoTouches.set(e.pointerId,canvasPoint(e));
-      if(pinch){
-        if(pinch.post===cur()&&photoTouches.size===2){
-          pinch.ref.zoom=clamp(pinch.zoom*pinchDistance([...photoTouches.values()])/pinch.distance,1,4);
-          ui.plZoom.value=Math.round(pinch.ref.zoom*100);
-          ui.plZoomValue.textContent=ui.plZoom.value+'%';
-          paintNow();
-        }
-        return;
-      }
       if(!gesture||gesture.id!==e.pointerId||!gesture.canDrag) return;
       const p=cur(),pt=canvasPoint(e),dx=pt.x-gesture.pt.x,dy=pt.y-gesture.pt.y;
       if(gesture.post!==p) return;
@@ -5949,17 +5860,8 @@
       if(g.kind==='text'&&fieldInputs[g.key]){openInlineText(g.key);}
       else if(g.kind==='photo'&&!g.hit.has){setTab('cat');ui.plPaneCat.scrollIntoView({behavior:'smooth',block:'center'});}
     }
-    function finishPhotoTouch(e){
-      if(!photoTouches.delete(e.pointerId)||!pinch)return false;
-      if(photoTouches.size<2){
-        const {post,ref,zoom}=pinch;pinch=null;
-        if(post===cur()){rememberMove(post,()=>{ref.zoom=zoom;});saveComposition();}
-      }
-      return true;
-    }
-    canvas.addEventListener('pointerup',e=>{if(!finishPhotoTouch(e))endGesture(e);});
+    canvas.addEventListener('pointerup',endGesture);
     canvas.addEventListener('pointercancel',e=>{
-      if(finishPhotoTouch(e))return;
       if(gesture?.moved)endGesture(e);else if(gesture?.id===e.pointerId)gesture=null;
     });
 
@@ -6017,6 +5919,7 @@
     }
     function canExportPhotos(){
       const p=cur();if(!p||scene?.id!==p.id)return false;
+      if(p.postedImage)return !!scene.original;
       if(usesArtPhotoGrid(p)||usesAiScene(p)){
         const missing=p.photos.map((_,i)=>i).filter(i=>!scene.photos[i]);
         if(missing.length){ui.plAiStatus.textContent='Revise '+photoLabel(missing)+' antes de baixar.';return false;}
@@ -6028,6 +5931,8 @@
       return !missing.length||confirm('A arte está sem '+photoLabel(missing)+'. Continuar mesmo assim?');
     }
     function exportBlob(){
+      const archived=cur()?.postedImage;
+      if(archived)return idb.get(archived).then(blob=>{if(!blob)throw Error('sem arte');return blob;});
       return new Promise((res,rej)=>{
         const p=cur();if(!p||!scene) return rej(new Error('sem arte'));
         const f=FORMATS[p.format]||FORMATS.square;
@@ -6037,11 +5942,11 @@
         catch(err){rej(err);}
       });
     }
-    const fileName=()=>{const p=cur();return 'trama-'+p.tpl+'-'+p.date+'-'+({square:'feed',portrait:'feed45',story:'stories'}[p.format]||'feed')+'.png';};
+    const fileName=(blob)=>{const p=cur(),ext=blob?.type==='image/jpeg'?'jpg':blob?.type==='image/webp'?'webp':'png';return 'trama-'+p.tpl+'-'+p.date+'-'+({square:'feed',portrait:'feed45',story:'stories'}[p.format]||'feed')+'.'+ext;};
     ui.plDownload.addEventListener('click',async()=>{
       if(!canExportPhotos())return;
       try{
-        const b=await exportBlob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fileName();
+        const b=await exportBlob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fileName(b);
         document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
         ui.plStatus.textContent='';
       }catch(_){ui.plStatus.textContent='Não foi possível baixar. Alguma foto do catálogo pode bloquear a exportação; tente baixar a foto e importá-la pela galeria.';}
@@ -6049,7 +5954,7 @@
     ui.plShare.addEventListener('click',async()=>{
       if(!canExportPhotos())return;
       try{
-        const b=await exportBlob(),file=new File([b],fileName(),{type:'image/png'});
+        const b=await exportBlob(),file=new File([b],fileName(b),{type:b.type});
         if(navigator.canShare({files:[file]})) await navigator.share({files:[file]});
         else ui.plStatus.textContent='Seu navegador não permite compartilhar arquivos. Use “Baixar imagem”.';
       }catch(err){if(err&&err.name!=='AbortError') ui.plStatus.textContent='Não foi possível compartilhar a imagem.';}
@@ -6111,14 +6016,14 @@
       state.sel.day=first.date;state.sel.id=first.id;persist(true);renderAll();
       showToast(suggestions.length+' postagem(ns) sugerida(s). Ajuste os textos e as fotos como quiser.');
     });
-    ui.plResetText.addEventListener('click',()=>{const p=cur();if(!p) return;p.texts={};p.textStyles={};p.offsets={};persist();buildFields(p);syncFieldValues(p);paintNow();refreshThumbs();later('post-thumb',saveThumb,400);});
+    ui.plResetText.addEventListener('click',()=>{const p=cur();if(!p) return;p.texts={};p.textStyles={};p.offsets={};persist();buildFields(p);syncFieldValues(p);paintNow();later('post-thumb',saveThumb,400);});
     ui.plResetPos.addEventListener('click',()=>{
       const p=cur();if(!p) return;
       p.offsets={};
       p.photos.forEach(ref=>{ref.fx=.5;ref.fy=.35;delete ref.zoom;delete ref.shape;});
       p.linkPosition='bottom';ui.plLinkPosition.value='bottom';updatePhotoControls(p);
       activeKey=null;undoMove=null;updateUndo(p);
-      persist();paintNow();refreshThumbs();later('post-thumb',saveThumb,400);
+      persist();paintNow();later('post-thumb',saveThumb,400);
       showToast('Posições padrão restauradas.');
     });
     ui.plTabCat.addEventListener('click',()=>setTab('cat'));
@@ -6164,8 +6069,12 @@
       if(!target&&added<files.length) showToast('Limite de '+photoLimit(p)+' fotos por postagem. As demais ficaram na galeria.');
     });
     ui.plOccBase.addEventListener('change',()=>{state.prefs.occBase=ui.plOccBase.checked;persist();});
-    ui.plLogo.addEventListener('change',()=>{const p=cur();p.logo=ui.plLogo.checked;persist();paintNow();refreshThumbs();later('post-thumb',saveThumb,400);});
-    ui.plScale.addEventListener('input',()=>{const p=cur();p.scale=ui.plScale.value/100;ui.plScaleVal.textContent=ui.plScale.value+'%';persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,700);});
+    ui.plLogo.addEventListener('change',()=>{const p=cur();p.logo=ui.plLogo.checked;persist();paintNow();later('post-thumb',saveThumb,400);});
+    ui.plScale.addEventListener('change',()=>{
+      const p=cur();if(!p)return;
+      ui.plScale.value=clamp(Math.round(Number(ui.plScale.value)||12),4,36);
+      p.scale=Number(ui.plScale.value)/12;saveComposition();
+    });
     ui.plUndoMove.addEventListener('click',()=>{
       const p=cur();
       if(!p||ui.plUndoMove.disabled) return;
@@ -6178,10 +6087,11 @@
       ref.shape=ui.plPhotoShape.value;
       saveComposition();
     });
-    ui.plZoom.addEventListener('input',()=>{
+    ui.plZoom.addEventListener('change',()=>{
       const p=cur(),ref=p?.photos[zoomIndex];if(!ref) return;
-      ref.zoom=Number(ui.plZoom.value)/100;ui.plZoomValue.textContent=ui.plZoom.value+'%';
-      persist();paintNow();later('thumbs',refreshThumbs,300);later('post-thumb',saveThumb,400);
+      ui.plZoom.value=clamp(Math.round(Number(ui.plZoom.value)||100),100,400);
+      ref.zoom=Number(ui.plZoom.value)/100;
+      persist();paintNow();later('post-thumb',saveThumb,400);
     });
     ui.plReplacePhoto.addEventListener('click',()=>{const p=cur(),ref=p?.photos[zoomIndex];if(ref)startReplace(p,ref);});
     ui.plCancelReplace.addEventListener('click',()=>{replacement=null;updatePhotoControls(cur());});
@@ -6203,11 +6113,17 @@
       const p=cur();if(!p) return;if(!isoRe.test(ui.plDate.value)){ui.plDate.value=p.date;return;}
       p.date=ui.plDate.value;state.sel.day=p.date;weekStart=mondayOf(p.date);persist(true);renderAll();
     });
-    ui.plPublished.addEventListener('change',()=>{
+    function syncPosted(p){
+      ui.plPublished.textContent=p.published?'✓ Postada':'Marcar postada';
+      ui.plPublished.classList.toggle('on',!!p.published);
+      ui.plPublished.setAttribute('aria-pressed',String(!!p.published));
+    }
+    ui.plPublished.addEventListener('click',()=>{
       const p=cur();if(!p)return;
-      p.published=ui.plPublished.value==='published';
-      p.ready=ui.plPublished.value==='ready';
-      persist(true);renderWeek();renderDayPosts();
+      const previous={published:p.published,ready:p.ready};
+      p.published=!p.published;p.ready=false;
+      if(!persist(true))Object.assign(p,previous);
+      syncPosted(p);renderWeek();renderDayPosts();renderReminder();
     });
     ui.plCaption.addEventListener('input',()=>{
       const p=cur();if(p){p.captionDraft=ui.plCaption.value;persist();}
@@ -6244,71 +6160,53 @@
 
 
     /* ----- semana: copiar anterior, ZIP, lembretes ----- */
-    ui.plCopyWeek.addEventListener('click',()=>{
-      let n=0;
-      for(let i=-7;i<0;i++){
-        const iso=addDays(weekStart,i);
-        for(const p of postsOn(iso)){
-          const date=addDays(iso,7);
-          if(postsOn(date).some(x=>x.tpl===p.tpl&&x.format===p.format)) continue;
-          const c=JSON.parse(JSON.stringify(p));
-          Object.assign(c,{id:uid(),date,published:false,ready:false,notified:false});
-          state.posts.push(c);n++;
-        }
-      }
-      persist(true);renderAll();
-      showToast(n?n+' postagem(ns) copiadas da semana anterior como rascunho.':'Nada para copiar ou os dias já têm essas postagens.');
+    $('plSaveWeek').addEventListener('click',()=>{
+      const start=weekStart;
+      if(!state.posts.some(p=>inWeek(p,start))){showToast('Adicione uma postagem para salvar esta semana.');return;}
+      state.savedWeeks??={};
+      const previous=state.savedWeeks[start];
+      state.savedWeeks[start]=Date.now();
+      if(persist(true)){renderWeek();showToast('Semana salva neste navegador.');}
+      else if(previous)state.savedWeeks[start]=previous;
+      else delete state.savedWeeks[start];
     });
-    const crcTable=(()=>{const tb=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;tb[n]=c>>>0;}return tb;})();
-    function crc32(u8){let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=crcTable[(c^u8[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;}
-    function makeZip(files){
-      const enc=new TextEncoder(),parts=[],central=[],u16=n=>[n&255,(n>>8)&255],u32=n=>[n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];
-      let off=0;
-      for(const f of files){
-        const nm=enc.encode(f.name),crc=crc32(f.data),sz=f.data.length;
-        const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(sz),...u32(sz),...u16(nm.length),...u16(0)]);
-        parts.push(lh,nm,f.data);
-        central.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(sz),...u32(sz),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
-        off+=lh.length+nm.length+sz;
+    $('plClearWeek').addEventListener('click',()=>{
+      const start=weekStart,posts=state.posts,remaining=posts.filter(p=>!inWeek(p,start));
+      const count=posts.length-remaining.length;
+      if(!count||!confirm('Apagar as '+count+' postagem(ns) da semana de '+fmtShort(start)+' a '+fmtShort(addDays(start,6))+'? Isso inclui artes marcadas como postadas.'))return;
+      const saved=state.savedWeeks?.[start];
+      if(state.savedWeeks)delete state.savedWeeks[start];
+      state.posts=remaining;
+      if(!persist(true)){
+        state.posts=posts;if(saved)state.savedWeeks[start]=saved;
+        return;
       }
-      const cs=central.reduce((a,b)=>a+b.length,0);
-      const end=new Uint8Array([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cs),...u32(off),...u16(0)]);
-      return new Blob([...parts,...central,end],{type:'application/zip'});
-    }
-    async function renderPostBlob(post){
-      await Promise.all([assetsReady,loadFonts()]);
-      const refs=await resolveRefs(post);
-      const imgs=await Promise.all(refs.map(r=>r?loadImage(r.src).catch(()=>null):null));
-      const bgUrl=post.aiBackground?await galleryURL(post.aiBackground):null;
-      const background=bgUrl?await loadImage(bgUrl).catch(()=>null):null;
-      if(post.aiPlan&&post.photos.length&&(post.aiPlan.format!==post.format||post.aiPlan.photos.length!==post.photos.length)){const np=makePlan(post);if(np)post.aiPlan=np;}
-      const f=FORMATS[post.format]||FORMATS.square,cv=document.createElement('canvas');cv.width=f.w;cv.height=f.h;
-      drawScene(cv.getContext('2d'),f.w,f.h,post,{photos:imgs,tok:tokensFor(post),background,artwork:null,integrated:false},'export');
-      return new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(new Error('falha')),'image/png'));
-    }
-    ui.plWeekZip.addEventListener('click',async()=>{
-      const posts=[];for(let i=0;i<7;i++)posts.push(...postsOn(addDays(weekStart,i)));
-      if(!posts.length){showToast('Não há postagens nesta semana.');return;}
-      ui.plWeekZip.disabled=true;const label=ui.plWeekZip.textContent;
-      const files=[],notes=[],failed=[];
+      sceneVersion++;scene=null;lastP=null;renderAll();
+    });
+    const postedFile=$('plPostedFile');
+    $('plRecordPosted').addEventListener('click',()=>{
+      postedFile.dataset.day=state.sel.day;postedFile.click();
+    });
+    postedFile.addEventListener('change',async()=>{
+      const day=postedFile.dataset.day,file=postedFile.files[0];
+      postedFile.value='';
+      if(!file||!isoRe.test(day))return;
+      if(!/^image\/(jpeg|png|webp)$/.test(file.type)){showToast('Escolha uma imagem JPG, PNG ou WebP.');return;}
+      if(postsOn(day).length&&!confirm('Substituir as postagens de '+fmtFull(day)+' por esta arte já postada?'))return;
+      const id='posted-'+uid();
       try{
-        for(const [n,p] of posts.entries()){
-          ui.plWeekZip.textContent='Gerando '+(n+1)+' de '+posts.length+'…';
-          const name=(TPL[p.tpl]||TEMPLATES[0]).name;
-          try{
-            const blob=await renderPostBlob(p);
-            const file=p.date+'-'+String(n+1).padStart(2,'0')+'-'+p.tpl+'-'+({square:'feed',portrait:'feed45',story:'stories'}[p.format]||'feed')+'.png';
-            files.push({name:file,data:new Uint8Array(await blob.arrayBuffer())});
-            notes.push('=== '+file+' ('+fmtFull(p.date)+(p.time?' às '+p.time:'')+' · '+name+') ===\n'+(p.captionDraft??buildCaption(p,catalog(),catalogLink()))+'\n');
-          }catch(_){failed.push(name+' de '+fmtShort(p.date));}
-        }
-        if(!files.length)throw new Error('vazio');
-        files.push({name:'legendas.txt',data:new TextEncoder().encode(notes.join('\n'))});
-        const a=document.createElement('a');a.href=URL.createObjectURL(makeZip(files));a.download='trama-semana-'+weekStart+'.zip';
-        document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6000);
-        showToast(failed.length?'ZIP gerado. Não foi possível incluir: '+failed.join(', ')+'.':'ZIP da semana gerado.');
-      }catch(_){showToast('Não foi possível gerar o ZIP. Alguma foto do catálogo pode bloquear a exportação.');}
-      finally{ui.plWeekZip.disabled=false;ui.plWeekZip.textContent=label;}
+        const url=URL.createObjectURL(file);
+        let image;
+        try{image=await loadImage(url,true);}finally{URL.revokeObjectURL(url);}
+        const ratio=image.naturalWidth/image.naturalHeight;
+        await idb.put(id,file);
+        const previousPosts=state.posts,previousSelection=state.sel;
+        const post=blankPost({date:day,tpl:'redes',format:ratio<.72?'story':ratio<.92?'portrait':'square',postedImage:id,published:true});
+        state.posts=state.posts.filter(p=>p.date!==day).concat(post);
+        state.sel={day,id:post.id};
+        if(!persist(true)){state.posts=previousPosts;state.sel=previousSelection;await idb.del(id);return;}
+        renderAll();showToast('Arte registrada como postada.');
+      }catch(_){showToast('Não foi possível salvar a imagem neste navegador.');}
     });
     ui.plTime.addEventListener('change',()=>{const p=cur();if(!p)return;p.time=ui.plTime.value||undefined;p.notified=false;persist(true);});
     function renderReminder(){
