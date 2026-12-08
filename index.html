@@ -2421,6 +2421,8 @@
               <input type="url" id="catalogProductLink" placeholder="Cole o link da página do produto">
               <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
                 <button type="button" class="btn btn-secondary" id="catalogImportLink">Importar do link</button>
+                <button type="button" class="btn btn-secondary" id="catalogImportPage">Importar página salva</button>
+                <input type="file" id="catalogImportArchive" accept=".mhtml,.mht,.html,.htm,message/rfc822,text/html" hidden>
               </div>
               <p class="page-title-sub" id="catalogImportStatus" role="status" aria-live="polite">Revise nome, cor e fotos. Preencha custo e preço antes de salvar.</p>
             </div>
@@ -10310,24 +10312,90 @@ let editingCatalogId = null;
       color:color.length===1?color[0]:meta('product:color'),images};
   }
 
+  function decodeCatalogPart(body,encoding){
+    if(encoding==='base64')return Uint8Array.from(atob(body.replace(/\s/g,'')),char=>char.charCodeAt(0));
+    if(encoding==='quoted-printable'){
+      return Uint8Array.from(body.replace(/=\r?\n/g,'').replace(/=([a-f0-9]{2})/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16))),char=>char.charCodeAt(0));
+    }
+    return new TextEncoder().encode(body);
+  }
+
+  function catalogArchive(source){
+    const boundary=source.slice(0,10000).match(/boundary\s*=\s*(?:"([^"]+)"|([^\s;]+))/i);
+    if(!boundary)return {html:source,base:'',files:new Map()};
+    const delimiter='--'+(boundary[1]||boundary[2]);
+    const files=new Map();
+    let html='',base='';
+    for(const raw of source.replace(/\r\n/g,'\n').split('\n'+delimiter).slice(1)){
+      if(raw.startsWith('--'))break;
+      const part=raw.replace(/^\n/,'');
+      const headerEnd=part.indexOf('\n\n');if(headerEnd<0)continue;
+      const head=part.slice(0,headerEnd).replace(/\n[ \t]+/g,' ');
+      const type=(head.match(/^Content-Type:\s*([^;\s]+)/im)?.[1]||'').toLowerCase();
+      const encoding=(head.match(/^Content-Transfer-Encoding:\s*(\S+)/im)?.[1]||'').toLowerCase();
+      const location=head.match(/^Content-Location:\s*(.+)$/im)?.[1]?.trim();
+      const body=part.slice(headerEnd+2);
+      if(type==='text/html'&&!html){
+        html=new TextDecoder().decode(decodeCatalogPart(body,encoding));base=location||'';
+      }else if(/^image\/(jpeg|png|webp|avif|gif)$/.test(type)&&location&&encoding==='base64'){
+        files.set(location,{body,type});
+      }
+    }
+    if(!html)throw Error('O arquivo não contém a página do produto.');
+    return {html,base,files};
+  }
+
+  function catalogArchivedImage(files,address){
+    if(files.has(address))return files.get(address);
+    const url=new URL(address);
+    for(const [location,entry] of files){
+      try{
+        const candidate=new URL(location);
+        if(candidate.origin===url.origin&&candidate.pathname===url.pathname)return entry;
+      }catch(_){}
+    }
+  }
+
   const rennerImportEndpoint='https://trama-importador.janainacarolino23.workers.dev';
   const catalogLink=document.getElementById('catalogProductLink');
   const catalogImportButton=document.getElementById('catalogImportLink');
   const catalogImportStatus=document.getElementById('catalogImportStatus');
   let catalogImportVersion=0;
+  const catalogImportPage=document.getElementById('catalogImportPage');
+  const catalogImportArchive=document.getElementById('catalogImportArchive');
   catalogImportButton.addEventListener('click',()=>importCatalogProduct());
-  async function importCatalogProduct(){
+  catalogImportPage.addEventListener('click',()=>catalogImportArchive.click());
+  catalogImportArchive.addEventListener('change',()=>{
+    const file=catalogImportArchive.files[0];catalogImportArchive.value='';
+    if(file)importCatalogProduct(file);
+  });
+  async function importCatalogProduct(file){
     const version=++catalogImportVersion,entry=editingCatalogId;
     const isCurrent=()=>version===catalogImportVersion&&entry===editingCatalogId;
-    const buttons=[catalogImportButton];
+    const buttons=[catalogImportButton,catalogImportPage];
     buttons.forEach(button=>button.disabled=true);
     catalogImportStatus.textContent='Lendo o produto…';
     try{
-      let url;
-      try{url=new URL(catalogLink.value.trim());}catch(_){throw Error('Cole o endereço completo do produto.');}
-      if(url.protocol!=='https:'||url.username||url.password)throw Error('Use um endereço HTTPS de produto.');
-      let info;
-      if(url.origin==='https://www.lojasrenner.com.br'){
+      let url,info,archive;
+      if(file){
+        if(file.size>35*1024*1024)throw Error('A página salva deve ter até 35 MB.');
+        archive=catalogArchive(await file.text());
+        const template=document.createElement('template');
+        template.innerHTML=archive.html;
+        const pageUrl=archive.base||template.content.querySelector('meta[property="og:url"]')?.content||
+          template.content.querySelector('link[rel="canonical"]')?.getAttribute('href')||catalogLink.value.trim();
+        try{url=new URL(pageUrl);}catch(_){throw Error('Cole também o link original do produto para identificar a página salva.');}
+        if(url.protocol!=='https:')throw Error('A página salva precisa ter um endereço HTTPS de produto.');
+        info=catalogProductMetadata(template.content,url.href);
+        if(url.hostname==='www.riachuelo.com.br'&&!info.color){
+          const color=info.name.match(/[-–]\s*([^|]+)\s*\|/)?.[1]?.trim();
+          if(color&&color.length<=35)info.color=color.charAt(0).toUpperCase()+color.slice(1);
+        }
+      }else{
+        try{url=new URL(catalogLink.value.trim());}catch(_){throw Error('Cole o endereço completo do produto.');}
+        if(url.protocol!=='https:'||url.username||url.password)throw Error('Use um endereço HTTPS de produto.');
+      }
+      if(!archive&&url.origin==='https://www.lojasrenner.com.br'){
         if(!rennerImportEndpoint)throw Error('A importação por link da Renner precisa ser habilitada no serviço do app.');
         const address=new URL('/product',rennerImportEndpoint);
         address.searchParams.set('url',url.href);
@@ -10335,7 +10403,7 @@ let editingCatalogId = null;
         const data=await response.json();
         if(!response.ok)throw Error(data.error||'Não foi possível ler o produto da Renner.');
         info={name:data.name,color:data.color,images:data.photos.map(photo=>new URL('/photo/'+photo,rennerImportEndpoint).href)};
-      }else{
+      }else if(!archive){
         const address=new URL('/store-product',rennerImportEndpoint);
         address.searchParams.set('url',url.href);
         let serviceError;
@@ -10371,9 +10439,14 @@ let editingCatalogId = null;
       for(const image of info.images){
         if(!isCurrent())return;
         try{
-          const result=await fetch(image,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(17000)});
-          if(!result.ok)continue;
-          const blob=await result.blob();
+          const saved=archive&&catalogArchivedImage(archive.files,image);
+          let blob;
+          if(saved)blob=new Blob([decodeCatalogPart(saved.body,'base64')],{type:saved.type});
+          else{
+            const result=await fetch(image,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(17000)});
+            if(!result.ok)continue;
+            blob=await result.blob();
+          }
           if(!/^image\/(jpeg|png|webp|avif|gif)$/i.test(blob.type)||blob.size>20*1024*1024)continue;
           photos.push(await resizeImageFile(blob,1280,.78));
         }catch(_){}
@@ -10393,7 +10466,7 @@ let editingCatalogId = null;
       const notes=['Revise o cadastro e preencha custo e preço.'];
       if(!color.value.trim())notes.push('A página não informou uma cor única.');
       if(!info.images.length)notes.push('A página não informou fotos de produto.');
-      else if(importedCount<info.images.length)notes.push('Algumas fotos não puderam ser copiadas. Você pode anexá-las manualmente.');
+      else if(importedCount<info.images.length)notes.push(archive?'Algumas fotos não estavam acessíveis. Salve a página como MHTML (arquivo único) com as fotos carregadas.':'Algumas fotos não puderam ser copiadas. Tente importar a página salva em MHTML.');
       catalogImportStatus.textContent=notes.join(' ');
     }catch(error){if(isCurrent())catalogImportStatus.textContent=error.message||'Não foi possível importar o produto.';}
     finally{if(version===catalogImportVersion)buttons.forEach(button=>button.disabled=false);}
@@ -10648,7 +10721,7 @@ let editingCatalogId = null;
     resetSizeRows();
     catalogImportVersion++;
     catalogLink.value='';
-    catalogImportButton.disabled=false;
+    catalogImportButton.disabled=catalogImportPage.disabled=false;
     catalogImportStatus.textContent='Revise nome, cor e fotos. Preencha custo e preço antes de salvar.';
     currentCatalogPhotoData = null;
     gPhotoThumb.classList.remove('has-photo');
