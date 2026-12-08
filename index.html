@@ -3187,7 +3187,7 @@
             </section>
             
             <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Mover textos e enquadrar fotos</span></label>
-            <p class="pl-note" id="plHint">Toque no texto para editar. Em Dicas de estilo, ative o ajuste acima para arrastar cada foto do varal.</p>
+            <p class="pl-note" id="plHint">Toque no texto para editar. Em Dicas de estilo, ative o ajuste acima para mover as fotos livremente.</p>
             <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
             <div class="pl-actions"><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer movimento</button></div>
             <div class="pl-group" id="plPhotoAdjust" hidden>
@@ -4242,11 +4242,7 @@
       const cellWidth=(available-gap*(cols-1))/cols;
       c.save();
       for(let row=0;row<rows;row++){
-        const line=photoTop+row*rowHeight+W*.015;
-        c.strokeStyle=P.th.accent;
-        c.lineWidth=W*.0025;
-        c.beginPath();c.moveTo(margin,line);
-        c.quadraticCurveTo(W/2,line+W*.022,W-margin,line);c.stroke();
+        const rowTop=photoTop+row*rowHeight+W*.015;
 
         const entries=Math.min(cols,total-row*cols);
         for(let col=0;col<entries;col++){
@@ -4260,15 +4256,13 @@
           const h=Math.min(width/ratio,photoBottom-photoTop-W*.035);
           const frameW=h*ratio+trim*2,frameH=h+trim*3;
           const homeX=W/2+(col-(entries-1)/2)*(cellWidth+gap);
-          const homeY=line+rowHeight*.51+(col%2?W*.009:0);
-          const cx=clamp((ref?.hangX??homeX/W)*W,margin+frameW/2,W-margin-frameW/2);
-          const cy=clamp((ref?.hangY??homeY/H)*H,photoTop+frameH/2,photoBottom-frameH/2);
+          const homeY=rowTop+rowHeight*.51+(col%2?W*.009:0);
+          const cx=clamp((ref?.hangX??homeX/W)*W,frameW/2,W-frameW/2);
+          const cy=clamp((ref?.hangY??homeY/H)*H,frameH/2,H-frameH/2);
           const x=cx-frameW/2,y=cy-frameH/2;
           c.fillStyle=P.th.dark?'#efe2d1':'#fff8ed';
           rr(c,x,y,frameW,frameH,trim*.35);c.fill();
           slot(P,index,{x:x+trim,y:y+trim,w:frameW-2*trim,h},{lockShape:true,nohit:true});
-          c.fillStyle=P.th.accent;
-          rr(c,cx-trim*.42,y-trim*.72,trim*.84,trim*1.72,trim*.18);c.fill();
           P.photoHits.push({i:index,x,y,w:frameW,h:frameH,has:!!photo,hang:{x:cx/W,y:cy/H}});
         }
       }
@@ -6057,8 +6051,10 @@
       if(lastP.d!==p) return;
       const pt=canvasPoint(e),box=lastP.linkBox;
       if(box&&pt.x>=box.x&&pt.x<=box.x+box.w&&pt.y>=box.y&&pt.y<=box.y+box.h) return;
-      const th=[...lastP.hits].reverse().find(h=>pt.x>=h.x&&pt.x<=h.x+h.w&&pt.y>=h.y&&pt.y<=h.y+h.h);
-      const ph=!th&&[...lastP.photoHits].reverse().find(h=>pt.x>=h.x&&pt.x<=h.x+h.w&&pt.y>=h.y&&pt.y<=h.y+h.h);
+      const contains=h=>pt.x>=h.x&&pt.x<=h.x+h.w&&pt.y>=h.y&&pt.y<=h.y+h.h;
+      const photoHit=[...lastP.photoHits].reverse().find(contains);
+      const th=photoHit?.hang?null:[...lastP.hits].reverse().find(contains);
+      const ph=th?null:photoHit;
       if(!th&&!ph) {if(activeKey){activeKey=null;paintNow();}return;}
       const canDrag=ui.plMove.checked||e.pointerType!=='touch';
       gesture={id:e.pointerId,post:p,pt,moved:false,canDrag,
