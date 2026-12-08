@@ -2348,7 +2348,7 @@
         </div>
 
         <div id="catalogFieldWarning" style="display:none;background:#fff3cd;border:1px solid #ffe08a;color:#7a5c00;border-radius:8px;padding:12px 16px;margin-bottom:18px;font-size:13px;line-height:1.5;">
-          ⚠️ <strong>Atenção:</strong> peças no seu catálogo têm campo(s) que o catálogo público (catalogo.html) ainda não reconhece: <strong id="catalogFieldWarningList"></strong>. Esse(s) dado(s) está salvo, mas não vai aparecer nem filtrar no catálogo do cliente até a função de geração ser atualizada. Peça pra eu ajustar isso quando quiser que apareça.
+          ⚠️ <strong>Atenção:</strong> peças no seu catálogo têm campo(s) que o catálogo público (catalogo.html) ainda não reconhece: <strong id="catalogFieldWarningList"></strong>. Esse(s) dado(s) está salvo, mas não vai aparecer nem filtrar no catálogo do cliente até a função de geração ser atualizada. 
         </div>
 
         <!-- Totais -->
@@ -2391,104 +2391,28 @@
           </div>
         </div>
 
-        <!-- Configurações do catálogo público -->
-        <div class="card" id="catalogConfigCard">
-          <div class="card-title">
-            <span id="catalogConfigTitle" class="collapsible-label catalog-config-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82A1.65 1.65 0 003 13.09H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Configurações do catálogo público</span>
-            <button type="button" class="chev-toggle-btn" id="catalogConfigToggleBtn" title="Mostrar/ocultar configurações">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
+        <!-- Lista (resumo) -->
+        <div class="card pending-card-compact" id="catalogListCard">
+          <div class="card-title pending-card-title" style="color:var(--ink);">
+            <div class="pending-title-wrap" style="color:var(--ink);"><div class="t-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.73Z"/><path d="M3.27 6.96 12 12l8.73-5.04M12 22.08V12"/></svg></div>Peças cadastradas</div>
           </div>
-          <div class="collapsible-hidden" id="catalogConfigBody">
-            <div class="page-title-sub" style="margin-bottom:14px;">Esses textos aparecem no catálogo que você envia para os clientes. Ao salvar, atualizam automaticamente — sem precisar gerar ou subir arquivo novo.</div>
-            <div class="form-grid" id="catalogConfigForm">
-              <div class="f-field">
-                <label>Frase abaixo do nome da loja (tagline)</label>
-                <input type="text" id="cfgTagline" placeholder="Ex: Vista sua essência">
-              </div>
-              <div class="f-field">
-                <label>WhatsApp para contato (só números, com DDI+DDD)</label>
-                <input type="text" id="cfgWhatsapp" placeholder="Ex: 5532984701509">
-              </div>
-              <div class="f-field">
-                <label>Formas de pagamento aceitas</label>
-                <input type="text" id="cfgPagamentos" placeholder="Ex: Pix | Cartao de credito/debito | Dinheiro">
-              </div>
-              <div class="f-field" style="grid-column:1/-1;">
-                <label>Política de trocas</label>
-                <textarea id="cfgPolitica" rows="3" placeholder="Ex: Trocas em até 7 dias após o recebimento..."></textarea>
-              </div>
+          <div class="pending-summary-row">
+            <div class="pending-summary-item">
+              <span class="pending-summary-label">Quantidade</span>
+              <span class="pending-summary-value" id="catalogListCount" style="color:var(--ink);">0</span>
             </div>
-            <div style="margin-top:10px;display:flex;gap:8px;">
-              <button class="btn btn-primary" id="btnSaveCatalogConfig">Salvar configurações</button>
-              <span id="catalogConfigSavedMsg" style="display:none;color:#2e7d32;font-size:13px;align-self:center;">Salvo!</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Taxas da maquininha -->
-        <div class="card" id="cardFeesCard">
-          <div class="card-title">
-            <span id="cardFeesTitle" class="collapsible-label catalog-config-title">Taxas da maquininha (cartão)</span>
-            <button type="button" class="chev-toggle-btn" id="cardFeesToggleBtn" title="Mostrar/ocultar taxas">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-          </div>
-          <div class="collapsible-hidden" id="cardFeesBody">
-          <div class="page-title-sub" style="margin-bottom:12px;">Usadas para sugerir o preço no cartão e descontar a taxa do lucro. Os valores iniciais de crédito (1x a 12x) são as taxas da InfinitePay informadas por você (Mastercard, Visa, Elo e Amex). O débito (2,29%) não veio na tabela, então confira e ajuste. Se as taxas mudarem, edite aqui. Ficam salvas neste aparelho.</div>
-          <div id="cardFeesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;"></div>
-          <div class="f-field" style="margin-top:12px;max-width:280px;">
-            <label>Parcelas mais usadas nas suas vendas</label>
-            <select id="cardFeeDefaultInst"></select>
-          </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
-            <button class="btn btn-primary" id="btnSaveCardFees">Salvar taxas</button>
-            <button class="btn btn-secondary" id="btnResetCardFees">Restaurar padrão</button>
-          </div>
-          </div>
-        </div>
-
-        <!-- Backup dos dados -->
-        <div class="card" id="backupCard">
-          <div class="card-title">
-            <span class="collapsible-label catalog-config-title">Backup dos dados</span>
-          </div>
-          <div class="page-title-sub" style="margin-bottom:12px;">Baixe uma cópia de vendas, catálogo e promoções. Guarde o arquivo em um lugar seguro (Drive, e-mail).</div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <button class="btn btn-primary" id="btnBackupDownload">Baixar backup agora</button>
-            <button class="btn btn-secondary" id="btnBackupRestore">Restaurar de um arquivo</button>
-            <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none;">
-          </div>
-          <div style="font-size:12.5px;color:var(--muted);margin-top:8px;">Restaurar só adiciona o que estiver faltando; nunca apaga nem sobrescreve o que já existe.</div>
-          <div id="backupSnapshotList" style="margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:13px;"></div>
-        </div>
-
-        <!-- Manutenção: migração de fotos pro Storage -->
-        <div class="card" id="maintenanceCard">
-          <div class="card-title">
-            <span id="maintenanceTitle" class="collapsible-label catalog-config-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>Manutenção — velocidade do catálogo</span>
-            <button type="button" class="chev-toggle-btn" id="maintenanceToggleBtn" title="Mostrar/ocultar">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-            </button>
-          </div>
-          <div class="collapsible-hidden" id="maintenanceBody">
-            <div class="page-title-sub" style="margin-bottom:14px;">Peças cadastradas antes dessa atualização ainda têm as fotos "embutidas" no catálogo, o que deixa a abertura lenta pro cliente. Essa ferramenta manda essas fotos pra um serviço de hospedagem de imagens gratuito (fora do catálogo) — depois disso, o catálogo abre bem mais rápido. Pode rodar mais de uma vez sem problema; só mexe no que ainda estiver pendente.</div>
-            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-              <button class="btn btn-primary" id="btnMigratePhotos">Migrar fotos existentes</button>
-              <span id="migrateStatusMsg" style="font-size:13px;color:var(--ink-soft);"></span>
-            </div>
+            <button type="button" class="btn btn-secondary" id="btnOpenCatalogList" style="margin-left:auto;">Detalhar peças</button>
           </div>
         </div>
 
         <!-- Formulário -->
         <div class="card">
           <div class="card-title">
-            <span id="catFormTitle" class="collapsible-label">Nova peça</span>
+            <button type="button" class="btn btn-primary" id="catalogFormToggleBtn" aria-controls="catalogForm" aria-expanded="false">
+              <span aria-hidden="true">+</span> <span id="catFormTitle">Nova peça</span>
+            </button>
             <div class="card-title-right">
-              <span class="action-link" id="btnCancelEditCat" style="display:none;">Cancelar edição</span>
-              <button type="button" class="chev-toggle-btn" id="catalogFormToggleBtn" title="Mostrar/ocultar formulário">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-              </button>
+              <button type="button" class="btn btn-secondary" id="btnCancelEditCat" style="display:none;">Cancelar edição</button>
             </div>
           </div>
           <div class="form-grid collapsible-hidden" id="catalogForm">
@@ -2630,17 +2554,92 @@
           </div>
         </div>
 
-        <!-- Lista (resumo) -->
-        <div class="card pending-card-compact" id="catalogListCard">
-          <div class="card-title pending-card-title" style="color:var(--ink);">
-            <div class="pending-title-wrap" style="color:var(--ink);"><div class="t-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.73Z"/><path d="M3.27 6.96 12 12l8.73-5.04M12 22.08V12"/></svg></div>Peças cadastradas</div>
+        <!-- Configurações do catálogo público -->
+        <div class="card" id="catalogConfigCard">
+          <div class="card-title">
+            <span id="catalogConfigTitle" class="collapsible-label catalog-config-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82A1.65 1.65 0 003 13.09H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>Configurações do catálogo público</span>
+            <button type="button" class="chev-toggle-btn" id="catalogConfigToggleBtn" title="Mostrar/ocultar configurações">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
           </div>
-          <div class="pending-summary-row">
-            <div class="pending-summary-item">
-              <span class="pending-summary-label">Quantidade</span>
-              <span class="pending-summary-value" id="catalogListCount" style="color:var(--ink);">0</span>
+          <div class="collapsible-hidden" id="catalogConfigBody">
+            <div class="page-title-sub" style="margin-bottom:14px;">Esses textos aparecem no catálogo que você envia para os clientes. Ao salvar, atualizam automaticamente — sem precisar gerar ou subir arquivo novo.</div>
+            <div class="form-grid" id="catalogConfigForm">
+              <div class="f-field">
+                <label>Frase abaixo do nome da loja (tagline)</label>
+                <input type="text" id="cfgTagline" placeholder="Ex: Vista sua essência">
+              </div>
+              <div class="f-field">
+                <label>WhatsApp para contato (só números, com DDI+DDD)</label>
+                <input type="text" id="cfgWhatsapp" placeholder="Ex: 5532984701509">
+              </div>
+              <div class="f-field">
+                <label>Formas de pagamento aceitas</label>
+                <input type="text" id="cfgPagamentos" placeholder="Ex: Pix | Cartao de credito/debito | Dinheiro">
+              </div>
+              <div class="f-field" style="grid-column:1/-1;">
+                <label>Política de trocas</label>
+                <textarea id="cfgPolitica" rows="3" placeholder="Ex: Trocas em até 7 dias após o recebimento..."></textarea>
+              </div>
             </div>
-            <button type="button" class="btn btn-secondary" id="btnOpenCatalogList" style="margin-left:auto;">Detalhar peças</button>
+            <div style="margin-top:10px;display:flex;gap:8px;">
+              <button class="btn btn-primary" id="btnSaveCatalogConfig">Salvar configurações</button>
+              <span id="catalogConfigSavedMsg" style="display:none;color:#2e7d32;font-size:13px;align-self:center;">Salvo!</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Taxas da maquininha -->
+        <div class="card" id="cardFeesCard">
+          <div class="card-title">
+            <span id="cardFeesTitle" class="collapsible-label catalog-config-title">Taxas da maquininha (cartão)</span>
+            <button type="button" class="chev-toggle-btn" id="cardFeesToggleBtn" title="Mostrar/ocultar taxas">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+          <div class="collapsible-hidden" id="cardFeesBody">
+          <div class="page-title-sub" style="margin-bottom:12px;">Usadas para sugerir o preço no cartão e descontar a taxa do lucro. Os valores iniciais de crédito (1x a 12x) são as taxas da InfinitePay informadas por você (Mastercard, Visa, Elo e Amex). O débito (2,29%) não veio na tabela, então confira e ajuste. Se as taxas mudarem, edite aqui. Ficam salvas neste aparelho.</div>
+          <div id="cardFeesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;"></div>
+          <div class="f-field" style="margin-top:12px;max-width:280px;">
+            <label>Parcelas mais usadas nas suas vendas</label>
+            <select id="cardFeeDefaultInst"></select>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+            <button class="btn btn-primary" id="btnSaveCardFees">Salvar taxas</button>
+            <button class="btn btn-secondary" id="btnResetCardFees">Restaurar padrão</button>
+          </div>
+          </div>
+        </div>
+
+        <!-- Backup dos dados -->
+        <div class="card" id="backupCard">
+          <div class="card-title">
+            <span class="collapsible-label catalog-config-title">Backup dos dados</span>
+          </div>
+          <div class="page-title-sub" style="margin-bottom:12px;">Baixe uma cópia de vendas, catálogo e promoções. Guarde o arquivo em um lugar seguro (Drive, e-mail).</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <button class="btn btn-primary" id="btnBackupDownload">Baixar backup agora</button>
+            <button class="btn btn-secondary" id="btnBackupRestore">Restaurar de um arquivo</button>
+            <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none;">
+          </div>
+          <div style="font-size:12.5px;color:var(--muted);margin-top:8px;">Restaurar só adiciona o que estiver faltando; nunca apaga nem sobrescreve o que já existe.</div>
+          <div id="backupSnapshotList" style="margin-top:12px;display:flex;flex-direction:column;gap:6px;font-size:13px;"></div>
+        </div>
+
+        <!-- Manutenção: migração de fotos pro Storage -->
+        <div class="card" id="maintenanceCard">
+          <div class="card-title">
+            <span id="maintenanceTitle" class="collapsible-label catalog-config-title"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" width="17" height="17"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>Manutenção — velocidade do catálogo</span>
+            <button type="button" class="chev-toggle-btn" id="maintenanceToggleBtn" title="Mostrar/ocultar">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+          </div>
+          <div class="collapsible-hidden" id="maintenanceBody">
+            <div class="page-title-sub" style="margin-bottom:14px;">Peças cadastradas antes dessa atualização ainda têm as fotos "embutidas" no catálogo, o que deixa a abertura lenta pro cliente. Essa ferramenta manda essas fotos pra um serviço de hospedagem de imagens gratuito (fora do catálogo) — depois disso, o catálogo abre bem mais rápido. Pode rodar mais de uma vez sem problema; só mexe no que ainda estiver pendente.</div>
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+              <button class="btn btn-primary" id="btnMigratePhotos">Migrar fotos existentes</button>
+              <span id="migrateStatusMsg" style="font-size:13px;color:var(--ink-soft);"></span>
+            </div>
           </div>
         </div>
 
@@ -6274,6 +6273,7 @@
     function setOpen(open){
       bodyEl.classList.toggle('collapsible-hidden', !open);
       toggleBtn.classList.toggle('open', open);
+      toggleBtn.setAttribute('aria-expanded', String(open));
     }
     toggleBtn.addEventListener('click', ()=> setOpen(bodyEl.classList.contains('collapsible-hidden')));
     if(titleEl){
@@ -6289,8 +6289,7 @@
   );
   const openCatalogForm = setupCollapsible(
     document.getElementById('catalogFormToggleBtn'),
-    document.getElementById('catalogForm'),
-    document.getElementById('catFormTitle')
+    document.getElementById('catalogForm')
   );
   const openCatalogConfig = setupCollapsible(
     document.getElementById('catalogConfigToggleBtn'),
@@ -8611,7 +8610,7 @@
      o dado fica salvo no Firebase, mas fica "invisível" no catálogo até
      as duas partes serem atualizadas.
      =================================================================== */
-  const KNOWN_CATALOG_FIELDS = ['id','name','color','colorHex','category','gender','subcategory','jeans','featured','cost','price','priceCard','promo','promoOriginal','sizes','size','qty','photo','photos','createdAt','ref','groupId'];
+  const KNOWN_CATALOG_FIELDS = ['id','name','color','colorHex','category','gender','subcategory','jeans','featured','cost','price','priceCard','promo','promoOriginal','promoBanner','promoCampaignId','sizes','size','qty','photo','photos','createdAt','ref','groupId'];
 
   /* ==== Upload de fotos pro Cloudinary ====
      As fotos deixam de ir embutidas (base64) direto no banco/catálogo e
@@ -9206,6 +9205,7 @@ function guessColorHex(name){
         c.price = c.promoOriginal != null ? c.promoOriginal : c.price;
         c.promo = false;
         c.promoOriginal = null;
+        delete c.promoBanner;
         c.promoCampaignId = null;
       }
     });
