@@ -3675,11 +3675,6 @@
         F('script','Destaque manuscrito','Promoção','script',150,2),
         F('big','Desconto','{desc}','serif',100,1),
         F('sub','Frase de apoio','{apoio}','sans',38,3)]},
-      {id:'promo-de-por', name:'Promoção · De / Por', engine:'feature', max:3, fields:[
-        F('kicker','Chamada','OFERTA ESPECIAL','caps',26,1),
-        F('title','Nome da peça','{nome}','serif',68,2),
-        F('originalPrice','Preço anterior','{de}','sans',36,1),
-        F('price','Preço promocional','{preco}','serif',84,1)]},
       {id:'colecao', name:'Nova coleção', engine:'colecao', max:3, fields:[
         F('title','Título','Nova coleção','serif',84,1),
         F('script','Destaque manuscrito','chegou!','script',130,1),
@@ -3796,12 +3791,33 @@
         F('kicker','Chamada','BOA SEMANA','caps',28,1),
         F('script','Destaque manuscrito','Boa semana!','script',180,2),
         F('sub','Frase de apoio','Que seja leve, elegante e cheia de estilo.','sans',42,3)]},
-      {id:'dicas', name:'Dicas de estilo', engine:'varal', max:MAX_PHOTOS, mid:['title','script','~','tip1','tip2','tip3'], fields:[
+      {id:'dicas', name:'Dicas de estilo', label:'Geral', dicas:true, engine:'varal', max:MAX_PHOTOS, mid:['title','script','~','tip1','tip2','tip3'], fields:[
         F('title','Título','Dicas de estilo','serif',64,2),
         F('script','Destaque manuscrito','para você','script',110,1),
         F('tip1','Dica 1','1. Invista em peças atemporais','sans',34,3),
         F('tip2','Dica 2','2. Aposte nos tons neutros','sans',34,3),
         F('tip3','Dica 3','3. Os acessórios fazem a diferença','sans',34,3)]},
+      /* ----- dicas de estilo · subcategoria Natal (mesma base da arte original + ocasião) ----- */
+      {id:'dicas-natal', name:'Dicas de estilo · Natal', label:'Natal', dicas:true, engine:'varal', max:MAX_PHOTOS, accent:'#8b453c',
+        topCount:3, bottomFrom:4, photoFrac:[.275,.69],
+        mid:['title','script','occasion:accent','~','tip1','tip2','tip3','close'], fields:[
+        F('title','Título','Dicas de estilo','serif',64,2),
+        F('script','Destaque manuscrito','para você','script',110,1),
+        F('occasion','Ocasião','Ocasião: Natal','caps',28,1),
+        F('tip1','Dica 1','1. Saia do básico e experimente novas combinações.','sans',32,3),
+        F('tip2','Dica 2','2. Traga um toque de cor para sua produção, vermelho, verde e tons neutros são apostas certeiras.','sans',32,3),
+        F('tip3','Dica 3','3. Aposte em acessórios para finalizar com personalidade.','sans',32,3),
+        F('close','Frase final','Neste Natal, seu estilo também merece ser celebrado!','allura',46,2)]},
+      {id:'dicas-ano', name:'Dicas de estilo · Ano Novo', label:'Ano Novo', dicas:true, engine:'varal', max:MAX_PHOTOS, accent:'#9a7138',
+        topCount:3, bottomFrom:4, photoFrac:[.275,.69],
+        mid:['title','script','occasion:accent','~','tip1','tip2','tip3','close'], fields:[
+        F('title','Título','Dicas de estilo','serif',64,2),
+        F('script','Destaque manuscrito','para você','script',110,1),
+        F('occasion','Ocasião','Ocasião: Ano Novo','caps',28,1),
+        F('tip1','Dica 1','1. Ouse nos brilhos e nas texturas! Aposte em tons claros, amanteigados ou cores vibrantes.','sans',32,3),
+        F('tip2','Dica 2','2. Combine peças clássicas com tendências atuais.','sans',32,3),
+        F('tip3','Dica 3','3. Escolha um look que seja a sua cara!','sans',32,3),
+        F('close','Frase final','Entre no novo ano sendo sua melhor versão! ❤️','allura',46,2)]},
       {id:'contato', name:'Fale com a gente', engine:'split', max:2, side:'right', mid:['title','script','~','sub','wpp','insta'], fields:[
         F('title','Título','Fale com a gente','serif',66,2),
         F('script','Destaque manuscrito','sempre por perto','script',110,2),
@@ -3820,6 +3836,8 @@
       natal_foto:'🎄 Feliz Natal! Que seu dia seja cheio de luz, estilo e momentos especiais.\n\n#feliznatal #natal '+TAGS,
       natal_frase:'🎄 Que o Natal renove a esperança e aqueça o coração de todos nós.\n\n#feliznatal '+TAGS,
       natal_prazo:'📦 Atenção ao prazo de Natal! Faça seu pedido até a data indicada para receber a tempo da ceia.\n\nTire dúvidas pelo WhatsApp.\n\n#natal #presentedenatal '+TAGS,
+      'dicas-natal':'🎄 Dicas de estilo para o Natal!\n\n1. Saia do básico e experimente novas combinações.\n2. Traga um toque de cor para sua produção: vermelho, verde e tons neutros são apostas certeiras.\n3. Aposte em acessórios para finalizar com personalidade.\n\nNeste Natal, seu estilo também merece ser celebrado! ✨\n\n#dicasdeestilo #natal #lookdenatal '+TAGS,
+      'dicas-ano':'🥂 Dicas de estilo para o Ano Novo!\n\n1. Ouse nos brilhos e nas texturas! Aposte em tons claros, amanteigados ou cores vibrantes.\n2. Combine peças clássicas com tendências atuais.\n3. Escolha um look que seja a sua cara!\n\nEntre no novo ano sendo sua melhor versão! ❤️\n\n#dicasdeestilo #anonovo #lookdereveillon '+TAGS,
       natal:'🎄 Looks de Natal selecionados para a ceia em família.\n\n#natal #lookdenatal '+TAGS,
       promo_fimano:'🎁 Ofertas de fim de ano na Trama Store! Presentes e looks para fechar o ano com estilo.\n\nAproveite enquanto durar o estoque.\n\n#promocao #fimdeano '+TAGS,
       ano_feliz:'🥂 Feliz Ano Novo! Que a virada traga novos começos, conquistas e muito estilo.\n\n#feliznovo #anonovo '+TAGS,
@@ -3841,10 +3859,10 @@
     const nthWeekday=(y,m,wd,n)=>{const f=new Date(y,m,1,12);return new Date(y,m,1+(wd-f.getDay()+7)%7+(n-1)*7,12);};
     const OCCASIONS = [
       {id:'natal',name:'Natal',date:y=>new Date(y,11,24,12),before:6,after:1,base:'vinho',lead:'natal',
-        tpls:['natal_feliz','natal_festas','natal_foto','natal_frase','natal_prazo','natal','promo_fimano'],
+        tpls:['natal_feliz','natal_festas','natal_foto','natal_frase','natal_prazo','natal','dicas-natal','promo_fimano'],
         auto:['natal_prazo','natal_feliz','natal_festas','natal_frase']},
       {id:'ano',name:'Ano Novo',date:y=>new Date(y,11,31,12),before:5,after:1,base:'champanhe',lead:'ano_novo',
-        tpls:['ano_feliz','ano_ano','ano_foto','ano_gratidao','ano_frase','ano_contagem','ano_novo','promo_fimano'],
+        tpls:['ano_feliz','ano_ano','ano_foto','ano_gratidao','ano_frase','ano_contagem','ano_novo','dicas-ano','promo_fimano'],
         auto:['ano_contagem','ano_gratidao','ano_feliz','ano_ano','ano_frase']},
       {id:'mulher',name:'Dia da Mulher',date:y=>new Date(y,2,8,12),before:2,after:0,base:'rose',tpls:['dia_mulher'],auto:['dia_mulher']},
       {id:'maes',name:'Dia das Mães',date:y=>nthWeekday(y,4,0,2),before:7,after:0,base:'rose',tpls:['dia_maes'],auto:['dia_maes']},
@@ -4139,24 +4157,18 @@
     function makeP(c,W,H,d,R,mode){
       const th=BASES[d.base]||BASES.nude, tpl=TPL[d.tpl]||TEMPLATES[0], story=d.format==='story';
       const tok=R.tok||{};
-      const whatsapp=d.link==='whatsapp';
       const P={c,W,H,d,R,th,tpl,mode,story,
         slotTransform:c.getTransform().inverse(),freePhotos:new Map(),fixedPhotos:new Set(),
         vertical:H>W*1.5,
         safeTop:story?120:0,
-        safeBottom:whatsapp?whatsappReserve(d,W,story):story?(d.link!=='none'&&(!d.linkPosition||d.linkPosition==='bottom')?520:120):(d.link!=='none'?170:0),
+        safeBottom:story?(d.link!=='none'&&(!d.linkPosition||d.linkPosition==='bottom')?520:120):(d.link!=='none'?170:0),
         n:Math.max(1,Math.min(d.photos.length,tpl.max)),
         hits:[],photoHits:[],active:R.active||null,
         text(k){
           const f=tpl.fields.find(x=>x.k===k);if(!f) return '';
           if(f.needs && !d.opts[f.needs]) return '';
           const v=d.texts[k];
-          const value=v!==undefined?v:String(f.d).replace(/\{(\w+)\}/g,(m,t)=>tok[t]||'');
-          if(tpl.id==='promo-de-por'&&String(value).trim()){
-            if(k==='originalPrice')return 'De '+String(value).replace(/^De\s+/i,'');
-            if(k==='price')return 'Por '+String(value).replace(/^Por\s+/i,'');
-          }
-          return value;
+          return v!==undefined ? v : String(f.d).replace(/\{(\w+)\}/g,(m,t)=>tok[t]||'');
         },
         opt(k){const t=(tpl.toggles||[]).find(x=>x.k===k);return d.opts[k]!==undefined?d.opts[k]:(t?t.d:false);},
         field(k){
@@ -4331,7 +4343,6 @@
     function measure(P,it,w,k){
       const c=P.c;
       if(it.t==='text'){
-        if(!it.f)return null;
         const v=P.text(it.f.k);if(!String(v).trim()) return null;
         const L=layoutText(P,it.f,v,w,k);
         return {h:L.h,draw:(cx,top)=>drawTextBlock(P,it.f,L,cx,top,colorOf(P,it.c),{maxW:w})};
@@ -4394,7 +4405,7 @@
     }
     function midItems(P){
       const spec=(P.tpl.mid||['title','script','~','sub']).filter(sp=>sp==='~'||P.field(sp.split(':')[0]));
-      const gbs={script:4,sub:22,big:10};
+      const gbs={script:4,sub:22,big:10,close:26,occasion:18};
       return spec.map((sp,i)=>{
         if(sp==='~') return {t:'swash',w:240,gb:14};
         const [k,col]=sp.split(':');
@@ -4423,12 +4434,14 @@
       const {c,W,H}=P;
       const individual=!!P.tpl.styleId,recommendation=P.tpl.recommendation;
       const frame=recommendation?RECOMMENDATION_FRAMES[P.tpl.styleId]:null;
+      const ropeColor=P.th.dark?'rgba(244,230,206,.75)':P.th.accent;
+      if(P.tpl.accent&&!P.th.dark)P.th={...P.th,accent:P.tpl.accent};
       const items=midItems(P);
       let photoTop,photoBottom;
       if(recommendation){
         const linked=P.d.link!=='none',bottomLink=(P.d.linkPosition||'bottom')==='bottom';
         const top=W*(P.story?.064:.022);
-        const reserved=P.d.link==='whatsapp'?P.safeBottom:linked?(!P.story?W*.112:bottomLink?W*.194:W*.044):W*(P.story?.044:.023);
+        const reserved=linked?(!P.story?W*.112:bottomLink?W*.194:W*.044):W*(P.story?.044:.023);
         const bottom=H-reserved;
         const title=flow(P,items.slice(0,1),W*.72,1);
         const brand=flow(P,[{t:'logo',w:100}],W*.16,1);
@@ -4449,10 +4462,12 @@
         if(linked&&(!P.story||bottomLink))P.compactLinkTop=bottom;
       }else{
         const top=P.safeTop+W*.045,bottom=H-P.safeBottom-W*.035,span=bottom-top;
-        photoTop=top+span*(individual?.17:.24);
-        photoBottom=top+span*(individual?.75:.72);
-        column(P,W/2,W*.86,top,photoTop-W*.016,[],items.slice(0,individual?1:2),[]);
-        column(P,W/2,W*.86,photoBottom+W*.016,bottom,[],items.slice(individual?1:3),[{t:'logo',w:individual?165:180}]);
+        const frac=P.tpl.photoFrac||(individual?[.17,.75]:[.24,.72]);
+        const topN=P.tpl.topCount||(individual?1:2),botFrom=P.tpl.bottomFrom??(individual?1:3);
+        photoTop=top+span*frac[0];
+        photoBottom=top+span*frac[1];
+        column(P,W/2,W*.86,top,photoTop-W*.016,[],items.slice(0,topN),[]);
+        column(P,W/2,W*.86,photoBottom+W*.016,bottom,[],items.slice(botFrom),[{t:'logo',w:individual?165:180}]);
       }
 
       const count=P.d.photos.length;
@@ -4487,7 +4502,7 @@
         }
       }
       const line=!recommendation;
-      const rope=P.th.dark?'rgba(244,230,206,.75)':P.th.accent;
+      const rope=ropeColor;
       c.save();
       if(line){
         for(let row=0;row<rows;row++){
@@ -4537,7 +4552,7 @@
     ENGINES.styles = function(P){
       const {c,W,H}=P,styles=selectedStyles(P.d);
       const linked=P.d.link!=='none',bottomLink=(P.d.linkPosition||'bottom')==='bottom';
-      const reserved=P.d.link==='whatsapp'?P.safeBottom:!linked?W*(P.story?.04:.018):
+      const reserved=!linked?W*(P.story?.04:.018):
         !P.story?W*.112:bottomLink?W*.194:W*.04;
       const top=W*(P.story?.053:.013),bottom=H-reserved;
       const height=bottom-top,margin=W*.028,gap=W*.015;
@@ -4822,7 +4837,7 @@
       const {c,W,H,th}=P;
       const w=W-150;let k=1,F;
       const items=[{t:'text',f:P.field('kicker'),c:'accent'},{t:'text',f:P.field('title'),c:'ink',gb:14},
-        {t:'text',f:P.field('sub'),c:'soft',gb:8},{t:'text',f:P.field('originalPrice'),c:'soft',gb:6},{t:'text',f:P.field('price'),c:P.tpl.id==='promo-de-por'?'accent':'ink',gb:18},{t:'text',f:P.field('cta'),c:'soft',gb:20}];
+        {t:'text',f:P.field('sub'),c:'soft',gb:8},{t:'text',f:P.field('price'),c:'ink',gb:18},{t:'text',f:P.field('cta'),c:'soft',gb:20}];
       const chip=54,botPad=Math.max(38,P.safeBottom);
       for(;;){F=flow(P,items,w,k);if(F.h+chip+14+botPad<=H*.5||k<=.55)break;k-=.05;}
       const panelH=Math.round(F.h+chip+16+botPad),py=H-panelH;
@@ -5077,42 +5092,10 @@
     }
     const linkMsg=d=>d.linkMsg!==undefined?d.linkMsg:linkDefaults(d).msg;
     const linkUrl=d=>d.linkUrl!==undefined?d.linkUrl:linkDefaults(d).url;
-    function whatsappReserve(d,W,story){
-      if(story&&(d.linkPosition||'bottom')!=='bottom')return W*.04;
-      return W*(String(linkMsg(d)).trim()?(story?.124:.105):.08);
-    }
-    function drawWhatsapp(P,msg,url,fitSerif){
-      const {c,W,H,th}=P,pos=P.d.linkPosition||'bottom';
-      const w=W*.52,h=W*.052,title=msg?W*.032:0,total=h+title;
-      const baseY=P.story&&pos==='top'?H*.14:P.story&&pos==='middle'?(H-total)/2:H-total-W*.016;
-      const x=clamp((W-w)/2+(P.d.linkOffset?.x||0)*W,W*.016,W-w-W*.016);
-      const y=clamp(baseY+(P.d.linkOffset?.y||0)*H,W*.016,H-total-W*.016);
-      const box={x,y:y+title,w,h};
-      P.linkHit={x,y,w,h:total};
-      c.save();
-      c.textAlign='center';c.textBaseline='middle';
-      rr(c,x,y,w,total,W*.018);
-      c.fillStyle=th.c1;c.fill();
-      if(msg){
-        c.fillStyle=th.ink;c.font=FONT.serif(fitSerif(msg,30,w-24));
-        c.fillText(msg,x+w/2,y+title*.56,w-24);
-      }
-      if(P.story&&P.mode==='edit'){
-        rr(c,box.x+3,box.y+2,box.w-6,box.h-5,W*.014);
-        c.strokeStyle=th.accent;c.lineWidth=2;c.setLineDash([9,6]);c.stroke();
-        c.fillStyle=th.soft;c.font=FONT.sans(22);
-        c.fillText('Espaço para adesivo de link',x+w/2,box.y+h/2,w-24);
-      }else if(!P.story&&url){
-        c.fillStyle=th.soft;c.font=FONT.sans(22);
-        c.fillText(url.replace(/^https?:\/\//,'').replace(/\/$/,''),x+w/2,box.y+h/2,w-24);
-      }
-      c.restore();
-    }
     function drawLinkSpace(P){
       if(P.d.link==='none') return;
       const {c,W,H,th}=P,msg=String(linkMsg(P.d)).trim(),url=String(linkUrl(P.d)).trim();
       const fitSerif=(text,max,maxW)=>{let s=max;for(;s>20;s-=2){c.font=FONT.serif(s);if(c.measureText(text).width<=maxW)break;}return s;};
-      if(P.d.link==='whatsapp'){drawWhatsapp(P,msg,url,fitSerif);return;}
       if(P.compactLinkTop!=null){
         const top=P.compactLinkTop,calloutY=top+W*.034;
         c.save();c.textAlign='center';c.textBaseline='middle';
@@ -5573,12 +5556,14 @@
     function modelChoices(view,p){
       if(view==='individual')return TEMPLATES.filter(t=>t.styleId&&!t.recommendation);
       if(view==='recommendations')return TEMPLATES.filter(t=>t.recommendation);
+      if(view==='dicas')return TEMPLATES.filter(t=>t.dicas).map(t=>({...t,name:t.label||t.name}));
       if(view==='styles')return [
         {id:'estilos',name:'Todos juntos'},
         {id:TPL[p.tpl]?.styleId&&!TPL[p.tpl]?.recommendation?p.tpl:'estilos-classico',name:'Estilo individual',view:'individual'}
       ];
       return TEMPLATES.flatMap(t=>{
         if(t.id==='estilos')return [{...t,view:'styles'}];
+        if(t.dicas)return t.id==='dicas'?[{...t,name:'Dicas de estilo',view:'dicas'}]:[];
         if(t.id==='indicacoes-classico')return [{id:TPL[p.tpl]?.recommendation?p.tpl:t.id,name:'Indicações',view:'recommendations'}];
         return t.styleId?[]:[t];
       });
@@ -5587,14 +5572,14 @@
       const p=cur();
       if(!p||p.postedImage)return;
       modelView=view;
-      $('plModelTitle').textContent=view==='all'?'Escolher modelo':view==='styles'?'ESTILOS':view==='recommendations'?'Indicações':'Escolher estilo individual';
+      $('plModelTitle').textContent=view==='all'?'Escolher modelo':view==='styles'?'ESTILOS':view==='recommendations'?'Indicações':view==='dicas'?'Dicas de estilo':'Escolher estilo individual';
       $('plModelsBack').hidden=view==='all';
       const version=++modelPreviewVersion;
       const status=$('plModelsStatus'),format=FORMATS[p.format]||FORMATS.square;
       const width=180,scale=width/format.w;
       const cards=modelChoices(view,p).map(t=>{
         const preview=el('canvas',{width,height:Math.round(format.h*scale),'aria-hidden':'true'});
-        const button=el('button',{type:'button',class:'pl-model-card','aria-haspopup':t.view?'true':null,'aria-pressed':String(p.tpl===t.id||((t.view==='styles'||t.view==='individual')&&!!TPL[p.tpl]?.styleId&&!TPL[p.tpl]?.recommendation)||(t.view==='recommendations'&&!!TPL[p.tpl]?.recommendation)),
+        const button=el('button',{type:'button',class:'pl-model-card','aria-haspopup':t.view?'true':null,'aria-pressed':String(p.tpl===t.id||((t.view==='styles'||t.view==='individual')&&!!TPL[p.tpl]?.styleId&&!TPL[p.tpl]?.recommendation)||(t.view==='recommendations'&&!!TPL[p.tpl]?.recommendation)||(t.view==='dicas'&&!!TPL[p.tpl]?.dicas)),
           onclick:()=>{if(t.view)openModelView(t.view);else applyModel(p,t.id);}},preview,el('span',{text:t.name}));
         return {tpl:t.id,preview,button};
       });
@@ -6551,22 +6536,11 @@
       const pt=canvasPoint(e),box=lastP.linkBox;
       if(box&&pt.x>=box.x&&pt.x<=box.x+box.w&&pt.y>=box.y&&pt.y<=box.y+box.h) return;
       const contains=h=>pt.x>=h.x&&pt.x<=h.x+h.w&&pt.y>=h.y&&pt.y<=h.y+h.h;
-      const canDrag=ui.plMove.checked||e.pointerType!=='touch';
-      if(lastP.linkHit&&contains(lastP.linkHit)){
-        if(canDrag){
-          const hit=lastP.linkHit;
-          const baseY=(p.linkPosition==='top'&&lastP.story)?canvas.height*.14:
-            (p.linkPosition==='middle'&&lastP.story)?(canvas.height-hit.h)/2:canvas.height-hit.h-canvas.width*.016;
-          gesture={id:e.pointerId,post:p,pt,moved:false,canDrag,kind:'link',
-            orig:p.linkOffset,hit,baseY};
-          canvas.setPointerCapture(e.pointerId);e.preventDefault();
-        }
-        return;
-      }
       const photoHit=[...lastP.photoHits].reverse().find(contains);
       const th=photoHit?.raised?null:[...lastP.hits].reverse().find(contains);
       const ph=th?null:photoHit;
       if(!th&&!ph) {if(activeKey){activeKey=null;paintNow();}return;}
+      const canDrag=ui.plMove.checked||e.pointerType!=='touch';
       gesture={id:e.pointerId,post:p,pt,moved:false,canDrag,
         kind:th?'text':'photo',key:th?.key,hit:ph||null,orig:th?{x:th.ox/canvas.width,y:th.oy/canvas.height}:{...(p.photos[ph.i]||{})}};
       if(th){activeKey=th.key;paintNow();}
@@ -6579,11 +6553,7 @@
       if(gesture.post!==p) return;
       if(!gesture.moved && Math.hypot(dx,dy)<6*pt.s) return;
       gesture.moved=true;
-      if(gesture.kind==='link'){
-        const {hit,baseY}=gesture,W=canvas.width,H=canvas.height,margin=W*.016;
-        p.linkOffset={x:(clamp(hit.x+dx,margin,W-hit.w-margin)-(W-hit.w)/2)/W,
-          y:(clamp(hit.y+dy,margin,H-hit.h-margin)-baseY)/H};
-      }else if(gesture.kind==='text'){p.offsets[gesture.key]={x:gesture.orig.x+dx/canvas.width,y:gesture.orig.y+dy/canvas.height};}
+      if(gesture.kind==='text'){p.offsets[gesture.key]={x:gesture.orig.x+dx/canvas.width,y:gesture.orig.y+dy/canvas.height};}
       else{
         const ref=p.photos[gesture.hit.i],h=gesture.hit;if(!ref) return;
         if(!h.has)return;
@@ -6598,8 +6568,7 @@
       if(g.moved){
         const p=g.post;
         if(p!==cur()) return;
-        if(g.kind==='link') rememberMove(p,()=>{p.linkOffset=g.orig;});
-        else if(g.kind==='text') rememberMove(p,()=>{p.offsets[g.key]=g.orig;});
+        if(g.kind==='text') rememberMove(p,()=>{p.offsets[g.key]=g.orig;});
         else{
           const ref=p.photos[g.hit.i];
           if(ref) rememberMove(p,()=>{
@@ -6791,7 +6760,7 @@
         ref.fx=.5;ref.fy=.35;delete ref.zoom;delete ref.shape;
         delete ref.hangX;delete ref.hangY;delete ref.hangScale;
       });
-      p.linkPosition='bottom';delete p.linkOffset;ui.plLinkPosition.value='bottom';updatePhotoControls(p);
+      p.linkPosition='bottom';ui.plLinkPosition.value='bottom';updatePhotoControls(p);
       activeKey=null;undoMove=null;updateUndo(p);
       persist();paintNow();later('post-thumb',saveThumb,400);
       showToast('Posições padrão restauradas.');
@@ -6881,7 +6850,7 @@
       ui.plLinkPositionWrap.hidden=p.format!=='story'||p.link==='none';
       syncLinkBox(p);saveComposition();
     });
-    ui.plLinkPosition.addEventListener('change',()=>{const p=cur();if(p){p.linkPosition=ui.plLinkPosition.value;delete p.linkOffset;saveComposition();}});
+    ui.plLinkPosition.addEventListener('change',()=>{const p=cur();if(p){p.linkPosition=ui.plLinkPosition.value;saveComposition();}});
     ui.plLinkMsg.addEventListener('input',()=>{const p=cur();if(p){p.linkMsg=ui.plLinkMsg.value;persist();paintNow();later('post-thumb',saveThumb,600);}});
     ui.plLinkUrl.addEventListener('input',()=>{const p=cur();if(p){p.linkUrl=ui.plLinkUrl.value;persist();paintNow();later('post-thumb',saveThumb,600);}});
     ui.plCopyLink.addEventListener('click',async()=>{
