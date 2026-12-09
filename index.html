@@ -3675,6 +3675,11 @@
         F('script','Destaque manuscrito','Promoção','script',150,2),
         F('big','Desconto','{desc}','serif',100,1),
         F('sub','Frase de apoio','{apoio}','sans',38,3)]},
+      {id:'promo-de-por', name:'Promoção · De / Por', engine:'feature', max:3, fields:[
+        F('kicker','Chamada','OFERTA ESPECIAL','caps',26,1),
+        F('title','Nome da peça','{nome}','serif',68,2),
+        F('originalPrice','Preço anterior','{de}','sans',36,1),
+        F('price','Preço promocional','{preco}','serif',84,1)]},
       {id:'colecao', name:'Nova coleção', engine:'colecao', max:3, fields:[
         F('title','Título','Nova coleção','serif',84,1),
         F('script','Destaque manuscrito','chegou!','script',130,1),
@@ -4134,18 +4139,24 @@
     function makeP(c,W,H,d,R,mode){
       const th=BASES[d.base]||BASES.nude, tpl=TPL[d.tpl]||TEMPLATES[0], story=d.format==='story';
       const tok=R.tok||{};
+      const whatsapp=d.link==='whatsapp';
       const P={c,W,H,d,R,th,tpl,mode,story,
         slotTransform:c.getTransform().inverse(),freePhotos:new Map(),fixedPhotos:new Set(),
         vertical:H>W*1.5,
         safeTop:story?120:0,
-        safeBottom:story?(d.link!=='none'&&(!d.linkPosition||d.linkPosition==='bottom')?520:120):(d.link!=='none'?170:0),
+        safeBottom:whatsapp?whatsappReserve(d,W,story):story?(d.link!=='none'&&(!d.linkPosition||d.linkPosition==='bottom')?520:120):(d.link!=='none'?170:0),
         n:Math.max(1,Math.min(d.photos.length,tpl.max)),
         hits:[],photoHits:[],active:R.active||null,
         text(k){
           const f=tpl.fields.find(x=>x.k===k);if(!f) return '';
           if(f.needs && !d.opts[f.needs]) return '';
           const v=d.texts[k];
-          return v!==undefined ? v : String(f.d).replace(/\{(\w+)\}/g,(m,t)=>tok[t]||'');
+          const value=v!==undefined?v:String(f.d).replace(/\{(\w+)\}/g,(m,t)=>tok[t]||'');
+          if(tpl.id==='promo-de-por'&&String(value).trim()){
+            if(k==='originalPrice')return 'De '+String(value).replace(/^De\s+/i,'');
+            if(k==='price')return 'Por '+String(value).replace(/^Por\s+/i,'');
+          }
+          return value;
         },
         opt(k){const t=(tpl.toggles||[]).find(x=>x.k===k);return d.opts[k]!==undefined?d.opts[k]:(t?t.d:false);},
         field(k){
@@ -4320,6 +4331,7 @@
     function measure(P,it,w,k){
       const c=P.c;
       if(it.t==='text'){
+        if(!it.f)return null;
         const v=P.text(it.f.k);if(!String(v).trim()) return null;
         const L=layoutText(P,it.f,v,w,k);
         return {h:L.h,draw:(cx,top)=>drawTextBlock(P,it.f,L,cx,top,colorOf(P,it.c),{maxW:w})};
@@ -4416,7 +4428,7 @@
       if(recommendation){
         const linked=P.d.link!=='none',bottomLink=(P.d.linkPosition||'bottom')==='bottom';
         const top=W*(P.story?.064:.022);
-        const reserved=linked?(!P.story?W*.112:bottomLink?W*.194:W*.044):W*(P.story?.044:.023);
+        const reserved=P.d.link==='whatsapp'?P.safeBottom:linked?(!P.story?W*.112:bottomLink?W*.194:W*.044):W*(P.story?.044:.023);
         const bottom=H-reserved;
         const title=flow(P,items.slice(0,1),W*.72,1);
         const brand=flow(P,[{t:'logo',w:100}],W*.16,1);
@@ -4525,7 +4537,7 @@
     ENGINES.styles = function(P){
       const {c,W,H}=P,styles=selectedStyles(P.d);
       const linked=P.d.link!=='none',bottomLink=(P.d.linkPosition||'bottom')==='bottom';
-      const reserved=!linked?W*(P.story?.04:.018):
+      const reserved=P.d.link==='whatsapp'?P.safeBottom:!linked?W*(P.story?.04:.018):
         !P.story?W*.112:bottomLink?W*.194:W*.04;
       const top=W*(P.story?.053:.013),bottom=H-reserved;
       const height=bottom-top,margin=W*.028,gap=W*.015;
@@ -4810,7 +4822,7 @@
       const {c,W,H,th}=P;
       const w=W-150;let k=1,F;
       const items=[{t:'text',f:P.field('kicker'),c:'accent'},{t:'text',f:P.field('title'),c:'ink',gb:14},
-        {t:'text',f:P.field('sub'),c:'soft',gb:8},{t:'text',f:P.field('price'),c:'ink',gb:18},{t:'text',f:P.field('cta'),c:'soft',gb:20}];
+        {t:'text',f:P.field('sub'),c:'soft',gb:8},{t:'text',f:P.field('originalPrice'),c:'soft',gb:6},{t:'text',f:P.field('price'),c:P.tpl.id==='promo-de-por'?'accent':'ink',gb:18},{t:'text',f:P.field('cta'),c:'soft',gb:20}];
       const chip=54,botPad=Math.max(38,P.safeBottom);
       for(;;){F=flow(P,items,w,k);if(F.h+chip+14+botPad<=H*.5||k<=.55)break;k-=.05;}
       const panelH=Math.round(F.h+chip+16+botPad),py=H-panelH;
@@ -5065,10 +5077,42 @@
     }
     const linkMsg=d=>d.linkMsg!==undefined?d.linkMsg:linkDefaults(d).msg;
     const linkUrl=d=>d.linkUrl!==undefined?d.linkUrl:linkDefaults(d).url;
+    function whatsappReserve(d,W,story){
+      if(story&&(d.linkPosition||'bottom')!=='bottom')return W*.04;
+      return W*(String(linkMsg(d)).trim()?(story?.124:.105):.08);
+    }
+    function drawWhatsapp(P,msg,url,fitSerif){
+      const {c,W,H,th}=P,pos=P.d.linkPosition||'bottom';
+      const w=W*.52,h=W*.052,title=msg?W*.032:0,total=h+title;
+      const baseY=P.story&&pos==='top'?H*.14:P.story&&pos==='middle'?(H-total)/2:H-total-W*.016;
+      const x=clamp((W-w)/2+(P.d.linkOffset?.x||0)*W,W*.016,W-w-W*.016);
+      const y=clamp(baseY+(P.d.linkOffset?.y||0)*H,W*.016,H-total-W*.016);
+      const box={x,y:y+title,w,h};
+      P.linkHit={x,y,w,h:total};
+      c.save();
+      c.textAlign='center';c.textBaseline='middle';
+      rr(c,x,y,w,total,W*.018);
+      c.fillStyle=th.c1;c.fill();
+      if(msg){
+        c.fillStyle=th.ink;c.font=FONT.serif(fitSerif(msg,30,w-24));
+        c.fillText(msg,x+w/2,y+title*.56,w-24);
+      }
+      if(P.story&&P.mode==='edit'){
+        rr(c,box.x+3,box.y+2,box.w-6,box.h-5,W*.014);
+        c.strokeStyle=th.accent;c.lineWidth=2;c.setLineDash([9,6]);c.stroke();
+        c.fillStyle=th.soft;c.font=FONT.sans(22);
+        c.fillText('Espaço para adesivo de link',x+w/2,box.y+h/2,w-24);
+      }else if(!P.story&&url){
+        c.fillStyle=th.soft;c.font=FONT.sans(22);
+        c.fillText(url.replace(/^https?:\/\//,'').replace(/\/$/,''),x+w/2,box.y+h/2,w-24);
+      }
+      c.restore();
+    }
     function drawLinkSpace(P){
       if(P.d.link==='none') return;
       const {c,W,H,th}=P,msg=String(linkMsg(P.d)).trim(),url=String(linkUrl(P.d)).trim();
       const fitSerif=(text,max,maxW)=>{let s=max;for(;s>20;s-=2){c.font=FONT.serif(s);if(c.measureText(text).width<=maxW)break;}return s;};
+      if(P.d.link==='whatsapp'){drawWhatsapp(P,msg,url,fitSerif);return;}
       if(P.compactLinkTop!=null){
         const top=P.compactLinkTop,calloutY=top+W*.034;
         c.save();c.textAlign='center';c.textBaseline='middle';
@@ -6507,11 +6551,22 @@
       const pt=canvasPoint(e),box=lastP.linkBox;
       if(box&&pt.x>=box.x&&pt.x<=box.x+box.w&&pt.y>=box.y&&pt.y<=box.y+box.h) return;
       const contains=h=>pt.x>=h.x&&pt.x<=h.x+h.w&&pt.y>=h.y&&pt.y<=h.y+h.h;
+      const canDrag=ui.plMove.checked||e.pointerType!=='touch';
+      if(lastP.linkHit&&contains(lastP.linkHit)){
+        if(canDrag){
+          const hit=lastP.linkHit;
+          const baseY=(p.linkPosition==='top'&&lastP.story)?canvas.height*.14:
+            (p.linkPosition==='middle'&&lastP.story)?(canvas.height-hit.h)/2:canvas.height-hit.h-canvas.width*.016;
+          gesture={id:e.pointerId,post:p,pt,moved:false,canDrag,kind:'link',
+            orig:p.linkOffset,hit,baseY};
+          canvas.setPointerCapture(e.pointerId);e.preventDefault();
+        }
+        return;
+      }
       const photoHit=[...lastP.photoHits].reverse().find(contains);
       const th=photoHit?.raised?null:[...lastP.hits].reverse().find(contains);
       const ph=th?null:photoHit;
       if(!th&&!ph) {if(activeKey){activeKey=null;paintNow();}return;}
-      const canDrag=ui.plMove.checked||e.pointerType!=='touch';
       gesture={id:e.pointerId,post:p,pt,moved:false,canDrag,
         kind:th?'text':'photo',key:th?.key,hit:ph||null,orig:th?{x:th.ox/canvas.width,y:th.oy/canvas.height}:{...(p.photos[ph.i]||{})}};
       if(th){activeKey=th.key;paintNow();}
@@ -6524,7 +6579,11 @@
       if(gesture.post!==p) return;
       if(!gesture.moved && Math.hypot(dx,dy)<6*pt.s) return;
       gesture.moved=true;
-      if(gesture.kind==='text'){p.offsets[gesture.key]={x:gesture.orig.x+dx/canvas.width,y:gesture.orig.y+dy/canvas.height};}
+      if(gesture.kind==='link'){
+        const {hit,baseY}=gesture,W=canvas.width,H=canvas.height,margin=W*.016;
+        p.linkOffset={x:(clamp(hit.x+dx,margin,W-hit.w-margin)-(W-hit.w)/2)/W,
+          y:(clamp(hit.y+dy,margin,H-hit.h-margin)-baseY)/H};
+      }else if(gesture.kind==='text'){p.offsets[gesture.key]={x:gesture.orig.x+dx/canvas.width,y:gesture.orig.y+dy/canvas.height};}
       else{
         const ref=p.photos[gesture.hit.i],h=gesture.hit;if(!ref) return;
         if(!h.has)return;
@@ -6539,7 +6598,8 @@
       if(g.moved){
         const p=g.post;
         if(p!==cur()) return;
-        if(g.kind==='text') rememberMove(p,()=>{p.offsets[g.key]=g.orig;});
+        if(g.kind==='link') rememberMove(p,()=>{p.linkOffset=g.orig;});
+        else if(g.kind==='text') rememberMove(p,()=>{p.offsets[g.key]=g.orig;});
         else{
           const ref=p.photos[g.hit.i];
           if(ref) rememberMove(p,()=>{
@@ -6731,7 +6791,7 @@
         ref.fx=.5;ref.fy=.35;delete ref.zoom;delete ref.shape;
         delete ref.hangX;delete ref.hangY;delete ref.hangScale;
       });
-      p.linkPosition='bottom';ui.plLinkPosition.value='bottom';updatePhotoControls(p);
+      p.linkPosition='bottom';delete p.linkOffset;ui.plLinkPosition.value='bottom';updatePhotoControls(p);
       activeKey=null;undoMove=null;updateUndo(p);
       persist();paintNow();later('post-thumb',saveThumb,400);
       showToast('Posições padrão restauradas.');
@@ -6821,7 +6881,7 @@
       ui.plLinkPositionWrap.hidden=p.format!=='story'||p.link==='none';
       syncLinkBox(p);saveComposition();
     });
-    ui.plLinkPosition.addEventListener('change',()=>{const p=cur();if(p){p.linkPosition=ui.plLinkPosition.value;saveComposition();}});
+    ui.plLinkPosition.addEventListener('change',()=>{const p=cur();if(p){p.linkPosition=ui.plLinkPosition.value;delete p.linkOffset;saveComposition();}});
     ui.plLinkMsg.addEventListener('input',()=>{const p=cur();if(p){p.linkMsg=ui.plLinkMsg.value;persist();paintNow();later('post-thumb',saveThumb,600);}});
     ui.plLinkUrl.addEventListener('input',()=>{const p=cur();if(p){p.linkUrl=ui.plLinkUrl.value;persist();paintNow();later('post-thumb',saveThumb,600);}});
     ui.plCopyLink.addEventListener('click',async()=>{
