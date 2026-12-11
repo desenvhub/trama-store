@@ -4411,10 +4411,11 @@
       if(bounds)P.photoHits.push({i,...bounds,has:!!ph,raised:!!o.floating,
         hang:{x:(bounds.x+bounds.w/2)/P.W,y:(bounds.y+bounds.h/2)/(P.fullHeight||P.H)}});
     }
-    function drawFreePhotos(P){
+    function drawFreePhotos(P,templateOnly=false){
       const {W,H}=P;
       const indices=P.d.tpl==='estilos'?plannerPhotoIndices(P.d):P.d.photos.map((_,i)=>i);
       indices.forEach(i=>{
+        if(templateOnly&&i>=P.tpl.max)return;
         const ref=P.d.photos[i];
         if(!P.R.photos[i]||P.fixedPhotos.has(i)||!hasFreePlacement(ref)||P.freePhotos.has(i))return;
         const w=W*.4,h=H*.28;
@@ -4423,6 +4424,7 @@
       });
       const freeOrder=[...P.freePhotos].sort((a,b)=>(Number(P.d.photos[a[0]]?.z)||0)-(Number(P.d.photos[b[0]]?.z)||0));
       for(const [i,photo] of freeOrder){
+        if(templateOnly&&i>=P.tpl.max)continue;
         const ref=P.d.photos[i],{bounds,radius}=photo;
         const scale=Math.min(clamp(Number(ref.hangScale)||1,.35,2.5),W/photo.w,H/photo.h);
         const w=photo.w*scale,h=photo.h*scale;
@@ -4431,6 +4433,7 @@
         const insetY=h>=H-1?h*.18:h/2;
         const cy=clamp((ref.hangY??(bounds.y+bounds.h/2)/H)*H,insetY,H-insetY);
         slot(P,i,{x:cx-w/2,y:cy-h/2,w,h},{lockShape:true,floating:true,r:radius*scale});
+        if(templateOnly){P.freePhotos.delete(i);P.fixedPhotos.add(i);}
       }
     }
     function withFade(P,r,edge,fade,fn){
@@ -4836,14 +4839,16 @@
       if(!P.vertical){
         const pw=Math.round(W*.54),r={x:left?0:W-pw,y:0,w:pw,h:H};
         withFade(P,r,left?'r':'l',170,()=>layoutBoxes(r,n,6).forEach((b,i)=>slot(P,i,b)));
+        if(P.tpl.id==='novidades')drawFreePhotos(P,true);
         const x0=left?pw-30:58,x1=left?W-58:W-pw+30;
         column(P,(x0+x1)/2,x1-x0-26,58+P.safeTop,H-24-P.safeBottom,hdr,mid,ftr);
-        if(P.tpl.id==='novidades'&&P.opt('tag')) drawMovableTag(P,left?pw*.66:W-pw*.66,H*.62);
+        if(P.tpl.id==='novidades'&&P.opt('tag')) P.paintTag=()=>drawMovableTag(P,left?pw*.66:W-pw*.66,H*.62);
       }else{
         const ph=Math.round(H*.5),r={x:0,y:0,w:W,h:ph};
         withFade(P,r,'b',230,()=>layoutBoxes(r,n,6).forEach((b,i)=>slot(P,i,b)));
+        if(P.tpl.id==='novidades')drawFreePhotos(P,true);
         column(P,W/2,W-170,ph-20,H-P.safeBottom-14,[{t:'logo',w:250}],mid,ftr);
-        if(P.tpl.id==='novidades'&&P.opt('tag')) drawMovableTag(P,W*.78,ph*.66);
+        if(P.tpl.id==='novidades'&&P.opt('tag')) P.paintTag=()=>drawMovableTag(P,W*.78,ph*.66);
       }
     };
 
@@ -5436,7 +5441,7 @@
     function drawScene(c,W,H,d,R,mode){
       const P=drawLayout(c,W,H,d,R,mode);
       drawFreePhotos(P);
-      const floating=P.photoHits.filter(hit=>hit.raised&&hit.has);
+      const floating=P.photoHits.filter(hit=>hit.raised&&hit.has&&!P.fixedPhotos.has(hit.i));
       if(P.story&&floating.length&&P.textPaint.length){
         c.save();c.beginPath();
         floating.forEach(({x,y,w,h})=>c.rect(x,y,w,h));
@@ -5444,6 +5449,7 @@
         P.textPaint.forEach(paint=>paint());
         c.restore();
       }
+      P.paintTag?.();
       if(mode==='edit'&&P.active){
         const h=P.hits.filter(hit=>hit.key===P.active).pop();
         if(h){c.save();c.strokeStyle=P.th.accent;c.lineWidth=2.5;c.setLineDash([10,8]);rr(c,h.x,h.y,h.w,h.h,10);c.stroke();c.restore();}
