@@ -396,7 +396,7 @@
   #plPreviewDialog .pl-stage{align-self:start;width:min(100%,520px,calc(39dvh * var(--pl-ratio,1)));margin:auto;}
   #plPreviewDialog.final-view .pl-stage{width:min(100%,520px,calc(61dvh * var(--pl-ratio,1)));}
   .pl-preview-controls{display:grid;align-content:start;gap:9px;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:2px 3px 8px;}
-  #plFloatPreview{position:fixed;right:16px;bottom:max(16px,env(safe-area-inset-bottom));z-index:8;box-shadow:0 4px 16px #0003;}
+  #plFloatPreview{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:25;box-shadow:0 4px 16px #0003;}
   #plFloatPreview[hidden]{display:none;}
   @media(min-width:861px){
     #plPreviewDialog{width:min(980px,calc(100% - 32px));}
@@ -3223,7 +3223,7 @@
               <div class="pl-model-list" id="plTemplates"></div>
             </div>
           </dialog>
-          <button type="button" class="btn btn-primary" id="plFloatPreview" aria-haspopup="dialog" aria-controls="plPreviewDialog" hidden>Prévia</button>
+          <button type="button" class="btn btn-primary" id="plFloatPreview" aria-haspopup="dialog" aria-controls="plPreviewDialog">Prévia</button>
           <dialog class="pl-preview-dialog" id="plPreviewDialog" aria-labelledby="plPreviewTitle">
           <div class="pl-preview">
             <div class="pl-preview-head">
@@ -5754,11 +5754,6 @@
     const previewButton=$('plOpenPreview'),floatPreview=$('plFloatPreview');
     previewButton.addEventListener('click',openPreview);
     floatPreview.addEventListener('click',openPreview);
-    if('IntersectionObserver' in window){
-      new IntersectionObserver(([entry])=>{
-        floatPreview.hidden=entry.isIntersecting;
-      }).observe(previewButton);
-    }
     $('plClosePreview').addEventListener('click',()=>previewDialog.close());
     previewDialog.addEventListener('close',()=>{closeInlineText();activeKey=null;selectedPhoto=null;ui.plPhotoAdjust.hidden=true;paintNow();});
     $('plClear').addEventListener('click',()=>{
