@@ -4368,9 +4368,12 @@
     function slot(P,i,r,o={}){
       const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i];
       if(ph&&!o.lockShape&&!ref?.cut)r=photoFrame(r,ref?.shape);
-      if(o.fixed)P.fixedPhotos.add(i);
+      if(o.moveArea){
+        P.fixedPhotos.add(i);
+        if(ph&&hasFreePlacement(ref))r=moveFramedPhoto(P,r,ref,o.moveArea);
+      }else if(o.fixed)P.fixedPhotos.add(i);
       const bounds=o.nohit?null:slotBounds(P,c,r);
-      if(bounds&&!o.floating&&ph&&hasFreePlacement(ref)){
+      if(bounds&&!o.floating&&!o.moveArea&&ph&&hasFreePlacement(ref)){
         if(!P.freePhotos.has(i))P.freePhotos.set(i,{bounds,w:r.w,h:r.h,radius:o.r||0});
         return;
       }
@@ -4411,11 +4414,20 @@
       if(bounds)P.photoHits.push({i,...bounds,has:!!ph,raised:!!o.floating,
         hang:{x:(bounds.x+bounds.w/2)/P.W,y:(bounds.y+bounds.h/2)/(P.fullHeight||P.H)}});
     }
-    function drawFreePhotos(P,templateOnly=false){
+    function moveFramedPhoto(P,frame,ref,area){
+      const scale=Math.min(clamp(Number(ref.hangScale)||1,.35,2.5),P.W/frame.w,P.fullHeight/frame.h);
+      const w=frame.w*scale,h=frame.h*scale;
+      const visibleX=Math.min(w,area.w)*.25,visibleY=Math.min(h,area.h)*.25;
+      const cx=clamp((ref.hangX??(frame.x+frame.w/2)/P.W)*P.W,
+        area.x+visibleX-w/2,area.x+area.w-visibleX+w/2);
+      const cy=clamp((ref.hangY??(frame.y+frame.h/2)/P.fullHeight)*P.fullHeight,
+        area.y+visibleY-h/2,area.y+area.h-visibleY+h/2);
+      return {x:cx-w/2,y:cy-h/2,w,h};
+    }
+    function drawFreePhotos(P){
       const {W,H}=P;
       const indices=P.d.tpl==='estilos'?plannerPhotoIndices(P.d):P.d.photos.map((_,i)=>i);
       indices.forEach(i=>{
-        if(templateOnly&&i>=P.tpl.max)return;
         const ref=P.d.photos[i];
         if(!P.R.photos[i]||P.fixedPhotos.has(i)||!hasFreePlacement(ref)||P.freePhotos.has(i))return;
         const w=W*.4,h=H*.28;
@@ -4424,7 +4436,6 @@
       });
       const freeOrder=[...P.freePhotos].sort((a,b)=>(Number(P.d.photos[a[0]]?.z)||0)-(Number(P.d.photos[b[0]]?.z)||0));
       for(const [i,photo] of freeOrder){
-        if(templateOnly&&i>=P.tpl.max)continue;
         const ref=P.d.photos[i],{bounds,radius}=photo;
         const scale=Math.min(clamp(Number(ref.hangScale)||1,.35,2.5),W/photo.w,H/photo.h);
         const w=photo.w*scale,h=photo.h*scale;
@@ -4433,7 +4444,6 @@
         const insetY=h>=H-1?h*.18:h/2;
         const cy=clamp((ref.hangY??(bounds.y+bounds.h/2)/H)*H,insetY,H-insetY);
         slot(P,i,{x:cx-w/2,y:cy-h/2,w,h},{lockShape:true,floating:true,r:radius*scale});
-        if(templateOnly){P.freePhotos.delete(i);P.fixedPhotos.add(i);}
       }
     }
     function withFade(P,r,edge,fade,fn){
@@ -4838,15 +4848,15 @@
       const hdr=[{t:'logo',w:300}],ftr=[{t:'heart',w:230,s:40}],mid=mainItems(P).mid;
       if(!P.vertical){
         const pw=Math.round(W*.54),r={x:left?0:W-pw,y:0,w:pw,h:H};
-        withFade(P,r,left?'r':'l',170,()=>layoutBoxes(r,n,6).forEach((b,i)=>slot(P,i,b)));
-        if(P.tpl.id==='novidades')drawFreePhotos(P,true);
+        const moveArea=P.tpl.id==='novidades'?r:null;
+        withFade(P,r,left?'r':'l',170,()=>layoutBoxes(r,n,6).forEach((b,i)=>slot(P,i,b,{moveArea})));
         const x0=left?pw-30:58,x1=left?W-58:W-pw+30;
         column(P,(x0+x1)/2,x1-x0-26,58+P.safeTop,H-24-P.safeBottom,hdr,mid,ftr);
         if(P.tpl.id==='novidades'&&P.opt('tag')) P.paintTag=()=>drawMovableTag(P,left?pw*.66:W-pw*.66,H*.62);
       }else{
         const ph=Math.round(H*.5),r={x:0,y:0,w:W,h:ph};
-        withFade(P,r,'b',230,()=>layoutBoxes(r,n,6).forEach((b,i)=>slot(P,i,b)));
-        if(P.tpl.id==='novidades')drawFreePhotos(P,true);
+        const moveArea=P.tpl.id==='novidades'?r:null;
+        withFade(P,r,'b',230,()=>layoutBoxes(r,n,6).forEach((b,i)=>slot(P,i,b,{moveArea})));
         column(P,W/2,W-170,ph-20,H-P.safeBottom-14,[{t:'logo',w:250}],mid,ftr);
         if(P.tpl.id==='novidades'&&P.opt('tag')) P.paintTag=()=>drawMovableTag(P,W*.78,ph*.66);
       }
@@ -5780,6 +5790,17 @@
       modelDialog.close();
       if(cur()!==p||p.tpl===tpl)return;
       const next={...p,tpl,texts:{},textStyles:{},offsets:{},opts:{},side:null,thumb:null};
+      const slots=TPL[tpl].max;
+      next.photos=p.photos.map((photo,i)=>{
+        if(i>=slots)return photo;
+        const adapted={...photo};
+        delete adapted.hangX;
+        delete adapted.hangY;
+        delete adapted.hangScale;
+        delete adapted.z;
+        return adapted;
+      });
+      if(tpl==='estilos')bindStylePhotos(next);
       if(TPL[tpl]?.styleId&&!TPL[tpl].recommendation&&BASES[TPL[tpl].base])next.base=TPL[tpl].base;
       for(const key of Object.keys(next))if(key.startsWith('ai'))delete next[key];
       resetEditingPost(p,next);
