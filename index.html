@@ -397,6 +397,17 @@
     .pl-preview:has(.pl-inline-text:not([hidden])) > :not(.pl-stage):not(.pl-inline-text){grid-column:1/-1;}
     .pl-preview .pl-inline-text{align-self:start;}
   }
+  #plPreviewDialog .pl-preview{display:flex;flex-direction:column;gap:10px;}
+  #plPreviewDialog .pl-stage{align-self:center;}
+  .pl-preview-modes,.pl-preview-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .pl-preview-modes[hidden]{display:none;}
+  .pl-preview-tools .pl-note{flex:1;min-width:12em;margin:0;}
+  .pl-preview-modes [aria-pressed="true"]{background:var(--accent,#87673c);color:#fff;}
+  #plPreviewDialog .pl-photo-adjust:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  #plPreviewDialog .pl-photo-more{grid-column:1/-1;}
+  #plPreviewDialog .pl-photo-more summary{cursor:pointer;padding:8px 0;}
+  #plPreviewDialog.final-view :is(.pl-preview-tools,#plInlineText,#plPhotoAdjust,#plMoveWrap,#plResetPos,#plLinkPositionWrap){display:none;}
+  #plMoveWrap{display:none!important;}
   .pl-stage{position:relative;width:min(100%,520px);justify-self:center;}
   .pl-photo-adjust{padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--paper-deep);scroll-margin-block:50px;}
   .pl-photo-adjust[hidden]{display:none;}
@@ -3120,9 +3131,9 @@
             <button type="button" class="btn btn-secondary" id="plQuickModel" aria-haspopup="dialog" aria-controls="plModelDialog">Modelo</button>
             <button type="button" class="btn btn-secondary" id="plQuickPhotos">Fotos</button>
             <button type="button" class="btn btn-primary" id="plOpenPreview" aria-haspopup="dialog" aria-controls="plPreviewDialog">Prévia</button>
+            <button type="button" class="btn btn-primary" id="plQuickDownload" disabled>Baixar</button>
             <button type="button" class="btn btn-secondary" id="plPublished" aria-pressed="false">Marcar postada</button>
             <button type="button" class="btn btn-secondary" id="plClear">Limpar</button>
-            <button type="button" class="btn btn-primary" id="plQuickDownload" disabled>Baixar</button>
           </nav>
           <div class="card pl-editor">
             <div class="pl-note">Modelo atual <strong id="plCurrentModel"></strong></div>
@@ -3171,7 +3182,7 @@
             </div>
 
             <details class="pl-appearance" id="plAppearance">
-              <summary>4. Aparência e opções</summary>
+              <summary>Aparência da arte</summary>
               <div class="pl-appearance-content">
             <div class="pl-group"><span class="pl-lbl">Fundo</span><div class="pl-bases" id="plBases"></div>
               <label class="pl-check"><input type="checkbox" id="plOccBase" checked><span>Usar o fundo sugerido da data em postagens novas</span></label></div>
@@ -3183,7 +3194,7 @@
             </div>
             <label class="pl-group"><span class="pl-lbl">Tamanho dos textos </span>
               <input type="number" id="plScale" min="4" max="36" step="1" value="12" inputmode="numeric" aria-label="Tamanho dos textos (12 é o padrão do modelo)"></label>
-            <h2>5. Link na postagem</h2>
+            <span class="pl-lbl">Link na postagem</span>
             <label class="pl-group"><span class="pl-lbl">Chamada para ação</span>
               <select id="plLink"><option value="none">Sem link</option><option value="whatsapp">Chamar no WhatsApp</option><option value="catalog">Ver o catálogo</option></select></label>
             <div class="pl-linkbox" id="plLinkBox" hidden>
@@ -3214,15 +3225,22 @@
               <h2 id="plPreviewTitle">Prévia</h2>
               <button type="button" class="btn btn-secondary" id="plClosePreview" autofocus>Fechar</button>
             </div>
-            <label class="pl-check" id="plFinalPreviewRow"><input type="checkbox" id="plFinalPreview"><span>Prévia da imagem baixada</span></label>
-            <label class="pl-check pl-move" id="plMoveWrap"><input type="checkbox" id="plMove"><span>Mover textos e enquadrar fotos</span></label>
+            <div class="pl-preview-modes" id="plFinalPreviewRow" role="group" aria-label="Modo da prévia"><button type="button" class="btn btn-secondary" id="plModeEdit" aria-pressed="true">Editar</button><button type="button" class="btn btn-secondary" id="plModeFinal" aria-pressed="false">Ver como vai baixar</button><input type="checkbox" id="plFinalPreview" hidden></div>
+            <label class="pl-check pl-move" id="plMoveWrap" hidden><input type="checkbox" id="plMove" checked><span>Arrastar para mover</span></label>
             <div class="pl-stage"><span class="pl-guide v" id="plGuideV"></span><span class="pl-guide h" id="plGuideH"></span><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
+            <div class="pl-preview-tools"><p class="pl-note" id="plHint">Toque numa foto ou num texto para editar. Arraste o item selecionado para mover.</p><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer</button></div>
             <section class="pl-inline-text" id="plInlineText" aria-label="Editar texto na prévia" hidden>
               <button type="button" id="plCloseInline" class="btn btn-secondary">Fechar edição</button>
               <div id="plInlineField" class="pl-fields"></div>
             </section>
             <div class="pl-group pl-photo-adjust" id="plPhotoAdjust" hidden>
               <label class="pl-group">Foto para ajustar <select id="plZoomPhoto" class="input"></select></label>
+              <label class="pl-group">Formato da foto
+                <select id="plPhotoShape" class="input"><option value="auto">Original da foto</option><option value="portrait">Retrato 4:5</option><option value="landscape">Paisagem 4:3</option></select>
+              </label>
+              <label class="pl-group">Tamanho da foto (%) <input id="plZoom" type="number" min="100" max="400" step="1" value="100" inputmode="numeric"></label>
+              <button type="button" id="plReplacePhoto" class="btn btn-secondary">Trocar foto</button>
+              <details class="pl-photo-more"><summary>Mais ajustes</summary>
               <label class="pl-group">Estilo da foto
                 <select id="plPhotoStyle" class="input"><option value="frame">Moldura (retângulo, como já era)</option><option value="cut">Recortada: o fundo some e a peça se encaixa na arte</option></select>
               </label>
@@ -3245,22 +3263,13 @@
                 <button type="button" id="plSmaller" class="btn btn-secondary">− Diminuir</button>
                 <button type="button" id="plBigger" class="btn btn-secondary">+ Aumentar</button>
               </div>
-              <p class="pl-note">Dica: na prévia, use a roda do mouse ou o gesto de pinça (dois dedos) para aumentar/diminuir a foto selecionada. Com o teclado: setas movem (Shift = mais), + e − mudam o tamanho. A peça gruda no centro ao passar por ele.</p>
-              <label class="pl-group">Formato da foto
-                <select id="plPhotoShape" class="input"><option value="auto">Original da foto</option><option value="portrait">Retrato 4:5</option><option value="landscape">Paisagem 4:3</option></select>
-              </label>
-              <div class="pl-photo-adjust-fields">
-              <label class="pl-group">Tamanho da foto (%) <input id="plZoom" type="number" min="100" max="400" step="1" value="100" inputmode="numeric"></label>
                 <label class="pl-group">Enquadramento
                   <select id="plPhotoFit" class="input"><option value="cover">Preencher com recorte</option><option value="contain">Mostrar peça inteira</option></select>
                 </label>
-              </div>
-              <button type="button" id="plReplacePhoto" class="btn btn-secondary">Trocar foto</button>
+              </details>
             </div>
             
-            <p class="pl-note" id="plHint">Ative o ajuste acima e arraste a foto. Selecione uma foto para mudar seu tamanho.</p>
             <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
-            <div class="pl-actions"><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer movimento</button></div>
             <label class="pl-group" id="plLinkPositionWrap" hidden>Espaço para o adesivo de link
               <select id="plLinkPosition" class="input"><option value="bottom">Embaixo</option><option value="middle">No meio</option><option value="top">Em cima</option></select>
             </label>
@@ -5694,11 +5703,11 @@
       previewDialog.dataset.post=cur().id;
       previewDialog.showModal();
       previewDialog.scrollTop=0;
-      paintNow();
+      setPreviewMode(false);
     }
     $('plOpenPreview').addEventListener('click',openPreview);
     $('plClosePreview').addEventListener('click',()=>previewDialog.close());
-    previewDialog.addEventListener('close',()=>{closeInlineText();activeKey=null;paintNow();});
+    previewDialog.addEventListener('close',()=>{closeInlineText();activeKey=null;selectedPhoto=null;ui.plPhotoAdjust.hidden=true;paintNow();});
     $('plClear').addEventListener('click',()=>{
       const p=cur();if(!p)return;
       if(!confirm('Limpar esta postagem? As fotos, textos e ajustes desta edição serão removidos.'))return;
@@ -5777,7 +5786,7 @@
       delete ui.plAiIdea.dataset.post;
       ui.plAiPanel.hidden=true;
       ui.plAiOpen.setAttribute('aria-expanded','false');
-      ui.plFinalPreview.checked=false;
+      setPreviewMode(false);
       ui.plStatus.textContent='';
       ctx.clearRect(0,0,canvas.width,canvas.height);
       ui.plTagDrag.hidden=true;
@@ -5891,7 +5900,7 @@
     function openModelView(view){showModels(view).catch(error=>showPlannerError(error));}
     ui.plQuickModel.addEventListener('click',()=>openModelView('all'));
     $('plModelsBack').addEventListener('click',()=>openModelView(modelView==='individual'?'styles':'all'));
-    let inlineHome=null;
+    let inlineHome=null,selectedPhoto=null;
     function closeInlineText(){
       if(inlineHome){
         inlineHome.replaceWith(ui.plInlineField.firstElementChild);
@@ -5906,7 +5915,10 @@
       inlineHome=document.createComment('campo de texto');
       field.before(inlineHome);
       ui.plInlineField.append(field);
+      const sample=()=>{for(const item of field.querySelectorAll('.pl-font-samples button span'))item.textContent=fieldInputs[key].value.trim().slice(0,48)||'Trama';};
+      sample();
       ui.plInlineText.hidden=false;
+      selectedPhoto=null;ui.plPhotoAdjust.hidden=true;
       field.querySelector('.pl-text-style').open=true;
       activeKey=key;paintNow();
     }
@@ -5918,10 +5930,12 @@
         const multi=f.multi || f.f==='sans' && f.lines>2;
         const input=multi?el('textarea',{rows:2,maxlength:f.maxLength||160}):el('input',{type:'text',maxlength:80});
         input.addEventListener('input',()=>{
-          const cp=cur();if(!cp) return;cp.texts[f.k]=input.value;if(cp.captionDraft==null)syncCaption(cp);persist();paintNow();later('post-thumb',saveThumb,700);
+          const cp=cur();if(!cp) return;
+          for(const item of input.closest('[data-k]').querySelectorAll('.pl-font-samples button span'))item.textContent=input.value.trim().slice(0,48)||'Trama';
+          cp.texts[f.k]=input.value;if(cp.captionDraft==null)syncCaption(cp);persist();paintNow();later('post-thumb',saveThumb,700);
         });
         input.addEventListener('focus',()=>{activeKey=f.k;paintNow();});
-        input.addEventListener('blur',()=>{if(activeKey===f.k){activeKey=null;paintNow();}});
+        input.addEventListener('blur',()=>{if(activeKey===f.k&&ui.plInlineText.hidden){activeKey=null;paintNow();}});
         const style=p.textStyles?.[f.k]||{};
         const font={value:Object.hasOwn(FONT_LABELS,style.font)?style.font:''};
         const samples=el('div',{class:'pl-font-samples',role:'group','aria-label':'Fontes de '+f.l});
@@ -6126,7 +6140,7 @@
       const archived=!!p.postedImage;
       document.querySelector('#plWorkspace .pl-editor').hidden=archived;
       document.querySelector('#plWorkspace .pl-ai-top').hidden=archived;
-      for(const id of ['plQuickModel','plQuickPhotos','plClear','plMoveWrap','plHint','plResetPos','plUndoMove','plMakeFeed','plFinalPreview'])$(id).hidden=archived;
+      for(const id of ['plQuickModel','plQuickPhotos','plClear','plMoveWrap','plHint','plResetPos','plUndoMove','plMakeFeed','plFinalPreviewRow'])$(id).hidden=archived;
       renderPhotos();
     }
 
@@ -6155,7 +6169,7 @@
       ui.plReplaceMode.hidden=!replacement;
       if(replacement) ui.plReplaceHint.textContent='Escolha a nova foto para a posição '+(p.photos.indexOf(replacement.ref)+1)+'.';
       const indices=plannerPhotoIndices(p);
-      ui.plPhotoAdjust.hidden=!indices.length;
+      ui.plPhotoAdjust.hidden=!indices.includes(selectedPhoto)||!!activeKey;
       if(!indices.length)return;
       if(!indices.includes(zoomIndex))zoomIndex=indices[0];
       ui.plZoomPhoto.replaceChildren(...indices.map(i=>el('option',{value:String(i),
@@ -6767,7 +6781,15 @@
       return drawScene(context,format.w,format.h,post,
         {photos:scene.photos,tok:scene.tok,background:scene.background,artwork:scene.artwork,integrated:scene.integrated,active:mode==='edit'?activeKey:null},mode);
     }
-    ui.plFinalPreview.addEventListener('change',paintNow);
+    function setPreviewMode(final){
+      ui.plFinalPreview.checked=final;
+      previewDialog.classList.toggle('final-view',final);
+      $('plModeEdit').setAttribute('aria-pressed',String(!final));
+      $('plModeFinal').setAttribute('aria-pressed',String(final));
+      paintNow();
+    }
+    $('plModeEdit').addEventListener('click',()=>setPreviewMode(false));
+    $('plModeFinal').addEventListener('click',()=>setPreviewMode(true));
     function paintNow(){
       const p=cur();if(!p||!scene||scene.id!==p.id||!assets.logo) return;
       const f=p.postedImage&&scene.original
@@ -6783,6 +6805,13 @@
         lastP=null;ui.plTagDrag.hidden=true;return;
       }
       lastP=renderPostImage(ctx,f,p,final?'export':'edit');
+      if(!final&&selectedPhoto!=null&&!activeKey){
+        const photo=[...lastP.photoHits].reverse().find(hit=>hit.i===selectedPhoto&&hit.has);
+        if(photo){
+          ctx.save();ctx.lineWidth=4;ctx.strokeStyle=lastP.th.accent;
+          ctx.setLineDash([12,7]);ctx.strokeRect(photo.x,photo.y,photo.w,photo.h);ctx.restore();
+        }
+      }
       const hit=final?null:lastP.tagHit;
       ui.plTagDrag.hidden=!hit;
       if(hit){
@@ -6816,15 +6845,13 @@
       }
       const contains=h=>pt.x>=h.x&&pt.x<=h.x+h.w&&pt.y>=h.y&&pt.y<=h.y+h.h;
       const photoHit=[...lastP.photoHits].reverse().find(contains);
-      const movingPhoto=photoHit?.has&&ui.plMove.checked&&photoHit.i===zoomIndex&&!activeKey;
+      const movingPhoto=photoHit?.has&&photoHit.i===selectedPhoto&&!activeKey;
       const th=movingPhoto||(!lastP.story&&photoHit?.raised)?null:[...lastP.hits].reverse().find(contains);
       const ph=th?null:photoHit;
       if(!th&&!ph) {if(activeKey){activeKey=null;paintNow();}return;}
-      const canDrag=ui.plMove.checked||e.pointerType!=='touch';
+      const canDrag=th?activeKey===th.key:!!ph?.has&&selectedPhoto===ph.i;
       gesture={id:e.pointerId,post:p,pt,moved:false,canDrag,
         kind:th?'text':'photo',key:th?.key,hit:ph||null,orig:th?{x:th.ox/canvas.width,y:th.oy/canvas.height}:{...(p.photos[ph.i]||{})}};
-      if(th){activeKey=th.key;paintNow();}
-      else if(ph.has){zoomIndex=ph.i;updatePhotoControls(p);}
       if(canDrag){canvas.setPointerCapture(e.pointerId);e.preventDefault();}
     });
     canvas.addEventListener('pointermove',e=>{
@@ -6857,6 +6884,14 @@
       }
       paintNow();
     });
+    function revealPreviewControls(panel){
+      requestAnimationFrame(()=>{
+        if(!previewDialog.open||panel.hidden)return;
+        const bottom=previewDialog.getBoundingClientRect().bottom;
+        const needed=panel.getBoundingClientRect().top+Math.min(panel.offsetHeight,150)-bottom+12;
+        if(needed>0)previewDialog.scrollBy({top:needed,behavior:'smooth'});
+      });
+    }
     function endGesture(e){
       if(!gesture||gesture.id!==e.pointerId) return;
       hideGuides();
@@ -6878,15 +6913,15 @@
         }
         saveComposition();return;
       }
-      if(g.kind==='text'&&fieldInputs[g.key]){openInlineText(g.key);}
+      if(g.kind==='text'&&fieldInputs[g.key]){openInlineText(g.key);revealPreviewControls(ui.plInlineText);}
       else if(g.kind==='photo'&&!g.hit.has){
         if(previewDialog.open)previewDialog.close();
         if(g.post.tpl==='estilos'&&g.hit.styleId)pickStyleTarget(g.post,g.hit.styleId);
         setTab('cat');ui.plPhotosSection.scrollIntoView({behavior:'smooth',block:'start'});
       }else if(g.kind==='photo'&&g.hit.has&&g.post===cur()){
-        closeInlineText();activeKey=null;paintNow();
-        zoomIndex=g.hit.i;updatePhotoControls(g.post);
-        ui.plPhotoAdjust.scrollIntoView({block:'nearest',behavior:'smooth'});
+        closeInlineText();activeKey=null;
+        selectedPhoto=zoomIndex=g.hit.i;updatePhotoControls(g.post);paintNow();
+        revealPreviewControls(ui.plPhotoAdjust);
       }
     }
     canvas.addEventListener('pointerup',endGesture);
@@ -7122,7 +7157,7 @@
       if(!p||ui.plUndoMove.disabled) return;
       undoMove.restore();undoMove=null;updateUndo(p);updatePhotoControls(p);saveComposition();
     });
-    ui.plZoomPhoto.addEventListener('change',()=>{zoomIndex=Number(ui.plZoomPhoto.value);updatePhotoControls(cur());});
+    ui.plZoomPhoto.addEventListener('change',()=>{selectedPhoto=zoomIndex=Number(ui.plZoomPhoto.value);updatePhotoControls(cur());paintNow();});
     $('plPhotoFit').addEventListener('change',()=>{
       const p=cur(),ref=p?.photos[zoomIndex];if(!ref)return;
       ref.fit=$('plPhotoFit').value;
