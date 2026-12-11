@@ -403,6 +403,10 @@
     .pl-preview-body{grid-template-columns:minmax(0,1.15fr) minmax(260px,1fr);grid-template-rows:minmax(0,1fr);}
     #plPreviewDialog .pl-stage,#plPreviewDialog.final-view .pl-stage{width:min(100%,520px,calc((100dvh - 150px) * var(--pl-ratio,1)));}
   }
+  #plLayers summary{cursor:pointer;padding:5px 0;}
+  #plLayerList .btn[aria-pressed="true"]{border-color:var(--bronze);}
+  #plMaskCanvas{max-height:44dvh;width:auto;max-width:100%;margin:8px auto;background:var(--paper-deep);}
+  #plPreviewDialog.final-view :is(#plLayers,#plAlignment,#plMaskEditor){display:none;}
   .pl-layer-tools:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;}
   #plPreviewDialog.final-view .pl-layer-tools{display:none;}
   .pl-preview-modes,.pl-preview-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
@@ -3238,7 +3242,9 @@
             <div class="pl-stage"><span class="pl-guide v" id="plGuideV"></span><span class="pl-guide h" id="plGuideH"></span><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
             <div class="pl-preview-controls" id="plPreviewControls">
             <div class="pl-layer-tools" id="plLayerTools" hidden><button type="button" class="btn btn-secondary" id="plLayerFront">Trazer para frente</button><button type="button" class="btn btn-secondary" id="plLayerBack">Enviar para trás</button></div>
-            <div class="pl-preview-tools"><p class="pl-note" id="plHint">Toque numa foto ou num texto para editar. Arraste o item selecionado para mover.</p><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer</button></div>
+            <div class="pl-preview-tools"><p class="pl-note" id="plHint">Toque numa foto ou num texto para editar. Arraste o item selecionado para mover.</p><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer</button><button type="button" id="plRedo" class="btn btn-secondary" disabled>Refazer</button></div>
+            <details id="plLayers"><summary>Camadas</summary><div class="pl-actions" id="plLayerList"></div></details>
+            <div class="pl-actions" id="plAlignment" hidden><button type="button" class="btn btn-secondary" id="plAlignBase">Alinhar pela base</button><button type="button" class="btn btn-secondary" id="plEqualHeight">Igualar altura visual</button></div>
             <section class="pl-inline-text" id="plInlineText" aria-label="Editar texto na prévia" hidden>
               <button type="button" id="plCloseInline" class="btn btn-secondary">Fechar edição</button>
               <div id="plInlineField" class="pl-fields"></div>
@@ -3257,6 +3263,7 @@
               <label class="pl-group">Fundo da foto
                 <select id="plPhotoStyle" class="input"><option value="frame">Manter fundo original</option><option value="cut">Remover fundo</option></select>
               </label>
+              <button type="button" class="btn btn-secondary" id="plFixCut">Corrigir recorte</button>
               <details class="pl-photo-more"><summary>Mais ajustes</summary>
               <div id="plCutOptions" hidden>
                 <label class="pl-check"><input type="checkbox" id="plCutShadow" checked><span>Sombra suave no chão</span></label>
@@ -3281,6 +3288,7 @@
               </details>
             </div>
             
+            <section id="plMaskEditor" hidden aria-label="Corrigir recorte"><div class="pl-actions"><button type="button" class="btn btn-secondary" id="plMaskRestore" aria-pressed="true">Restaurar</button><button type="button" class="btn btn-secondary" id="plMaskErase" aria-pressed="false">Apagar</button><button type="button" class="btn btn-secondary" id="plMaskDone">Concluir</button></div><label>Tamanho do pincel <input type="range" id="plMaskSize" min="1" max="16" value="4"></label><canvas id="plMaskCanvas" aria-label="Desenhe sobre a foto para corrigir o recorte"></canvas></section>
             <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
             <label class="pl-group" id="plLinkPositionWrap" hidden>Espaço para o adesivo de link
               <select id="plLinkPosition" class="input"><option value="bottom">Embaixo</option><option value="middle">No meio</option><option value="top">Em cima</option></select>
@@ -4009,7 +4017,9 @@
     }
     state.posts||=[];state.gallery||=[];state.prefs||={base:'nude'};state.sel||={day:null,id:null};state.links||={};
     let persistTimer;
+    const editHistory=new WeakMap();
     function persist(now){
+      captureEdit();
       clearTimeout(persistTimer);
       const run=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));return true;}catch(_){showToast('Não foi possível salvar neste navegador.');return false;}};
       if(now) return run();
@@ -4393,7 +4403,39 @@
       const band=Math.max(2,Math.round(bh0*.05));let fl=w,fr=-1;
       for(let y=Math.max(0,bottom-band);y<=bottom;y++){const o=y*w;for(let xx=0;xx<w;xx++)if(a[o+xx]>.5){if(xx<fl)fl=xx;if(xx>fr)fr=xx;}}
       if(fr<fl){fl=left;fr=right;}
-      return {canvas:out,w:cw,h:ch,foot:{l:Math.max(0,(fl-x0)/cw),r:Math.min(1,(fr-x0)/cw),y:Math.min(1,(bottom-y0)/ch)}};
+      return {canvas:out,w:cw,h:ch,source:{x:x0/w,y:y0/h,w:cw/w,h:ch/h},foot:{l:Math.max(0,(fl-x0)/cw),r:Math.min(1,(fr-x0)/cw),y:Math.min(1,(bottom-y0)/ch)}};
+    }
+    const manualMaskCache=new WeakMap();
+    function paintMaskStroke(c,source,stroke){
+      const {width:w,height:h}=source;
+      c.save();c.beginPath();
+      const points=stroke.points;
+      for(const [x,y] of points){c.moveTo(x*w+stroke.size*Math.min(w,h)/2,y*h);c.arc(x*w,y*h,stroke.size*Math.min(w,h)/2,0,Math.PI*2);}
+      c.clip();
+      if(stroke.erase)c.clearRect(0,0,w,h);else c.drawImage(source,0,0);
+      c.restore();
+    }
+    function photoMask(image,ref){
+      const auto=cutoutFor(image),strokes=ref?.maskStrokes;
+      if(!strokes?.length)return auto;
+      const cached=manualMaskCache.get(strokes);if(cached?.image===image)return cached.cut;
+      const ratio=Math.min(1,900/Math.max(image.naturalWidth,image.naturalHeight));
+      const source=document.createElement('canvas'),out=document.createElement('canvas');
+      source.width=out.width=Math.max(1,Math.round(image.naturalWidth*ratio));source.height=out.height=Math.max(1,Math.round(image.naturalHeight*ratio));
+      source.getContext('2d').drawImage(image,0,0,source.width,source.height);
+      const c=out.getContext('2d',{willReadFrequently:true});
+      if(auto?.source){const r=auto.source;c.drawImage(auto.canvas,r.x*out.width,r.y*out.height,r.w*out.width,r.h*out.height);}
+      else c.drawImage(source,0,0);
+      strokes.forEach(stroke=>paintMaskStroke(c,source,stroke));
+      const {width:w,height:h}=out,data=c.getImageData(0,0,w,h).data;
+      let left=w,right=-1,top=h,bottom=-1;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(data[(y*w+x)*4+3]>28){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=y;}
+      const body=right<left?null:{x:left/w,y:top/h,w:(right-left+1)/w,h:(bottom-top+1)/h};
+      const trimmed=document.createElement('canvas');
+      trimmed.width=body?right-left+1:1;trimmed.height=body?bottom-top+1:1;
+      if(body)trimmed.getContext('2d').drawImage(out,left,top,trimmed.width,trimmed.height,0,0,trimmed.width,trimmed.height);
+      const cut={canvas:trimmed,w:trimmed.width,h:trimmed.height,foot:{l:.2,r:.8,y:.98},source:body,full:out,original:source};
+      manualMaskCache.set(strokes,{image,cut});return cut;
     }
     function drawCutPhoto(P,c,cut,r,ref){
       const sc=Math.min(r.w/cut.w,r.h/cut.h),w=cut.w*sc,h=cut.h*sc,x=r.x+(r.w-w)/2,y=r.y+(r.h-h)/2;
@@ -4443,11 +4485,15 @@
         });
       }
       if(ph&&ref?.cut){
-        const cut=cutoutFor(ph);
+        const cut=photoMask(ph,ref);
         if(cut){
           c.save();
           if(aperture){o.path(c);c.clip();}
-          drawCutPhoto(P,c,cut,r,ref);
+          if(o.alignBase||o.equalHeight){
+            const scale=Math.min(r.w/cut.w,r.h/cut.h),h=o.equalHeight?o.alignmentHeight*.73:cut.h*scale,w=h*cut.w/cut.h;
+            const aligned={x:r.x+(r.w-w)/2,y:o.alignBase?o.alignmentBase-h*cut.foot.y+(r.y+r.h/2-aperture.y-aperture.h/2):r.y+(r.h-h)/2,w,h};
+            drawCutPhoto(P,c,cut,aligned,ref);
+          }else drawCutPhoto(P,c,cut,r,ref);
           c.restore();
           if(bounds)P.photoHits.push({i,...bounds,has:true,raised:!!o.floating,
             hang:{x:(bounds.x+bounds.w/2)/P.W,y:(bounds.y+bounds.h/2)/(P.fullHeight||P.H)}});
@@ -4460,7 +4506,15 @@
         if(!aperture){rr(c,r.x,r.y,r.w,r.h,0);c.clip();}
         const fit=containPhotoRect(ph,r),z=innerPhotoZoom(P.d,ref,i,ph,r),w=fit.w*z,h=fit.h*z;
         const x=r.x+(r.w-w)*(ref?.fx??.5),y=r.y+(r.h-h)*framePhotoY(P.d,ref,i);
-        c.drawImage(ph,x,y,w,h);
+        if(o.alignBase||o.equalHeight){
+          const subject=photoMask(ph,ref)?.source||{x:0,y:0,w:1,h:1};
+          const scale=o.equalHeight?o.alignmentHeight*.73/(ph.naturalHeight*subject.h)*innerPhotoZoom(P.d,ref,i,ph,r)/frameHeightZoom(ph,r):w/ph.naturalWidth;
+          const aw=ph.naturalWidth*scale,ah=ph.naturalHeight*scale;
+          const ax=r.x+r.w/2-(subject.x+subject.w/2)*aw+(.5-(ref?.fx??.5))*(aw-r.w);
+          const shift=(framePhotoY(P.d,ref,i)-.88)*(r.h-ah);
+          const ay=o.alignBase?o.alignmentBase-(subject.y+subject.h)*ah+(r.y+r.h/2-aperture.y-aperture.h/2)+shift:r.y+r.h/2-(subject.y+subject.h/2)*ah+shift;
+          c.drawImage(ph,ax,ay,aw,ah);
+        }else c.drawImage(ph,x,y,w,h);
       }else{
         if(!aperture){rr(c,r.x,r.y,r.w,r.h,o.r||0);c.clip();}
       }
@@ -5345,7 +5399,7 @@
       for(let i=0;i<n;i++){
         const lift=(n===3&&i===1)?34:0,r={x,y:ay-lift,w:aw,h:ah+lift};
         c.save();archPath(c,r.x-10,r.y-10,r.w+20,r.h+20,30);c.strokeStyle=th.accent;c.globalAlpha=.5;c.lineWidth=2;c.stroke();c.restore();
-        slot(P,i,r,{path:cc=>archPath(cc,r.x,r.y,r.w,r.h,22)});
+        slot(P,i,r,{path:cc=>archPath(cc,r.x,r.y,r.w,r.h,22),alignBase:P.d.alignBase,equalHeight:P.d.equalHeight,alignmentHeight:ah,alignmentBase:ay+ah*.95});
         x+=aw+gap;
       }
     };
@@ -5812,6 +5866,7 @@
     function openPreview(){
       if(!cur()||previewDialog.open)return;
       previewDialog.dataset.post=cur().id;
+      startEditHistory(cur());
       previewDialog.showModal();
       $('plPreviewControls').scrollTop=0;
       setPreviewMode(false);
@@ -5820,7 +5875,7 @@
     previewButton.addEventListener('click',openPreview);
     floatPreview.addEventListener('click',openPreview);
     $('plClosePreview').addEventListener('click',()=>previewDialog.close());
-    previewDialog.addEventListener('close',()=>{closeInlineText();activeKey=null;selectedPhoto=null;ui.plPhotoAdjust.hidden=true;paintNow();});
+    previewDialog.addEventListener('close',()=>{closeMaskEditor();closeInlineText();activeKey=null;selectedPhoto=null;ui.plPhotoAdjust.hidden=true;paintNow();});
     $('plClear').addEventListener('click',()=>{
       const p=cur();if(!p)return;
       if(!confirm('Limpar esta postagem? As fotos, textos e ajustes desta edição serão removidos.'))return;
@@ -5890,7 +5945,7 @@
     function resetEditingPost(oldPost,next){
       closeInlineText();
       if(previewDialog.open)previewDialog.close();
-      sceneVersion++;scene=null;lastP=null;activeKey=null;builtFor=null;replacement=null;undoMove=null;
+      sceneVersion++;scene=null;lastP=null;activeKey=null;builtFor=null;replacement=null;
       clearTimeout(timers['post-thumb']);
       clearTimeout(timers.thumbs);
       sceneOptions.forEach(o=>URL.revokeObjectURL(o.url));
@@ -6259,7 +6314,7 @@
       renderPhotos();
     }
 
-    let zoomIndex=0, zoomPost=null, replacement=null, undoMove=null,styleTarget=null;
+    let zoomIndex=0, zoomPost=null, replacement=null,styleTarget=null;
     function currentStyleTarget(p){
       return p.tpl==='estilos'&&styleTarget?.post===p&&selectedStyles(p).some(style=>style.id===styleTarget.id)?styleTarget.id:'';
     }
@@ -6325,12 +6380,33 @@
         ? 'No Stories: toque em Adesivo > Link, cole o endereço e encaixe o adesivo no espaço pontilhado da arte.'
         : 'No feed o link não é clicável: o endereço fica escrito na arte. Coloque também o link na bio.';
     }
-    function rememberMove(post,restore){
-      undoMove={post,format:post.format,tpl:post.tpl,restore};
+    const editKeys=['photos','offsets','texts','textStyles','elementLayers','elementLayerOrder','linkDy','alignBase','equalHeight'];
+    const editSnapshot=post=>JSON.stringify(Object.fromEntries(editKeys.map(key=>[key,post[key]])));
+    function startEditHistory(post){
+      const current=editSnapshot(post),history=editHistory.get(post);
+      if(!history||history.current!==current)editHistory.set(post,{current,undo:[],redo:[]});
       updateUndo(post);
     }
+    function captureEdit(){
+      const post=cur(),history=post&&editHistory.get(post);
+      if(!history||!previewDialog.open)return;
+      const current=editSnapshot(post);
+      if(current===history.current)return;
+      history.undo.push(history.current);
+      if(history.undo.length>30)history.undo.shift();
+      history.current=current;history.redo.length=0;updateUndo(post);
+    }
     function updateUndo(post){
-      ui.plUndoMove.disabled=!(undoMove?.post===post&&undoMove.format===post.format&&undoMove.tpl===post.tpl);
+      const history=editHistory.get(post);
+      ui.plUndoMove.disabled=!history?.undo.length;$('plRedo').disabled=!history?.redo.length;
+    }
+    function stepEdit(from,to){
+      const post=cur(),history=post&&editHistory.get(post);
+      if(!history?.[from].length)return;
+      history[to].push(history.current);history.current=history[from].pop();
+      const values=JSON.parse(history.current);
+      for(const key of editKeys){if(Object.hasOwn(values,key))post[key]=values[key];else delete post[key];}
+      closeMaskEditor();syncFieldValues(post);updatePhotoControls(post);updateUndo(post);saveComposition();
     }
 
     /* ----- fotos ----- */
@@ -6380,7 +6456,7 @@
         if(!putStylePhoto(p,ref,currentStyleTarget(p)||replacement?.ref?.styleId)){
           showToast('Escolha o estilo cuja foto você quer trocar.');return;
         }
-        replacement=null;undoMove=null;updateUndo(p);persist();photosChanged();return;
+        replacement=null;updateUndo(p);persist();photosChanged();return;
       }
       if(replacement?.post===p){
         const index=p.photos.indexOf(replacement.ref);
@@ -6389,7 +6465,7 @@
             showToast('Essa foto já está na arte. Escolha outra.');return;
           }
           p.photos[index]={...ref,fx:.5,fy:.35,shape:replacement.ref.shape,fit:replacement.ref.fit,cut:replacement.ref.cut,cutShadow:replacement.ref.cutShadow,rot:replacement.ref.rot,z:replacement.ref.z,hangX:replacement.ref.hangX,hangY:replacement.ref.hangY,hangScale:replacement.ref.hangScale};
-          replacement=null;undoMove=null;updateUndo(p);persist();photosChanged();return;
+          replacement=null;updateUndo(p);persist();photosChanged();return;
         }
         replacement=null;
       }
@@ -6902,6 +6978,7 @@
         {photos:scene.photos,tok:scene.tok,background:scene.background,artwork:scene.artwork,integrated:scene.integrated,active:mode==='edit'?activeKey:null},mode);
     }
     function setPreviewMode(final){
+      if(final)closeMaskEditor();
       ui.plFinalPreview.checked=final;
       previewDialog.classList.toggle('final-view',final);
       $('plModeEdit').setAttribute('aria-pressed',String(!final));
@@ -6933,6 +7010,9 @@
           ctx.setLineDash([12,7]);ctx.strokeRect(photo.x,photo.y,photo.w,photo.h);ctx.restore();
         }
       }
+      $('plAlignment').hidden=final||p.tpl!=='colecao'||lastP.photoHits.filter(hit=>hit.has).length<2;
+      $('plAlignBase').setAttribute('aria-pressed',String(!!p.alignBase));$('plEqualHeight').setAttribute('aria-pressed',String(!!p.equalHeight));
+      if($('plLayers').open)renderLayerList();
       const hit=final?null:lastP.tagHit;
       ui.plTagDrag.hidden=!hit;
       if(hit){
@@ -6940,6 +7020,23 @@
           width:100*hit.w/f.w+'%',height:100*hit.h/f.h+'%'});
       }
     }
+    function renderLayerList(){
+      const list=$('plLayerList'),post=cur();if(!post||!lastP)return;
+      const button=(label,pressed,onclick)=>el('button',{type:'button',class:'btn btn-secondary',text:label,'aria-pressed':String(pressed),onclick});
+      const photos=[...new Set(lastP.photoHits.filter(hit=>hit.has).map(hit=>hit.i))];
+      const keys=[...new Set(lastP.hits.map(hit=>hit.key))];
+      const entries=[
+        ...photos.map(i=>button('Foto '+(i+1),selectedPhoto===i,()=>{
+          closeMaskEditor();closeInlineText();activeKey=null;selectedPhoto=zoomIndex=i;updatePhotoControls(post);paintNow();
+        })),
+        ...keys.map(key=>button(TPL[post.tpl].fields.find(field=>field.k===key)?.l||({'@logo':'Logo','@heart':'Coração','@swash':'Traço'}[key]||key),activeKey===key,()=>{
+          closeMaskEditor();selectedPhoto=null;ui.plPhotoAdjust.hidden=true;
+          if(fieldInputs[key])openInlineText(key);else{closeInlineText();activeKey=key;paintNow();}
+        }))
+      ];
+      list.replaceChildren(...entries);
+    }
+    $('plLayers').addEventListener('toggle',()=>{if($('plLayers').open)renderLayerList();});
     function saveThumb(){
       const p=cur();if(!p||!scene||scene.id!==p.id||(!lastP&&!scene.original)) return;
       try{
@@ -7024,22 +7121,10 @@
       if(g.moved){
         const p=g.post;
         if(p!==cur()) return;
-        if(g.kind==='text') rememberMove(p,()=>{p.offsets[g.key]=g.orig;});
-        else if(g.kind==='link') rememberMove(p,()=>{if(g.orig)p.linkDy=g.orig;else delete p.linkDy;});
-        else{
-          const ref=p.photos[g.hit.i];
-          if(ref) rememberMove(p,()=>{
-            ref.fx=g.orig.fx;ref.fy=g.orig.fy;
-            if(g.orig.frameY==null)delete ref.frameY;else ref.frameY=g.orig.frameY;
-            if(g.orig.zoom==null)delete ref.zoom;else ref.zoom=g.orig.zoom;
-            if(g.orig.hangScale==null)delete ref.hangScale;else ref.hangScale=g.orig.hangScale;
-            if(g.orig.hangX==null)delete ref.hangX;else ref.hangX=g.orig.hangX;
-            if(g.orig.hangY==null)delete ref.hangY;else ref.hangY=g.orig.hangY;
-          });
-        }
         saveComposition();return;
       }
       if(g.kind==='text'){
+        closeMaskEditor();
         if(fieldInputs[g.key]){openInlineText(g.key);revealPreviewControls(ui.plInlineText);}
         else{closeInlineText();selectedPhoto=null;ui.plPhotoAdjust.hidden=true;activeKey=g.key;paintNow();}
       }
@@ -7048,7 +7133,7 @@
         if(g.post.tpl==='estilos'&&g.hit.styleId)pickStyleTarget(g.post,g.hit.styleId);
         setTab('cat');ui.plPhotosSection.scrollIntoView({behavior:'smooth',block:'start'});
       }else if(g.kind==='photo'&&g.hit.has&&g.post===cur()){
-        closeInlineText();activeKey=null;
+        closeMaskEditor();closeInlineText();activeKey=null;
         selectedPhoto=zoomIndex=g.hit.i;updatePhotoControls(g.post);paintNow();
         revealPreviewControls(ui.plPhotoAdjust);
       }
@@ -7067,7 +7152,6 @@
     }
     const tagControl=ui.plTagDrag;
     let tagDrag=null;
-    function rememberTag(p,prior){rememberMove(p,()=>{p.offsets.hangingTag=prior;});}
     tagControl.addEventListener('pointerdown',e=>{
       const post=cur(),hit=lastP?.tagHit;
       if(!post||!hit||!e.isPrimary||e.button!==0) return;
@@ -7085,7 +7169,7 @@
     });
     tagControl.addEventListener('lostpointercapture',e=>{
       if(tagDrag?.id!==e.pointerId) return;
-      if(tagDrag.moved&&tagDrag.post===cur()){rememberTag(tagDrag.post,tagDrag.prior);saveComposition();}
+      if(tagDrag.moved&&tagDrag.post===cur()){saveComposition();}
       tagDrag=null;
     });
     tagControl.addEventListener('keydown',e=>{
@@ -7093,7 +7177,7 @@
       const p=cur(),hit=lastP?.tagHit;
       if(!delta||!p||!hit) return;
       e.preventDefault();
-      rememberTag(p,p.offsets.hangingTag);
+      
       moveTag(p,hit,delta[0]*canvas.width*.02,delta[1]*canvas.height*.02);
       saveComposition();
     });
@@ -7224,7 +7308,7 @@
         delete ref.hangX;delete ref.hangY;delete ref.hangScale;
       });
       p.linkPosition='bottom';delete p.linkDy;ui.plLinkPosition.value='bottom';updatePhotoControls(p);
-      activeKey=null;undoMove=null;updateUndo(p);
+      activeKey=null;updateUndo(p);
       persist();paintNow();later('post-thumb',saveThumb,400);
       showToast('Posições padrão restauradas.');
     });
@@ -7281,11 +7365,8 @@
       ui.plScale.value=clamp(Math.round(Number(ui.plScale.value)||12),4,36);
       p.scale=Number(ui.plScale.value)/12;saveComposition();
     });
-    ui.plUndoMove.addEventListener('click',()=>{
-      const p=cur();
-      if(!p||ui.plUndoMove.disabled) return;
-      undoMove.restore();undoMove=null;updateUndo(p);updatePhotoControls(p);saveComposition();
-    });
+    ui.plUndoMove.addEventListener('click',()=>stepEdit('undo','redo'));
+    $('plRedo').addEventListener('click',()=>stepEdit('redo','undo'));
     ui.plZoomPhoto.addEventListener('change',()=>{selectedPhoto=zoomIndex=Number(ui.plZoomPhoto.value);updatePhotoControls(cur());paintNow();});
     $('plPhotoFit').addEventListener('change',()=>{
       const p=cur(),ref=p?.photos[zoomIndex];if(!ref)return;
@@ -7310,12 +7391,59 @@
     });
 
     /* ----- foto recortada: controles ----- */
+    const maskCanvas=$('plMaskCanvas');
+    let maskEdit=null,maskStroke=null,maskErase=false;
+    function closeMaskEditor(){maskEdit=null;maskStroke=null;$('plMaskEditor').hidden=true;}
+    function showMask(editor){
+      const {img,ref}=editor,ctx=maskCanvas.getContext('2d');
+      const ratio=Math.min(1,700/Math.max(img.naturalWidth,img.naturalHeight));
+      maskCanvas.width=Math.round(img.naturalWidth*ratio);maskCanvas.height=Math.round(img.naturalHeight*ratio);
+      const cut=photoMask(img,ref);
+      ctx.globalAlpha=.2;ctx.drawImage(img,0,0,maskCanvas.width,maskCanvas.height);ctx.globalAlpha=1;
+      if(cut?.full)ctx.drawImage(cut.full,0,0,maskCanvas.width,maskCanvas.height);
+      else if(cut?.source){const r=cut.source;ctx.drawImage(cut.canvas,r.x*maskCanvas.width,r.y*maskCanvas.height,r.w*maskCanvas.width,r.h*maskCanvas.height);}
+      else{ctx.clearRect(0,0,maskCanvas.width,maskCanvas.height);ctx.drawImage(img,0,0,maskCanvas.width,maskCanvas.height);}
+    }
+    $('plFixCut').addEventListener('click',()=>{
+      const selected=selectedRef(),img=photoImageFor(zoomIndex);if(!selected||!img)return;
+      maskEdit={...selected,img};$('plMaskEditor').hidden=false;showMask(maskEdit);revealPreviewControls($('plMaskEditor'));
+    });
+    $('plMaskDone').addEventListener('click',closeMaskEditor);
+    for(const [id,erase] of [['plMaskRestore',false],['plMaskErase',true]]){
+      $(id).addEventListener('click',()=>{maskErase=erase;$('plMaskRestore').setAttribute('aria-pressed',String(!erase));$('plMaskErase').setAttribute('aria-pressed',String(erase));});
+    }
+    function addMaskPoint(event){
+      const rect=maskCanvas.getBoundingClientRect(),x=clamp((event.clientX-rect.left)/rect.width,0,1),y=clamp((event.clientY-rect.top)/rect.height,0,1);
+      const points=maskStroke.points,last=points.at(-1),step=maskStroke.size*.22;
+      if(points.length>=1800)return;
+      if(last){
+        const distance=Math.hypot(x-last[0],y-last[1]),count=Math.min(80,Math.ceil(distance/step));
+        for(let i=1;i<count;i++)points.push([last[0]+(x-last[0])*i/count,last[1]+(y-last[1])*i/count]);
+      }
+      points.push([Math.round(x*10000)/10000,Math.round(y*10000)/10000]);
+      const c=maskCanvas.getContext('2d');c.fillStyle=maskStroke.erase?'#ac49388a':'#63935e8a';c.beginPath();c.arc(x*maskCanvas.width,y*maskCanvas.height,maskStroke.size*Math.min(maskCanvas.width,maskCanvas.height)/2,0,Math.PI*2);c.fill();
+    }
+    maskCanvas.addEventListener('pointerdown',event=>{
+      if(!maskEdit||!event.isPrimary||event.button>0)return;
+      maskStroke={id:event.pointerId,erase:maskErase,size:Number($('plMaskSize').value)/100,points:[]};
+      maskCanvas.setPointerCapture(event.pointerId);addMaskPoint(event);
+    });
+    maskCanvas.addEventListener('pointermove',event=>{if(maskStroke?.id===event.pointerId)addMaskPoint(event);});
+    maskCanvas.addEventListener('pointerup',event=>{
+      if(maskStroke?.id!==event.pointerId||!maskEdit)return;
+      addMaskPoint(event);const {id,...stroke}=maskStroke;maskStroke=null;
+      const {p,ref}=maskEdit;
+      if(p!==cur()||!p.photos.includes(ref)){closeMaskEditor();return;}
+      ref.maskStrokes=[...(ref.maskStrokes||[]),stroke];ref.cut=true;
+      showMask(maskEdit);saveComposition();updatePhotoControls(p);
+    });
+    maskCanvas.addEventListener('pointercancel',()=>{maskStroke=null;if(maskEdit)showMask(maskEdit);});
     function photoImageFor(i){return lastP?.R?.photos?.[i]||null;}
     function trySetCut(p,i,on){
       const ref=p.photos[i];if(!ref)return true;
       if(!on){delete ref.cut;delete ref.rot;return true;}
       const img=photoImageFor(i);
-      if(img&&!cutoutFor(img))return false;
+      if(img&&!photoMask(img,ref))return false;
       ref.cut=true;
       if(ref.hangX==null&&ref.hangScale==null){/* mantém no lugar do modelo; arrastar libera o movimento */}
       return true;
@@ -7386,6 +7514,9 @@
     $('plLayerFront').addEventListener('click',()=>setSelectedLayer('front'));
     $('plLayerBack').addEventListener('click',()=>setSelectedLayer('back'));
     const panInsideActive=ref=>$('plPanInside').checked&&!ref?.cut;
+    for(const [id,key] of [['plAlignBase','alignBase'],['plEqualHeight','equalHeight']]){
+      $(id).addEventListener('click',()=>{const p=cur();if(!p)return;p[key]=!p[key];saveComposition();});
+    }
     function selectedRef(){const p=cur();return p&&p.photos[zoomIndex]?{p,ref:p.photos[zoomIndex]}:null;}
     function scaleSelected(f){
       const s=selectedRef();if(!s)return;const {p,ref}=s;
