@@ -3242,6 +3242,7 @@
             <div class="pl-stage"><span class="pl-guide v" id="plGuideV"></span><span class="pl-guide h" id="plGuideH"></span><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
             <div class="pl-preview-controls" id="plPreviewControls">
             <div class="pl-layer-tools" id="plLayerTools" hidden><button type="button" class="btn btn-secondary" id="plLayerFront">Trazer para frente</button><button type="button" class="btn btn-secondary" id="plLayerBack">Enviar para trás</button></div>
+            <label class="pl-check" id="plPromoPriceMode" hidden><input type="checkbox" id="plPromoDePor"><span>Mostrar preço De / Por</span></label>
             <div class="pl-preview-tools"><p class="pl-note" id="plHint">Toque numa foto ou num texto para editar. Arraste o item selecionado para mover.</p><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer</button><button type="button" id="plRedo" class="btn btn-secondary" disabled>Refazer</button></div>
             <details id="plLayers"><summary>Camadas</summary><div class="pl-actions" id="plLayerList"></div></details>
             <div class="pl-actions" id="plAlignment" hidden><button type="button" class="btn btn-secondary" id="plAlignBase">Alinhar pela base</button><button type="button" class="btn btn-secondary" id="plEqualHeight">Igualar altura visual</button></div>
@@ -3263,6 +3264,7 @@
               <label class="pl-group">Fundo da foto
                 <select id="plPhotoStyle" class="input"><option value="frame">Manter fundo original</option><option value="cut">Remover fundo</option></select>
               </label>
+              <details class="pl-photo-more" id="plPromoPriceEdit" hidden><summary>Valores desta peça</summary><label class="pl-group">Nome curto <input id="plPromoName" maxlength="80"></label><label class="pl-group">De (R$) <input id="plPromoBefore" type="text" inputmode="decimal"></label><label class="pl-group">À vista / Por (R$) <input id="plPromoCash" type="text" inputmode="decimal"></label><label class="pl-group">No cartão (R$) <input id="plPromoCard" type="text" inputmode="decimal"></label></details>
               <button type="button" class="btn btn-secondary" id="plFixCut">Corrigir recorte</button>
               <details class="pl-photo-more"><summary>Mais ajustes</summary>
               <div id="plCutOptions" hidden>
@@ -4455,8 +4457,8 @@
     }
     function slot(P,i,r,o={}){
       const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i],home=r;
-      const price=ph&&P.tpl.id==='promo'&&ref?.k==='c'?promoPhotoPrice(ref):null;
-      if(price)r={...r,h:r.h*.85};
+      const price=ph&&isPromoTemplate(P.tpl.id)?promoPhotoPrice(ref,P.d):null;
+      if(price)r={...r,h:Math.max(r.h*.55,r.h-P.W*.14)};
       const aperture=o.path?r:null,originalFrame=r;
       const alignment=P.alignment?.get(i);
       const complete=!!ph&&!ref?.cut&&photoFit(ref)==='contain';
@@ -5593,28 +5595,43 @@
       const center=clamp(W*positions[index%positions.length],w/2+12,W-w/2-12);
       return {x:center-w/2,y:stripTop+(index%3)*(stripH-h)/2,w,h};
     }
-    function promoPhotoPrice(ref){
-      const piece=catalog().find(item=>String(item.id)===String(ref.id));
-      if(piece?.price==null||piece.price===''||!Number.isFinite(Number(piece.price)))return null;
-      const money=v=>'R$ '+Number(v).toFixed(2).replace('.',',');
-      const discounted=piece.promo&&Number(piece.promoOriginal)>Number(piece.price);
-      return {before:discounted?'De '+money(piece.promoOriginal):'',
-        current:(discounted?'Por ':'')+money(piece.price)};
+    const isPromoTemplate=id=>id==='promo'||id==='promo_fimano';
+    const promoMoney=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+    function promoPhotoPrice(ref,post){
+      if(!ref)return null;
+      const piece=ref.k==='c'?catalog().find(item=>String(item.id)===String(ref.id)):null;
+      const overrides=ref.promoPrice||{};
+      const value=(manual,fallback)=>{
+        const raw=manual!==undefined&&manual!==''?manual:fallback;
+        if(raw==null||raw==='')return null;
+        const number=typeof raw==='string'&&raw.includes(',')?Number(raw.replace(/\./g,'').replace(',','.')):Number(raw);
+        return Number.isFinite(number)&&number>=0?number:null;
+      };
+      const cash=value(overrides.cash,piece?.price);
+      if(cash==null)return null;
+      const before=value(overrides.before,piece?.promo?piece.promoOriginal:null);
+      const card=value(overrides.card,piece?.priceCard)??cash;
+      return {name:overrides.name?.trim()||piece?.name||'',cash,card,before:before>cash?before:null,
+        showBefore:post.promoDePor!==false&&before>cash};
     }
     function drawPromoPrices(P){
-      const {c,W,H,th}=P;
-      for(const {before,current,bounds,limit} of P.promoPrices.values()){
-        const w=Math.min(W*.36,Math.max(W*.19,bounds.w*.8));
-        const size=Math.min(W*.04,w*.15),h=size*(before?2.15:1.4);
-        const x=clamp(bounds.x+bounds.w/2-w/2,8,W-w-8);
+      const {c,W,H}=P;
+      for(const {name,cash,card,before,showBefore,bounds,limit} of P.promoPrices.values()){
+        const w=Math.min(W*.44,Math.max(W*.23,bounds.w*.94));
+        const h=W*.127,x=clamp(bounds.x+bounds.w/2-w/2,8,W-w-8);
         const bottom=limit?limit.y+limit.h:H-P.safeBottom;
         const y=clamp(bounds.y+bounds.h+5,8,Math.max(8,bottom-h-5));
         c.save();
-        rr(c,x,y,w,h,10);c.fillStyle=th.paper;c.fill();
-        c.textAlign='center';c.textBaseline='middle';c.fillStyle=th.ink;
-        if(before){c.font=FONT.sans(size*.65);c.fillText(before,x+w/2,y+size*.52,w-12);}
-        c.font=FONT.serif(size);
-        c.fillText(current,x+w/2,y+h-size*.67,w-12);
+        rr(c,x,y,w,h,12);c.fillStyle='#f8efe4';c.fill();
+        c.textAlign='center';c.textBaseline='middle';
+        const center=x+w/2,max=w-20;
+        c.fillStyle='#5b3c2c';c.font=FONT.sans(W*.020);
+        if(name)c.fillText(name.length>42?name.slice(0,41).trimEnd()+'…':name,center,y+h*.15,max);
+        c.fillText(showBefore?'De '+promoMoney.format(before):'À vista',center,y+h*.35,max);
+        c.fillStyle='#245a40';c.font=FONT.bold(Math.min(W*.052,w*.14));
+        c.fillText((showBefore?'Por ':'')+promoMoney.format(cash),center,y+h*.59,max);
+        c.fillStyle='#5b3c2c';c.font=FONT.sans(W*.023);
+        c.fillText('No cartão '+promoMoney.format(card),center,y+h*.84,max);
         c.restore();
       }
     }
@@ -6383,6 +6400,14 @@
       const wide=!!TPL[p.tpl].dicas;ui.plZoom.min=wide?40:hanging?55:35;ui.plZoom.max=wide?220:hanging?175:250;
       ui.plZoom.value=Math.round((p.photos[zoomIndex].hangScale||1)*100);
       const cutRef=p.photos[zoomIndex];
+      $('plPromoPriceEdit').hidden=!isPromoTemplate(p.tpl);
+      if(isPromoTemplate(p.tpl)){
+        const price=promoPhotoPrice(cutRef,p);
+        for(const [id,key] of [['plPromoName','name'],['plPromoBefore','before'],['plPromoCash','cash'],['plPromoCard','card']]){
+          const input=$(id);input.value=cutRef.promoPrice?.[key]??'';
+          const fallback=String(price?.[key]??'');input.placeholder=key==='name'?fallback:fallback.replace('.',',');
+        }
+      }
       $('plPhotoStyle').value=cutRef.cut?'cut':'frame';
       $('plCutOptions').hidden=!cutRef.cut;
       $('plCutShadow').checked=cutRef.cutShadow!==false;
@@ -6412,7 +6437,7 @@
         ? 'No Stories: toque em Adesivo > Link, cole o endereço e encaixe o adesivo no espaço pontilhado da arte.'
         : 'No feed o link não é clicável: o endereço fica escrito na arte. Coloque também o link na bio.';
     }
-    const editKeys=['photos','offsets','texts','textStyles','elementLayers','elementLayerOrder','linkDy','alignBase','equalHeight'];
+    const editKeys=['photos','offsets','texts','textStyles','elementLayers','elementLayerOrder','linkDy','alignBase','equalHeight','promoDePor'];
     const editSnapshot=post=>JSON.stringify(Object.fromEntries(editKeys.map(key=>[key,post[key]])));
     function startEditHistory(post){
       const current=editSnapshot(post),history=editHistory.get(post);
@@ -7042,6 +7067,8 @@
           ctx.setLineDash([12,7]);ctx.strokeRect(photo.x,photo.y,photo.w,photo.h);ctx.restore();
         }
       }
+      $('plPromoPriceMode').hidden=final||!isPromoTemplate(p.tpl);
+      $('plPromoDePor').checked=p.promoDePor!==false;
       $('plAlignment').hidden=final||new Set(lastP.photoHits.filter(hit=>hit.has).map(hit=>hit.i)).size<2;
       $('plAlignBase').setAttribute('aria-pressed',String(!!p.alignBase));$('plEqualHeight').setAttribute('aria-pressed',String(!!p.equalHeight));
       if($('plLayers').open)renderLayerList();
@@ -7546,6 +7573,15 @@
     $('plLayerFront').addEventListener('click',()=>setSelectedLayer('front'));
     $('plLayerBack').addEventListener('click',()=>setSelectedLayer('back'));
     const panInsideActive=ref=>$('plPanInside').checked&&!ref?.cut;
+    $('plPromoDePor').addEventListener('change',()=>{const p=cur();if(p){p.promoDePor=$('plPromoDePor').checked;saveComposition();}});
+    for(const [id,key] of [['plPromoName','name'],['plPromoBefore','before'],['plPromoCash','cash'],['plPromoCard','card']]){
+      $(id).addEventListener('change',()=>{
+        const selected=selectedRef();if(!selected)return;
+        const {p,ref}=selected,value=$(id).value.trim();
+        if(key!=='name'&&value&&!/^\d+(?:[.,]\d{1,2})?$/.test(value)){showToast('Digite o valor em reais, por exemplo 94,90.');updatePhotoControls(p);return;}
+        (ref.promoPrice??={})[key]=value;saveComposition();updatePhotoControls(p);
+      });
+    }
     for(const [id,key] of [['plAlignBase','alignBase'],['plEqualHeight','equalHeight']]){
       $(id).addEventListener('click',()=>{const p=cur();if(!p)return;p[key]=!p[key];saveComposition();});
     }
