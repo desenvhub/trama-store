@@ -3247,12 +3247,12 @@
               </div>
               <p class="pl-note">Dica: na prévia, use a roda do mouse ou o gesto de pinça (dois dedos) para aumentar/diminuir a foto selecionada. Com o teclado: setas movem (Shift = mais), + e − mudam o tamanho. A peça gruda no centro ao passar por ele.</p>
               <label class="pl-group">Formato da foto
-                <select id="plPhotoShape" class="input"><option value="auto">Automático</option><option value="portrait">Retrato 4:5</option><option value="landscape">Paisagem 4:3</option></select>
+                <select id="plPhotoShape" class="input"><option value="auto">Original da foto</option><option value="portrait">Retrato 4:5</option><option value="landscape">Paisagem 4:3</option></select>
               </label>
               <div class="pl-photo-adjust-fields">
               <label class="pl-group">Tamanho da foto (%) <input id="plZoom" type="number" min="100" max="400" step="1" value="100" inputmode="numeric"></label>
                 <label class="pl-group">Enquadramento
-                  <select id="plPhotoFit" class="input"><option value="cover">Preencher moldura</option><option value="contain">Mostrar peça inteira</option></select>
+                  <select id="plPhotoFit" class="input"><option value="cover">Preencher com recorte</option><option value="contain">Mostrar peça inteira</option></select>
                 </label>
               </div>
               <button type="button" id="plReplacePhoto" class="btn btn-secondary">Trocar foto</button>
@@ -4259,6 +4259,7 @@
       const x=Math.min(...corners.map(p=>p.x)),y=Math.min(...corners.map(p=>p.y));
       return {x,y,w:Math.max(...corners.map(p=>p.x))-x,h:Math.max(...corners.map(p=>p.y))-y};
     }
+    const photoFit=ref=>ref?.fit||(!ref?.shape||ref.shape==='auto'?'contain':'cover');
     function containPhotoRect(image,frame){
       const scale=Math.min(frame.w/image.naturalWidth,frame.h/image.naturalHeight);
       const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
@@ -4367,7 +4368,11 @@
     }
     function slot(P,i,r,o={}){
       const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i];
-      if(ph&&!o.lockShape&&!ref?.cut)r=photoFrame(r,ref?.shape);
+      const complete=!!ph&&!ref?.cut&&photoFit(ref)==='contain';
+      if(ph&&!o.floating&&!ref?.cut){
+        if(!o.lockShape||ref?.shape&&ref.shape!=='auto')r=photoFrame(r,ref?.shape);
+        if(complete)r=containPhotoRect(ph,r);
+      }
       const framed=!o.floating&&!o.free&&!o.nohit&&!o.positioned;
       if(framed||o.fixed)P.fixedPhotos.add(i);
       if(framed&&ph&&hasFreePlacement(ref)){
@@ -4375,7 +4380,7 @@
       }
       const bounds=o.nohit?null:slotBounds(P,c,r);
       if(bounds&&o.free&&!o.floating&&ph&&hasFreePlacement(ref)){
-        if(!P.freePhotos.has(i))P.freePhotos.set(i,{bounds,w:r.w,h:r.h,radius:o.r||0});
+        if(!P.freePhotos.has(i))P.freePhotos.set(i,{bounds,w:r.w,h:r.h,radius:complete?0:o.r||0});
         return;
       }
       if(ph&&ref?.cut){
@@ -4388,15 +4393,17 @@
         }
       }
       c.save();
-      if(o.path&&(!ph||!ref?.shape||ref.shape==='auto')) o.path(c); else rr(c,r.x,r.y,r.w,r.h,o.r||0);
-      c.clip();
-      if(ph&&ref?.fit==='contain'){
-        c.fillStyle=P.th.dark?'#dfd1c0':'#f3ece2';c.fillRect(r.x,r.y,r.w,r.h);
-        const fit=containPhotoRect(ph,r);c.drawImage(ph,fit.x,fit.y,fit.w,fit.h);
-      }else if(ph){
+      if(complete){
+        c.drawImage(ph,r.x,r.y,r.w,r.h);
+      }else{
+        if(o.path&&(!ph||!ref?.shape||ref.shape==='auto'))o.path(c);
+        else rr(c,r.x,r.y,r.w,r.h,o.r||0);
+        c.clip();
+      }
+      if(ph&&!complete){
         const fx=ref?.fx??.5,fy=ref?.fy??.35,cr=coverRect(ph,r.w,r.h,fx,fy,ref?.zoom);
         c.drawImage(ph,cr.sx,cr.sy,cr.sw,cr.sh,r.x,r.y,r.w,r.h);
-      }else{
+      }else if(!ph){
         c.fillStyle=P.th.dark?'rgba(255,255,255,.08)':'rgba(125,85,55,.12)';c.fillRect(r.x,r.y,r.w,r.h);
         if(P.mode==='edit'){
           c.strokeStyle=P.th.accent;c.globalAlpha=.55;c.lineWidth=3;c.setLineDash([14,12]);
@@ -4436,8 +4443,10 @@
         const ref=P.d.photos[i];
         if(!P.R.photos[i]||P.fixedPhotos.has(i)||!hasFreePlacement(ref)||P.freePhotos.has(i))return;
         const w=W*.4,h=H*.28;
-        const fallback=photoFrame({x:(W-w)/2,y:(H-h)/2,w,h},ref.shape);
-        P.freePhotos.set(i,{bounds:fallback,w:fallback.w,h:fallback.h,radius:8});
+        const frame=photoFrame({x:(W-w)/2,y:(H-h)/2,w,h},ref.shape);
+        const complete=!ref.cut&&photoFit(ref)==='contain';
+        const fallback=complete?containPhotoRect(P.R.photos[i],frame):frame;
+        P.freePhotos.set(i,{bounds:fallback,w:fallback.w,h:fallback.h,radius:complete?0:8});
       });
       const freeOrder=[...P.freePhotos].sort((a,b)=>(Number(P.d.photos[a[0]]?.z)||0)-(Number(P.d.photos[b[0]]?.z)||0));
       for(const [i,photo] of freeOrder){
@@ -6153,7 +6162,7 @@
         text:FASHION_STYLES.find(style=>p.tpl==='estilos'&&style.id===p.photos[i].styleId)?.name||'Foto '+(i+1)})));
       ui.plZoomPhoto.value=String(zoomIndex);
       ui.plPhotoShape.value=p.photos[zoomIndex].shape||'auto';
-      $('plPhotoFit').value=p.photos[zoomIndex].fit||'cover';
+      $('plPhotoFit').value=photoFit(p.photos[zoomIndex]);
       const hanging=TPL[p.tpl].engine==='varal';
       const wide=!!TPL[p.tpl].dicas;ui.plZoom.min=wide?40:hanging?55:35;ui.plZoom.max=wide?220:hanging?175:250;
       ui.plZoom.value=Math.round((p.photos[zoomIndex].hangScale||1)*100);
@@ -6162,7 +6171,7 @@
       $('plCutOptions').hidden=!cutRef.cut;
       $('plCutShadow').checked=cutRef.cutShadow!==false;
       $('plInnerZoom').value=String(Math.round((Number(cutRef.zoom)||1)*100));$('plInnerVal').textContent=$('plInnerZoom').value;
-      $('plInnerZoom').disabled=!!cutRef.cut||cutRef.fit==='contain';$('plPanInside').disabled=!!cutRef.cut||cutRef.fit==='contain';
+      $('plInnerZoom').disabled=!!cutRef.cut||photoFit(cutRef)==='contain';$('plPanInside').disabled=!!cutRef.cut||photoFit(cutRef)==='contain';
       $('plPhotoRot').value=String(Number(cutRef.rot)||0);$('plRotVal').textContent=String(Number(cutRef.rot)||0);
     }
     function startReplace(p,ref){
@@ -7116,13 +7125,16 @@
     ui.plZoomPhoto.addEventListener('change',()=>{zoomIndex=Number(ui.plZoomPhoto.value);updatePhotoControls(cur());});
     $('plPhotoFit').addEventListener('change',()=>{
       const p=cur(),ref=p?.photos[zoomIndex];if(!ref)return;
-      if($('plPhotoFit').value==='contain')ref.fit='contain';else delete ref.fit;
+      ref.fit=$('plPhotoFit').value;
+      updatePhotoControls(p);
       saveComposition();
     });
     ui.plPhotoShape.addEventListener('change',()=>{
       const p=cur(),ref=p?.photos[zoomIndex];
       if(!ref)return;
       ref.shape=ui.plPhotoShape.value;
+      delete ref.fit;
+      updatePhotoControls(p);
       saveComposition();
     });
     ui.plZoom.addEventListener('change',()=>{
@@ -7192,7 +7204,7 @@
     const guideV=$('plGuideV'),guideH=$('plGuideH');
     function showGuides(v,hz){guideV.style.display=v?'block':'none';guideH.style.display=hz?'block':'none';}
     function hideGuides(){showGuides(false,false);}
-    const panInsideActive=ref=>$('plPanInside').checked&&!ref?.cut&&ref?.fit!=='contain';
+    const panInsideActive=ref=>$('plPanInside').checked&&!ref?.cut&&photoFit(ref)!=='contain';
     function selectedRef(){const p=cur();return p&&p.photos[zoomIndex]?{p,ref:p.photos[zoomIndex]}:null;}
     function scaleSelected(f){
       const s=selectedRef();if(!s)return;const {p,ref}=s;
