@@ -3252,11 +3252,12 @@
               <button type="button" id="plReplacePhoto" class="btn btn-secondary">Trocar foto</button>
               <label class="pl-check pl-frame-pan"><input type="checkbox" id="plPanInside"><span>Mover dentro da moldura</span></label>
               <label class="pl-group pl-frame-pan">Zoom dentro da moldura (<span id="plInnerVal">100</span>%)
-                <input id="plInnerZoom" type="range" min="100" max="400" step="5" value="100"></label>
-              <details class="pl-photo-more"><summary>Mais ajustes</summary>
-              <label class="pl-group">Estilo da foto
-                <select id="plPhotoStyle" class="input"><option value="frame">Moldura (retângulo, como já era)</option><option value="cut">Recortada: o fundo some e a peça se encaixa na arte</option></select>
+                <input id="plInnerZoom" type="range" min="100" max="1200" step="5" value="100"></label>
+              <button type="button" class="btn btn-secondary" id="plFitFrameHeight" hidden>Ajustar à altura da moldura</button>
+              <label class="pl-group">Fundo da foto
+                <select id="plPhotoStyle" class="input"><option value="frame">Manter fundo original</option><option value="cut">Remover fundo</option></select>
               </label>
+              <details class="pl-photo-more"><summary>Mais ajustes</summary>
               <div id="plCutOptions" hidden>
                 <label class="pl-check"><input type="checkbox" id="plCutShadow" checked><span>Sombra suave no chão</span></label>
                 <label class="pl-group">Inclinação da peça (<span id="plRotVal">0</span>°)
@@ -4295,8 +4296,15 @@
       return index===0&&['arch','felicita','frase'].includes(template?.engine);
     }
     const framePhotoY=(post,ref,index)=>ref?.frameY??(usesArchPhoto(post,index)?.88:.5);
-    const innerPhotoZoom=(post,ref,index)=>clamp(Number(ref?.zoom)||
-      (usesArchPhoto(post,index)&&photoFit(ref)==='contain'?1.35:1),1,4);
+    function frameHeightZoom(image,frame){
+      if(!image?.naturalWidth||!frame?.w||!frame?.h)return 1.35;
+      return clamp(frame.h*.95/containPhotoRect(image,frame).h,1,12);
+    }
+    function innerPhotoZoom(post,ref,index,image,frame){
+      const complete=photoFit(ref)==='contain';
+      const auto=complete&&usesArchPhoto(post,index)?frameHeightZoom(image,frame):1;
+      return clamp(Number(ref?.zoom)||auto,1,complete?12:4);
+    }
     function containPhotoRect(image,frame){
       const scale=Math.min(frame.w/image.naturalWidth,frame.h/image.naturalHeight);
       const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
@@ -4450,7 +4458,7 @@
       if(aperture){o.path(c);c.clip();}
       if(complete){
         if(!aperture){rr(c,r.x,r.y,r.w,r.h,0);c.clip();}
-        const fit=containPhotoRect(ph,r),z=innerPhotoZoom(P.d,ref,i),w=fit.w*z,h=fit.h*z;
+        const fit=containPhotoRect(ph,r),z=innerPhotoZoom(P.d,ref,i,ph,r),w=fit.w*z,h=fit.h*z;
         const x=r.x+(r.w-w)*(ref?.fx??.5),y=r.y+(r.h-h)*framePhotoY(P.d,ref,i);
         c.drawImage(ph,x,y,w,h);
       }else{
@@ -6291,7 +6299,11 @@
       $('plPhotoStyle').value=cutRef.cut?'cut':'frame';
       $('plCutOptions').hidden=!cutRef.cut;
       $('plCutShadow').checked=cutRef.cutShadow!==false;
-      $('plInnerZoom').value=String(Math.round(innerPhotoZoom(p,cutRef,zoomIndex)*100));$('plInnerVal').textContent=$('plInnerZoom').value;
+      const frame=[...(lastP?.photoHits||[])].reverse().find(hit=>hit.i===zoomIndex&&hit.has);
+      $('plInnerZoom').max=photoFit(cutRef)==='contain'?1200:400;
+      $('plInnerZoom').value=String(Math.round(innerPhotoZoom(p,cutRef,zoomIndex,photoImageFor(zoomIndex),frame)*100));
+      $('plInnerVal').textContent=$('plInnerZoom').value;
+      $('plFitFrameHeight').hidden=!!cutRef.cut||!usesArchPhoto(p,zoomIndex);
       $('plInnerZoom').disabled=!!cutRef.cut;$('plPanInside').disabled=!!cutRef.cut;
       $('plPhotoRot').value=String(Number(cutRef.rot)||0);$('plRotVal').textContent=String(Number(cutRef.rot)||0);
     }
@@ -6978,7 +6990,7 @@
           const img=photoImageFor(h.i);
           if(img){
             const whole=photoFit(ref)==='contain',fit=whole?Math.min:Math.max;
-            const sc=fit(h.w/img.naturalWidth,h.h/img.naturalHeight)*innerPhotoZoom(p,ref,h.i);
+            const sc=fit(h.w/img.naturalWidth,h.h/img.naturalHeight)*innerPhotoZoom(p,ref,h.i,img,h);
             const ovx=img.naturalWidth*sc-h.w,ovy=img.naturalHeight*sc-h.h;
             const o=gesture.orig;
             if(Math.abs(ovx)>1)ref.fx=clamp((o.fx??.5)-dx/ovx,0,1);
@@ -7378,7 +7390,8 @@
     function scaleSelected(f){
       const s=selectedRef();if(!s)return;const {p,ref}=s;
       if(panInsideActive(ref)){
-        const z=clamp(innerPhotoZoom(p,ref,zoomIndex)*f,1,4);
+        const hit=[...(lastP?.photoHits||[])].reverse().find(item=>item.i===zoomIndex&&item.has);
+        const z=clamp(innerPhotoZoom(p,ref,zoomIndex,photoImageFor(zoomIndex),hit)*f,1,Number($('plInnerZoom').max)/100);
         ref.zoom=z;
         $('plInnerZoom').value=String(Math.round(z*100));$('plInnerVal').textContent=String(Math.round(z*100));
       }else{
@@ -7411,6 +7424,14 @@
       const s=selectedRef();if(!s)return;
       $('plHint').textContent=$('plPanInside').checked?'Arraste a foto para enquadrar dentro da moldura. Use a roda do mouse ou a pinça para dar zoom.':'Arraste a foto para movê-la na arte. Use a roda do mouse ou a pinça para mudar o tamanho.';
       updatePhotoControls(s.p);
+    });
+    $('plFitFrameHeight').addEventListener('click',()=>{
+      const selected=selectedRef();if(!selected||!lastP)return;
+      const {p,ref}=selected,hit=[...lastP.photoHits].reverse().find(item=>item.i===zoomIndex&&item.has);
+      ref.fit='contain';ref.zoom=frameHeightZoom(photoImageFor(zoomIndex),hit);
+      ref.fx=.5;delete ref.frameY;
+      $('plPanInside').checked=true;
+      saveComposition();updatePhotoControls(p);
     });
     $('plInnerZoom').addEventListener('input',()=>{
       const s=selectedRef();if(!s)return;const z=Number($('plInnerZoom').value)/100;
