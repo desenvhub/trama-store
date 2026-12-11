@@ -5423,6 +5423,12 @@
     function unifiedImageIsCurrent(post){
       return !post.aiUnified||post.aiReferenceSignature===photoReferenceSignature(post);
     }
+    function extraPhotoBox(W,stripTop,stripH,index){
+      const w=W*.43,h=stripH*.83;
+      const positions=[.5,.24,.76,.37,.63,.16,.84,.44,.56,.28,.72,.5];
+      const center=clamp(W*positions[index%positions.length],w/2+12,W-w/2-12);
+      return {x:center-w/2,y:stripTop+(index%3)*(stripH-h)/2,w,h};
+    }
     function drawScene(c,W,H,d,R,mode){
       const P=drawLayout(c,W,H,d,R,mode);
       drawFreePhotos(P);
@@ -5609,17 +5615,13 @@
       }
       const extras=P.d.photos.slice(P.tpl.max,photoLimit(P.d));
       if(extras.length){
-        const stripH=Math.min(H*.24,W*.45),gap=12,cols=Math.min(extras.length,3),rows=Math.ceil(extras.length/cols);
+        const stripH=Math.min(H*.24,W*.45);
         P.H=H-stripH;
         ENGINES[P.tpl.engine](P);
         P.H=H;
-        const stripTop=H-P.safeBottom-stripH+gap;
-        const cellH=(stripH-gap*(rows+1))/rows;
-        const cellW=(W-96-gap*(cols-1))/cols;
+        const stripTop=H-P.safeBottom-stripH;
         extras.forEach((_,index)=>{
-          const row=Math.floor(index/cols),col=index%cols,rowCount=Math.min(cols,extras.length-row*cols);
-          const x=(W-rowCount*cellW-(rowCount-1)*gap)/2+col*(cellW+gap);
-          slot(P,P.tpl.max+index,{x,y:stripTop+row*(cellH+gap),w:cellW,h:cellH},{r:12});
+          slot(P,P.tpl.max+index,extraPhotoBox(W,stripTop,stripH,index),{r:12});
         });
       }else ENGINES[P.tpl.engine](P);
       drawLinkSpace(P);
@@ -12775,6 +12777,217 @@ function catalogShareAdminCode(){
   };
 }
 
+/* ===================================================================
+   SÓ NO APP (Visualizar catálogo): links separados por peça.
+   Este código é injetado apenas na pré-visualização (blob:) — NÃO entra no
+   catalogo.html gerado por "Gerar catálogo", então o catálogo online não muda.
+   O catálogo online já abre a peça direto por ?p=REF; aqui só montamos esses links.
+   =================================================================== */
+function catalogPieceLinksPreviewCode(){
+  if(location.protocol !== 'blob:') return;
+  var BASE_KEY = 'trama_catalog_public_base_v2';
+  function getBase(){
+    var b = 'https://desenvhub.github.io/catalogotramastore/';
+    try{ var s = localStorage.getItem(BASE_KEY); if(s) b = s; }catch(e){}
+    return b;
+  }
+  function cleanBase(b){ return (b || '').trim().split('#')[0].split('?')[0]; }
+  function pieceUrl(base, ref){ return cleanBase(base) + '?p=' + encodeURIComponent(ref); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  /* Os botões de compartilhar que já existem nos cards e na tela da peça passam a gerar
+     o link público (e não mais o endereço temporário da pré-visualização). */
+  window.buildShareUrl = function(ref){ return pieceUrl(getBase(), ref); };
+
+  function pieces(){
+    var cards = document.querySelectorAll('#grid .card');
+    var out = [];
+    Array.prototype.forEach.call(cards, function(c){
+      if(c.style.display === 'none' || c.getAttribute('data-disp') === '0') return;
+      var ref = c.getAttribute('data-ref') || '';
+      if(!ref) return;
+      var n = c.querySelector('.card-name'), co = c.querySelector('.card-color'), im = c.querySelector('.card-img img');
+      out.push({
+        ref: ref,
+        name: n ? n.textContent.trim() : '',
+        color: co ? co.textContent.split('|')[0].trim() : '',
+        img: im ? (im.getAttribute('src') || im.getAttribute('data-src') || '') : ''
+      });
+    });
+    return out;
+  }
+  function label(p){ return (p.name || 'Peça') + (p.color ? ' (' + p.color + ')' : ''); }
+  function msgOne(p, url){ return 'Olha essa peça da Trama Store: ' + label(p) + '\n' + url; }
+
+  function copyText(t, okMsg){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(function(){ toast(okMsg); }, function(){ window.prompt('Copie:', t); });
+    } else { window.prompt('Copie:', t); }
+  }
+  function sendText(t){
+    if(navigator.share){
+      navigator.share({ title: 'Trama Store', text: t }).catch(function(e){ if(!e || e.name !== 'AbortError') window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); });
+    } else { window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
+  }
+
+  var btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'btnLinksPecas';
+  btn.innerHTML = '&#128279; Links das pe\u00e7as';
+  btn.style.cssText = 'display:inline-flex;align-items:center;height:40px;padding:0 14px;border:0;border-radius:10px;background:#141414;color:#c9a96e;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap';
+  var tb = document.querySelector('.toolbar'), ref0 = document.getElementById('btnEnviarSel');
+  if(ref0 && ref0.parentNode){ ref0.parentNode.insertBefore(btn, ref0.nextSibling); }
+  else if(tb){ tb.appendChild(btn); }
+  else { document.body.appendChild(btn); }
+
+  var sheet = document.createElement('div');
+  sheet.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-end;justify-content:center;z-index:9999';
+  sheet.innerHTML = '<div style="background:#fff;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:16px;display:flex;flex-direction:column;gap:10px;font-family:system-ui,sans-serif;max-height:92vh">'
+    + '<div style="font-weight:700;font-size:16px">Links separados por pe\u00e7a</div>'
+    + '<div id="lpSum" style="font-size:13px;color:#666;line-height:1.5"></div>'
+    + '<label style="font-size:12px;color:#888">Link do seu cat\u00e1logo</label>'
+    + '<input id="lpBase" type="text" inputmode="url" style="padding:9px;border:1px solid #ccc;border-radius:8px;font-size:13px">'
+    + '<input id="lpSearch" type="search" placeholder="Buscar na lista (nome, cor ou ref)" style="padding:9px;border:1px solid #ccc;border-radius:8px;font-size:13px">'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap">'
+    +   '<button id="lpCopyAll" type="button" style="flex:1;padding:9px;border:1px solid #ccc;border-radius:9px;background:#fff;font-size:13px">&#128203; Copiar todos</button>'
+    +   '<button id="lpCsv" type="button" style="flex:1;padding:9px;border:1px solid #ccc;border-radius:9px;background:#fff;font-size:13px">&#11015; Baixar planilha (.csv)</button>'
+    + '</div>'
+    + '<div id="lpList" style="overflow:auto;border:1px solid #eee;border-radius:10px;min-height:80px;flex:1"></div>'
+    + '<div style="font-size:11.5px;color:#888;line-height:1.5">Cada link abre s\u00f3 aquela pe\u00e7a no cat\u00e1logo online. Vale para as pe\u00e7as que est\u00e3o aparecendo com os filtros de agora. A pe\u00e7a precisa j\u00e1 estar no cat\u00e1logo publicado no seu site.</div>'
+    + '<button id="lpClose" type="button" style="padding:8px;border:0;background:none;color:#888;font-size:13px">Fechar</button></div>';
+  document.body.appendChild(sheet);
+  function q(id){ return sheet.querySelector('#' + id); }
+
+  var toastEl = document.createElement('div');
+  toastEl.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#141414;color:#fff;padding:10px 16px;border-radius:10px;font:600 13px system-ui,sans-serif;z-index:10000;display:none';
+  document.body.appendChild(toastEl);
+  var toastT;
+  function toast(m){ toastEl.textContent = m; toastEl.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(function(){ toastEl.style.display = 'none'; }, 2200); }
+
+  var current = [];
+  function baseNow(){
+    var b = q('lpBase').value.trim();
+    if(!/^https?:\/\//i.test(b)){ alert('Cole o link do seu cat\u00e1logo (come\u00e7a com https://).'); return null; }
+    try{ localStorage.setItem(BASE_KEY, b); }catch(e){}
+    return b;
+  }
+  function shown(){
+    var t = q('lpSearch').value.trim().toLowerCase();
+    if(!t) return current;
+    return current.filter(function(p){ return (p.name + ' ' + p.color + ' ' + p.ref).toLowerCase().indexOf(t) >= 0; });
+  }
+  function render(){
+    var list = shown(), base = q('lpBase').value.trim();
+    q('lpSum').textContent = current.length
+      ? current.length + (current.length === 1 ? ' pe\u00e7a aparecendo' : ' pe\u00e7as aparecendo') + ' com os filtros de agora.'
+      : 'Nenhuma pe\u00e7a aparecendo. Ajuste os filtros e abra de novo.';
+    q('lpList').innerHTML = list.map(function(p, i){
+      return '<div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid #f0f0f0">'
+        + (p.img ? '<img src="' + esc(p.img) + '" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:8px;flex:none;background:#eee">' : '<div style="width:44px;height:44px;border-radius:8px;background:#eee;flex:none"></div>')
+        + '<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(p.name) + '</div>'
+        + '<div style="font-size:11.5px;color:#888;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(p.color) + (p.color ? ' \u00b7 ' : '') + 'Ref: ' + esc(p.ref) + '</div></div>'
+        + '<button type="button" data-a="copy" data-i="' + i + '" style="padding:7px 10px;border:1px solid #ccc;border-radius:8px;background:#fff;font-size:12px">Copiar</button>'
+        + '<button type="button" data-a="send" data-i="' + i + '" style="padding:7px 10px;border:0;border-radius:8px;background:#25a244;color:#fff;font-size:12px;font-weight:700">Enviar</button>'
+        + '</div>';
+    }).join('') || '<div style="padding:16px;font-size:13px;color:#888">Nada encontrado.</div>';
+    q('lpList').__rows = list;
+    void base;
+  }
+
+  btn.addEventListener('click', function(){
+    current = pieces();
+    q('lpBase').value = getBase();
+    q('lpSearch').value = '';
+    render();
+    sheet.style.display = 'flex';
+  });
+  q('lpBase').addEventListener('input', render);
+  q('lpSearch').addEventListener('input', render);
+  q('lpClose').onclick = function(){ sheet.style.display = 'none'; };
+  sheet.addEventListener('click', function(e){ if(e.target === sheet) sheet.style.display = 'none'; });
+
+  q('lpList').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-a]');
+    if(!b) return;
+    var p = q('lpList').__rows[Number(b.getAttribute('data-i'))];
+    var base = baseNow();
+    if(!p || !base) return;
+    var url = pieceUrl(base, p.ref);
+    if(b.getAttribute('data-a') === 'copy') copyText(url, 'Link copiado!');
+    else sendText(msgOne(p, url));
+  });
+  q('lpCopyAll').onclick = function(){
+    var base = baseNow(); if(!base) return;
+    var list = shown();
+    if(!list.length){ toast('Nenhuma pe\u00e7a na lista.'); return; }
+    copyText(list.map(function(p){ return label(p) + '\n' + pieceUrl(base, p.ref); }).join('\n\n'), list.length + ' links copiados!');
+  };
+  q('lpCsv').onclick = function(){
+    var base = baseNow(); if(!base) return;
+    var list = shown();
+    if(!list.length){ toast('Nenhuma pe\u00e7a na lista.'); return; }
+    function cell(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+    var rows = [['Pe\u00e7a','Cor','Ref','Link'].map(cell).join(';')];
+    list.forEach(function(p){ rows.push([p.name, p.color, p.ref, pieceUrl(base, p.ref)].map(cell).join(';')); });
+    var blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'links-pecas-trama.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  };
+
+  /* ---- Atalho em cada peça: "Copiar link" e "Enviar" direto no card (só na pré-visualização) ---- */
+  var BTN_CSS = 'flex:1;padding:9px 6px;border-radius:9px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;';
+  function cardInfo(card){
+    var n = card.querySelector('.card-name'), co = card.querySelector('.card-color');
+    return { name: n ? n.textContent.trim() : '', color: co ? co.textContent.split('|')[0].trim() : '' };
+  }
+  function decorate(card){
+    if(card.__trLinks) return;
+    var ref = card.getAttribute('data-ref');
+    if(!ref) return;
+    card.__trLinks = true;
+    var bar = document.createElement('div');
+    bar.className = 'tr-admin-links';
+    bar.style.cssText = 'display:flex;gap:6px;padding:0 12px 12px';
+    bar.innerHTML = '<button type="button" data-k="copy" style="' + BTN_CSS + 'border:1px solid #c9a96e;background:#fff;color:#7c6236">&#128279; Copiar link</button>'
+      + '<button type="button" data-k="send" style="' + BTN_CSS + 'border:0;background:#25a244;color:#fff">&#128228; Enviar</button>';
+    bar.addEventListener('click', function(e){
+      e.stopPropagation();
+      var b = e.target.closest('button[data-k]');
+      if(!b) return;
+      var url = pieceUrl(getBase(), ref);
+      if(b.getAttribute('data-k') === 'copy') copyText(url, 'Link copiado!');
+      else sendText(msgOne(cardInfo(card), url));
+    });
+    card.appendChild(bar);
+  }
+  function scan(){ Array.prototype.forEach.call(document.querySelectorAll('#grid .card'), decorate); }
+  var grid = document.getElementById('grid');
+  if(grid && window.MutationObserver){ new MutationObserver(scan).observe(grid, { childList: true }); }
+  scan();
+
+  /* Mesma coisa na tela cheia da peça */
+  var dAct = document.getElementById('detailActions');
+  function decorateDetail(){
+    if(!dAct || dAct.querySelector('.tr-detail-copy')) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tr-detail-copy';
+    b.innerHTML = '&#128279; Copiar link';
+    b.style.cssText = BTN_CSS + 'flex:0 0 auto;padding:0 14px;height:42px;border:1px solid #c9a96e;background:#fff;color:#7c6236';
+    b.addEventListener('click', function(e){
+      e.stopPropagation();
+      var info = document.getElementById('detailInfo'), m = info && /Ref:\s*(\S+)/i.exec(info.textContent);
+      if(!m){ toast('N\u00e3o achei a ref desta pe\u00e7a.'); return; }
+      copyText(pieceUrl(getBase(), m[1].toLowerCase()), 'Link copiado!');
+    });
+    dAct.appendChild(b);
+  }
+  if(dAct && window.MutationObserver){ new MutationObserver(decorateDetail).observe(dAct, { childList: true }); }
+  decorateDetail();
+}
+
 function montarHtmlCatalogoClientes(){
   var style = ''
     + '*{margin:0;padding:0;box-sizing:border-box}'
@@ -13331,6 +13544,12 @@ function gerarCatalogoClientes(){
 function visualizarCatalogoClientes(){
   var win = window.open('', '_blank');
   var html = montarHtmlCatalogoClientes();
+  /* Só na pré-visualização do app: acrescenta o painel "Links das peças".
+     O catalogo.html baixado em "Gerar catálogo" não recebe isso. */
+  var cut = html.lastIndexOf('</body>');
+  if(cut >= 0){
+    html = html.slice(0, cut) + '<script>(' + catalogPieceLinksPreviewCode.toString() + ')();<' + '/script>' + html.slice(cut);
+  }
   var blob = new Blob([html], {type:"text/html"});
   var url = URL.createObjectURL(blob);
   if(win){ win.location.href = url; }
