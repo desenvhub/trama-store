@@ -410,7 +410,7 @@
   .pl-preview-tools .pl-note{flex:1;min-width:12em;margin:0;}
   .pl-preview-modes [aria-pressed="true"]{background:var(--accent,#87673c);color:#fff;}
   #plPreviewDialog .pl-photo-adjust:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
-  #plPreviewDialog .pl-photo-more{grid-column:1/-1;}
+  #plPreviewDialog :is(.pl-photo-more,.pl-frame-pan){grid-column:1/-1;}
   #plPreviewDialog .pl-photo-more summary{cursor:pointer;padding:8px 0;}
   #plPreviewDialog.final-view :is(.pl-preview-tools,#plInlineText,#plPhotoAdjust,#plMoveWrap,#plResetPos,#plLinkPositionWrap){display:none;}
   #plMoveWrap{display:none!important;}
@@ -3250,6 +3250,9 @@
               </label>
               <label class="pl-group">Tamanho da foto (%) <input id="plZoom" type="number" min="100" max="400" step="1" value="100" inputmode="numeric"></label>
               <button type="button" id="plReplacePhoto" class="btn btn-secondary">Trocar foto</button>
+              <label class="pl-check pl-frame-pan"><input type="checkbox" id="plPanInside"><span>Mover dentro da moldura</span></label>
+              <label class="pl-group pl-frame-pan">Zoom dentro da moldura (<span id="plInnerVal">100</span>%)
+                <input id="plInnerZoom" type="range" min="100" max="400" step="5" value="100"></label>
               <details class="pl-photo-more"><summary>Mais ajustes</summary>
               <label class="pl-group">Estilo da foto
                 <select id="plPhotoStyle" class="input"><option value="frame">Moldura (retângulo, como já era)</option><option value="cut">Recortada: o fundo some e a peça se encaixa na arte</option></select>
@@ -3264,9 +3267,7 @@
                 </div>
               </div>
               <p class="pl-note" id="plCutNote" role="status"></p>
-              <label class="pl-check"><input type="checkbox" id="plPanInside"><span>Arrastar move o enquadramento dentro da moldura (sem mudar a moldura)</span></label>
-              <label class="pl-group">Zoom dentro da moldura (<span id="plInnerVal">100</span>%)
-                <input id="plInnerZoom" type="range" min="100" max="400" step="5" value="100"></label>
+
               <div class="pl-sel-tools">
                 <button type="button" id="plToFront" class="btn btn-secondary">Trazer para frente</button>
                 <button type="button" id="plToBack" class="btn btn-secondary">Enviar para trás</button>
@@ -4288,6 +4289,7 @@
       return {x,y,w:Math.max(...corners.map(p=>p.x))-x,h:Math.max(...corners.map(p=>p.y))-y};
     }
     const photoFit=ref=>ref?.fit||(!ref?.shape||ref.shape==='auto'?'contain':'cover');
+    const innerPhotoZoom=(post,ref)=>clamp(Number(ref?.zoom)||(post?.tpl==='colecao'&&photoFit(ref)==='contain'?1.35:1),1,4);
     function containPhotoRect(image,frame){
       const scale=Math.min(frame.w/image.naturalWidth,frame.h/image.naturalHeight);
       const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
@@ -4402,7 +4404,7 @@
       const complete=!!ph&&!ref?.cut&&photoFit(ref)==='contain';
       if(ph&&!o.floating&&!ref?.cut){
         if(!o.lockShape||ref?.shape&&ref.shape!=='auto')r=photoFrame(r,ref?.shape);
-        if(complete)r=containPhotoRect(ph,r);
+        if(complete&&!aperture)r=containPhotoRect(ph,r);
       }
       const framed=!o.floating&&(!o.free||price)&&!o.nohit&&!o.positioned;
       if(framed||o.fixed)P.fixedPhotos.add(i);
@@ -4440,7 +4442,10 @@
       c.save();
       if(aperture){o.path(c);c.clip();}
       if(complete){
-        c.drawImage(ph,r.x,r.y,r.w,r.h);
+        if(!aperture){rr(c,r.x,r.y,r.w,r.h,0);c.clip();}
+        const fit=containPhotoRect(ph,r),z=innerPhotoZoom(P.d,ref),w=fit.w*z,h=fit.h*z;
+        const x=r.x+(r.w-w)*(ref?.fx??.5),y=r.y+(r.h-h)*(ref?.frameY??(P.tpl.id==='colecao'?.88:.5));
+        c.drawImage(ph,x,y,w,h);
       }else{
         if(!aperture){rr(c,r.x,r.y,r.w,r.h,o.r||0);c.clip();}
       }
@@ -6279,8 +6284,8 @@
       $('plPhotoStyle').value=cutRef.cut?'cut':'frame';
       $('plCutOptions').hidden=!cutRef.cut;
       $('plCutShadow').checked=cutRef.cutShadow!==false;
-      $('plInnerZoom').value=String(Math.round((Number(cutRef.zoom)||1)*100));$('plInnerVal').textContent=$('plInnerZoom').value;
-      $('plInnerZoom').disabled=!!cutRef.cut||photoFit(cutRef)==='contain';$('plPanInside').disabled=!!cutRef.cut||photoFit(cutRef)==='contain';
+      $('plInnerZoom').value=String(Math.round(innerPhotoZoom(p,cutRef)*100));$('plInnerVal').textContent=$('plInnerZoom').value;
+      $('plInnerZoom').disabled=!!cutRef.cut;$('plPanInside').disabled=!!cutRef.cut;
       $('plPhotoRot').value=String(Number(cutRef.rot)||0);$('plRotVal').textContent=String(Number(cutRef.rot)||0);
     }
     function startReplace(p,ref){
@@ -6965,11 +6970,15 @@
         if(panInsideActive(ref)){
           const img=photoImageFor(h.i);
           if(img){
-            const z=clamp(Number(ref.zoom)||1,1,4),sc=Math.max(h.w/img.naturalWidth,h.h/img.naturalHeight)*z;
+            const whole=photoFit(ref)==='contain',fit=whole?Math.min:Math.max;
+            const sc=fit(h.w/img.naturalWidth,h.h/img.naturalHeight)*innerPhotoZoom(p,ref);
             const ovx=img.naturalWidth*sc-h.w,ovy=img.naturalHeight*sc-h.h;
             const o=gesture.orig;
-            if(ovx>1)ref.fx=clamp((o.fx??.5)-dx/ovx,0,1);
-            if(ovy>1)ref.fy=clamp((o.fy??.35)-dy/ovy,0,1);
+            if(Math.abs(ovx)>1)ref.fx=clamp((o.fx??.5)-dx/ovx,0,1);
+            if(Math.abs(ovy)>1){
+              if(whole)ref.frameY=clamp((o.frameY??(p.tpl==='colecao'?.88:.5))-dy/ovy,0,1);
+              else ref.fy=clamp((o.fy??.35)-dy/ovy,0,1);
+            }
           }
         }else{
           let nx=clamp(h.hang.x+dx/canvas.width,0,1),ny=clamp(h.hang.y+dy/canvas.height,0,1);
@@ -7002,6 +7011,7 @@
           const ref=p.photos[g.hit.i];
           if(ref) rememberMove(p,()=>{
             ref.fx=g.orig.fx;ref.fy=g.orig.fy;
+            if(g.orig.frameY==null)delete ref.frameY;else ref.frameY=g.orig.frameY;
             if(g.orig.zoom==null)delete ref.zoom;else ref.zoom=g.orig.zoom;
             if(g.orig.hangScale==null)delete ref.hangScale;else ref.hangScale=g.orig.hangScale;
             if(g.orig.hangX==null)delete ref.hangX;else ref.hangX=g.orig.hangX;
@@ -7356,13 +7366,13 @@
     }
     $('plLayerFront').addEventListener('click',()=>setSelectedLayer('front'));
     $('plLayerBack').addEventListener('click',()=>setSelectedLayer('back'));
-    const panInsideActive=ref=>$('plPanInside').checked&&!ref?.cut&&photoFit(ref)!=='contain';
+    const panInsideActive=ref=>$('plPanInside').checked&&!ref?.cut;
     function selectedRef(){const p=cur();return p&&p.photos[zoomIndex]?{p,ref:p.photos[zoomIndex]}:null;}
     function scaleSelected(f){
       const s=selectedRef();if(!s)return;const {p,ref}=s;
       if(panInsideActive(ref)){
-        const z=clamp((Number(ref.zoom)||1)*f,1,4);
-        if(z<=1.001)delete ref.zoom;else ref.zoom=z;
+        const z=clamp(innerPhotoZoom(p,ref)*f,1,4);
+        ref.zoom=z;
         $('plInnerZoom').value=String(Math.round(z*100));$('plInnerVal').textContent=String(Math.round(z*100));
       }else{
         const lo=Number(ui.plZoom.min)/100,hi=Number(ui.plZoom.max)/100;
@@ -7398,7 +7408,7 @@
     $('plInnerZoom').addEventListener('input',()=>{
       const s=selectedRef();if(!s)return;const z=Number($('plInnerZoom').value)/100;
       $('plInnerVal').textContent=String(Math.round(z*100));
-      if(z<=1.001)delete s.ref.zoom;else s.ref.zoom=z;
+      s.ref.zoom=z;
       persist();paintNow();later('post-thumb',saveThumb,400);
     });
     canvas.addEventListener('wheel',e=>{
