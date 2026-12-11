@@ -3718,8 +3718,8 @@
       {id:'promo', name:'Promoção', engine:'split', max:2, side:'right', mid:['kicker:accent','script','big:accent','~','sub'], fields:[
         F('kicker','Chamada','OFERTA DA SEMANA','caps',26,1),
         F('script','Destaque manuscrito','Promoção','script',150,2),
-        F('big','Desconto','{desc}','serif',100,1),
-        F('sub','Frase de apoio','{apoio}','sans',38,3)]},
+        F('big','Desconto','','serif',100,1),
+        F('sub','Frase de apoio','Aproveite enquanto durar o estoque.','sans',38,3)]},
       {id:'colecao', name:'Nova coleção', engine:'colecao', max:3, fields:[
         F('title','Título','Nova coleção','serif',84,1),
         F('script','Destaque manuscrito','chegou!','script',130,1),
@@ -4221,7 +4221,7 @@
         safeTop:story?120:0,
         safeBottom:story?Math.max(28,linkReserve(d,true,H)):linkReserve(d,false,H),
         n:Math.max(1,Math.min(d.photos.length,tpl.max)),
-        hits:[],photoHits:[],textPaint:[],active:R.active||null,
+        hits:[],photoHits:[],textPaint:[],promoPrices:new Map(),active:R.active||null,
         text(k){
           const f=tpl.fields.find(x=>x.k===k);if(!f) return '';
           if(f.needs && !d.opts[f.needs]) return '';
@@ -4377,21 +4377,24 @@
     }
     function slot(P,i,r,o={}){
       const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i];
+      const price=ph&&P.tpl.id==='promo'&&ref?.k==='c'?promoPhotoPrice(ref):null;
+      if(price)r={...r,h:r.h*.85};
       const complete=!!ph&&!ref?.cut&&photoFit(ref)==='contain';
       if(ph&&!o.floating&&!ref?.cut){
         if(!o.lockShape||ref?.shape&&ref.shape!=='auto')r=photoFrame(r,ref?.shape);
         if(complete)r=containPhotoRect(ph,r);
       }
-      const framed=!o.floating&&!o.free&&!o.nohit&&!o.positioned;
+      const framed=!o.floating&&(!o.free||price)&&!o.nohit&&!o.positioned;
       if(framed||o.fixed)P.fixedPhotos.add(i);
       if(framed&&ph&&hasFreePlacement(ref)){
         r=moveFramedPhoto(P,r,ref,o.moveArea||P.photoArea);
       }
       const bounds=o.nohit?null:slotBounds(P,c,r);
-      if(bounds&&o.free&&!o.floating&&ph&&hasFreePlacement(ref)){
+      if(bounds&&o.free&&!price&&!o.floating&&ph&&hasFreePlacement(ref)){
         if(!P.freePhotos.has(i))P.freePhotos.set(i,{bounds,w:r.w,h:r.h,radius:complete?0:o.r||0});
         return;
       }
+      if(price&&bounds)P.promoPrices.set(i,{...price,bounds,limit:P.photoArea});
       if(ph&&ref?.cut){
         const cut=cutoutFor(ph);
         if(cut){
@@ -5470,6 +5473,31 @@
       const center=clamp(W*positions[index%positions.length],w/2+12,W-w/2-12);
       return {x:center-w/2,y:stripTop+(index%3)*(stripH-h)/2,w,h};
     }
+    function promoPhotoPrice(ref){
+      const piece=catalog().find(item=>String(item.id)===String(ref.id));
+      if(piece?.price==null||piece.price===''||!Number.isFinite(Number(piece.price)))return null;
+      const money=v=>'R$ '+Number(v).toFixed(2).replace('.',',');
+      const discounted=piece.promo&&Number(piece.promoOriginal)>Number(piece.price);
+      return {before:discounted?'De '+money(piece.promoOriginal):'',
+        current:(discounted?'Por ':'')+money(piece.price)};
+    }
+    function drawPromoPrices(P){
+      const {c,W,H,th}=P;
+      for(const {before,current,bounds,limit} of P.promoPrices.values()){
+        const w=Math.min(W*.36,Math.max(W*.19,bounds.w*.8));
+        const size=Math.min(W*.04,w*.15),h=size*(before?2.15:1.4);
+        const x=clamp(bounds.x+bounds.w/2-w/2,8,W-w-8);
+        const bottom=limit?limit.y+limit.h:H-P.safeBottom;
+        const y=clamp(bounds.y+bounds.h+5,8,Math.max(8,bottom-h-5));
+        c.save();
+        rr(c,x,y,w,h,10);c.fillStyle=th.paper;c.fill();
+        c.textAlign='center';c.textBaseline='middle';c.fillStyle=th.ink;
+        if(before){c.font=FONT.sans(size*.65);c.fillText(before,x+w/2,y+size*.52,w-12);}
+        c.font=FONT.serif(size);
+        c.fillText(current,x+w/2,y+h-size*.67,w-12);
+        c.restore();
+      }
+    }
     function drawScene(c,W,H,d,R,mode){
       const P=drawLayout(c,W,H,d,R,mode);
       drawFreePhotos(P);
@@ -5481,6 +5509,7 @@
         P.textPaint.forEach(paint=>paint());
         c.restore();
       }
+      drawPromoPrices(P);
       P.paintTag?.();
       if(mode==='edit'&&P.active){
         const h=P.hits.filter(hit=>hit.key===P.active).pop();
