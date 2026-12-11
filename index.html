@@ -3718,7 +3718,9 @@
         F('sub','Frase de apoio','Descubra seus próximos favoritos.','sans',42,3)],
         toggles:[{k:'tag',l:'Etiqueta com a logo',d:true}]},
       {id:'batalha', name:'Batalha de looks', engine:'battle', max:2, fields:[
-        F('question','Pergunta da enquete','Qual look você usaria?','serif',76,3)]},
+        F('question','Pergunta da enquete','Qual look você usaria?','serif',76,3),
+        F('lookA','Nome da primeira peça','{lookA}','sans',39,2),
+        F('lookB','Nome da segunda peça','{lookB}','sans',39,2)]},
       {id:'mural', name:'Mural de fotos', engine:'mural', max:5, fields:[
         F('caption','Legenda','Novidades da semana','script',118,2),
         F('handle','Rodapé','@tramastore_','caps',30,1)]},
@@ -4220,6 +4222,11 @@
 
     /* ---------- contexto de pintura ---------- */
     function tokensFor(post){
+      if(post.tpl==='batalha'){
+        const pieces=catalog();
+        const name=(i,fallback)=>{const ref=post.photos[i];return (ref?.k==='c'&&pieces.find(piece=>String(piece.id)===String(ref.id))?.name)||fallback;};
+        return {lookA:name(0,'Look A'),lookB:name(1,'Look B')};
+      }
       const ref=post.photos.find(r=>r.k==='c');
       const piece=ref && catalog().find(p=>String(p.id)===ref.id);
       if(!piece) return {};
@@ -5037,15 +5044,24 @@
       const top=(P.story?P.safeTop:48);
       hdr.draw(W/2,top);
       const photoY=top+hdr.h+30;
-      const photoBottom=P.story?H*(P.d.link==='none'?.76:.66):H-115;
+      const photoBottom=P.story?H*.70:H-190;
       for(let i=0;i<2;i++){
         const x=pad+i*(w+gap);
         slot(P,i,{x,y:photoY,w,h:Math.max(160,photoBottom-photoY)},{r:16});
-        c.fillStyle=th.ink;c.font=FONT.sans(42);c.textAlign='center';c.textBaseline='middle';
-        c.fillText(i===0?'Look A':'Look B',x+w/2,photoBottom+43);
+        const field=P.field(i===0?'lookA':'lookB'),name=P.text(field.k);
+        if(name)drawTextBlock(P,field,layoutText(P,field,name,w-18,1),x+w/2,photoBottom+12,th.ink,{maxW:w-18});
+        if(P.mode==='edit'){
+          const linkY=P.story?H*.795:H-70,linkH=W*.052;
+          drawMovableElement(P,'@battleLink'+i,x,linkY,w,linkH,()=>{
+            c.save();rr(c,x+4,linkY,w-8,linkH,14);c.strokeStyle=th.accent;c.lineWidth=2;
+            c.setLineDash([9,6]);c.stroke();c.fillStyle=th.soft;c.font=FONT.sans(26);
+            c.textAlign='center';c.textBaseline='middle';
+            c.fillText('Espaço para link '+(i+1),x+w/2,linkY+linkH/2,w-24);c.restore();
+          });
+        }
       }
       if(P.story&&P.mode==='edit'){
-        const y=H*(P.d.link==='none'?.84:.75);
+        const y=H*.88;
         c.save();
         rr(c,W*.2,y,W*.6,H*.075,24);
         c.strokeStyle=th.accent;c.lineWidth=3;c.setLineDash([12,8]);c.stroke();
@@ -5468,6 +5484,7 @@
     const linkMsg=d=>d.linkMsg!==undefined?d.linkMsg:linkDefaults(d).msg;
     const linkUrl=d=>d.linkUrl!==undefined?d.linkUrl:linkDefaults(d).url;
     function drawLinkSpace(P){
+      if(P.tpl.id==='batalha')return;
       if(P.d.link==='none') return;
       const {c,W,H,th}=P,msg=String(linkMsg(P.d)).trim(),url=String(linkUrl(P.d)).trim();
       const fitSerif=(text,max,maxW)=>{let s=max;for(;s>20;s-=2){c.font=FONT.serif(s);if(c.measureText(text).width<=maxW)break;}return s;};
@@ -7088,7 +7105,7 @@
         ...photos.map(i=>button('Foto '+(i+1),selectedPhoto===i,()=>{
           closeMaskEditor();closeInlineText();activeKey=null;selectedPhoto=zoomIndex=i;updatePhotoControls(post);paintNow();
         })),
-        ...keys.map(key=>button(TPL[post.tpl].fields.find(field=>field.k===key)?.l||({'@logo':'Logo','@heart':'Coração','@swash':'Traço'}[key]||key),activeKey===key,()=>{
+        ...keys.map(key=>button(TPL[post.tpl].fields.find(field=>field.k===key)?.l||({'@logo':'Logo','@heart':'Coração','@swash':'Traço','@battleLink0':'Espaço para link 1','@battleLink1':'Espaço para link 2'}[key]||key),activeKey===key,()=>{
           closeMaskEditor();selectedPhoto=null;ui.plPhotoAdjust.hidden=true;
           if(fieldInputs[key])openInlineText(key);else{closeInlineText();activeKey=key;paintNow();}
         }))
