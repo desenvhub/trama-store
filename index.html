@@ -4379,6 +4379,7 @@
       const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i];
       const price=ph&&P.tpl.id==='promo'&&ref?.k==='c'?promoPhotoPrice(ref):null;
       if(price)r={...r,h:r.h*.85};
+      const aperture=o.path?r:null;
       const complete=!!ph&&!ref?.cut&&photoFit(ref)==='contain';
       if(ph&&!o.floating&&!ref?.cut){
         if(!o.lockShape||ref?.shape&&ref.shape!=='auto')r=photoFrame(r,ref?.shape);
@@ -4387,7 +4388,7 @@
       const framed=!o.floating&&(!o.free||price)&&!o.nohit&&!o.positioned;
       if(framed||o.fixed)P.fixedPhotos.add(i);
       if(framed&&ph&&hasFreePlacement(ref)){
-        r=moveFramedPhoto(P,r,ref,o.moveArea||P.photoArea);
+        r=moveFramedPhoto(P,r,ref,aperture||o.moveArea||P.photoArea,!!aperture);
       }
       const bounds=o.nohit?null:slotBounds(P,c,r);
       if(bounds&&o.free&&!price&&!o.floating&&ph&&hasFreePlacement(ref)){
@@ -4398,19 +4399,21 @@
       if(ph&&ref?.cut){
         const cut=cutoutFor(ph);
         if(cut){
+          c.save();
+          if(aperture){o.path(c);c.clip();}
           drawCutPhoto(P,c,cut,r,ref);
+          c.restore();
           if(bounds)P.photoHits.push({i,...bounds,has:true,raised:!!o.floating,
             hang:{x:(bounds.x+bounds.w/2)/P.W,y:(bounds.y+bounds.h/2)/(P.fullHeight||P.H)}});
           return;
         }
       }
       c.save();
+      if(aperture){o.path(c);c.clip();}
       if(complete){
         c.drawImage(ph,r.x,r.y,r.w,r.h);
       }else{
-        if(o.path&&(!ph||!ref?.shape||ref.shape==='auto'))o.path(c);
-        else rr(c,r.x,r.y,r.w,r.h,o.r||0);
-        c.clip();
+        if(!aperture){rr(c,r.x,r.y,r.w,r.h,o.r||0);c.clip();}
       }
       if(ph&&!complete){
         const fx=ref?.fx??.5,fy=ref?.fy??.35,cr=coverRect(ph,r.w,r.h,fx,fy,ref?.zoom);
@@ -4434,13 +4437,14 @@
       if(bounds)P.photoHits.push({i,...bounds,has:!!ph,raised:!!o.floating,
         hang:{x:(bounds.x+bounds.w/2)/P.W,y:(bounds.y+bounds.h/2)/(P.fullHeight||P.H)}});
     }
-    function moveFramedPhoto(P,frame,ref,area){
+    function moveFramedPhoto(P,frame,ref,area,keepInside=false){
       const scale=Math.min(clamp(Number(ref.hangScale)||1,.35,2.5),P.W/frame.w,P.fullHeight/frame.h);
       const w=frame.w*scale,h=frame.h*scale;
       const matrix=P.slotTransform.multiply(P.c.getTransform());
       const home=matrix.transformPoint({x:frame.x+frame.w/2,y:frame.y+frame.h/2});
       const region=area||{x:0,y:0,w:P.W,h:P.fullHeight};
-      const visibleX=Math.min(w,region.w)*.25,visibleY=Math.min(h,region.h)*.25;
+      const visibleFraction=keepInside?1:.25;
+      const visibleX=Math.min(w,region.w)*visibleFraction,visibleY=Math.min(h,region.h)*visibleFraction;
       const x=clamp(ref.hangX==null?home.x:ref.hangX*P.W,
         region.x+visibleX-w/2,region.x+region.w-visibleX+w/2);
       const y=clamp(ref.hangY==null?home.y:ref.hangY*P.fullHeight,
@@ -4887,25 +4891,19 @@
     };
 
     ENGINES.arch = function(P){
-      const {c,W,H,th}=P,left=(P.d.side||P.tpl.side||'left')==='left',n=P.n;
+      const {c,W,H,th}=P,left=(P.d.side||P.tpl.side||'left')==='left';
       const hdr=[{t:'logo',w:260}],ftr=[{t:'heart',w:230,s:40}],mid=mainItems(P).mid;
-      let r,small,cx0,cx1,y0,y1,cw;
+      let r,cx0,cx1,y0,y1,cw;
       if(!P.vertical){
         const aw=Math.round(W*.45),pad=62;r={x:left?pad:W-pad-aw,y:pad,w:aw,h:H-pad*2};
-        const sw=Math.round(aw*.46);small={x:left?r.x+r.w-sw+36:r.x-36,y:r.y+r.h-sw*1.28-34,w:sw,h:sw*1.28};
         const x0=left?r.x+r.w+50:58,x1=left?W-58:r.x-50;
         cx0=(x0+x1)/2;cw=x1-x0-10;y0=pad+P.safeTop;y1=H-Math.min(pad,24)-P.safeBottom;
       }else{
         const aw=Math.round(W*.7);r={x:(W-aw)/2,y:P.safeTop+50,w:aw,h:Math.round(H*.45)};
-        const sw=Math.round(aw*.38);small={x:r.x+r.w-sw+40,y:r.y+r.h-sw*1.28-24,w:sw,h:sw*1.28};
         cx0=W/2;cw=W-170;y0=r.y+r.h+46;y1=H-P.safeBottom-14;
       }
       c.save();archPath(c,r.x-14,r.y-14,r.w+28,r.h+28,36);c.strokeStyle=th.accent;c.globalAlpha=.55;c.lineWidth=2;c.stroke();c.restore();
       slot(P,0,r,{path:cc=>archPath(cc,r.x,r.y,r.w,r.h,26)});
-      if(n>1){
-        c.save();rr(c,small.x-9,small.y-9,small.w+18,small.h+18,22);c.fillStyle=th.paper;c.fill();c.restore();
-        slot(P,1,small,{r:14});
-      }
       column(P,cx0,cw,y0,y1,P.vertical?hdr:hdr,mid,ftr);
     };
 
@@ -5696,7 +5694,8 @@
         const crop=coverRect(R.background,W,H,.5,.5);
         c.drawImage(R.background,crop.sx,crop.sy,crop.sw,crop.sh,0,0,W,H);
       }
-      const extras=P.d.photos.slice(P.tpl.max,photoLimit(P.d));
+      const primarySlots=P.tpl.engine==='arch'?1:P.tpl.max;
+      const extras=P.d.photos.slice(primarySlots,photoLimit(P.d));
       if(extras.length){
         const stripH=Math.min(H*.24,W*.45);
         P.H=H-stripH;
@@ -5704,7 +5703,9 @@
         P.H=H;
         const stripTop=H-P.safeBottom-stripH;
         extras.forEach((_,index)=>{
-          slot(P,P.tpl.max+index,extraPhotoBox(W,stripTop,stripH,index),{r:12,free:true});
+          const box=extraPhotoBox(W,stripTop,stripH,index);
+          if(P.tpl.engine==='arch'&&extras.length>1&&index<2)box.x=W*(index?.75:.25)-box.w/2;
+          slot(P,primarySlots+index,box,{r:12,free:true});
         });
       }else ENGINES[P.tpl.engine](P);
       drawLinkSpace(P);
