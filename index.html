@@ -4289,7 +4289,14 @@
       return {x,y,w:Math.max(...corners.map(p=>p.x))-x,h:Math.max(...corners.map(p=>p.y))-y};
     }
     const photoFit=ref=>ref?.fit||(!ref?.shape||ref.shape==='auto'?'contain':'cover');
-    const innerPhotoZoom=(post,ref)=>clamp(Number(ref?.zoom)||(post?.tpl==='colecao'&&photoFit(ref)==='contain'?1.35:1),1,4);
+    function usesArchPhoto(post,index){
+      const template=TPL[post?.tpl];
+      if(template?.engine==='colecao')return index>=0&&index<template.max;
+      return index===0&&['arch','felicita','frase'].includes(template?.engine);
+    }
+    const framePhotoY=(post,ref,index)=>ref?.frameY??(usesArchPhoto(post,index)?.88:.5);
+    const innerPhotoZoom=(post,ref,index)=>clamp(Number(ref?.zoom)||
+      (usesArchPhoto(post,index)&&photoFit(ref)==='contain'?1.35:1),1,4);
     function containPhotoRect(image,frame){
       const scale=Math.min(frame.w/image.naturalWidth,frame.h/image.naturalHeight);
       const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
@@ -4443,8 +4450,8 @@
       if(aperture){o.path(c);c.clip();}
       if(complete){
         if(!aperture){rr(c,r.x,r.y,r.w,r.h,0);c.clip();}
-        const fit=containPhotoRect(ph,r),z=innerPhotoZoom(P.d,ref),w=fit.w*z,h=fit.h*z;
-        const x=r.x+(r.w-w)*(ref?.fx??.5),y=r.y+(r.h-h)*(ref?.frameY??(P.tpl.id==='colecao'?.88:.5));
+        const fit=containPhotoRect(ph,r),z=innerPhotoZoom(P.d,ref,i),w=fit.w*z,h=fit.h*z;
+        const x=r.x+(r.w-w)*(ref?.fx??.5),y=r.y+(r.h-h)*framePhotoY(P.d,ref,i);
         c.drawImage(ph,x,y,w,h);
       }else{
         if(!aperture){rr(c,r.x,r.y,r.w,r.h,o.r||0);c.clip();}
@@ -6284,7 +6291,7 @@
       $('plPhotoStyle').value=cutRef.cut?'cut':'frame';
       $('plCutOptions').hidden=!cutRef.cut;
       $('plCutShadow').checked=cutRef.cutShadow!==false;
-      $('plInnerZoom').value=String(Math.round(innerPhotoZoom(p,cutRef)*100));$('plInnerVal').textContent=$('plInnerZoom').value;
+      $('plInnerZoom').value=String(Math.round(innerPhotoZoom(p,cutRef,zoomIndex)*100));$('plInnerVal').textContent=$('plInnerZoom').value;
       $('plInnerZoom').disabled=!!cutRef.cut;$('plPanInside').disabled=!!cutRef.cut;
       $('plPhotoRot').value=String(Number(cutRef.rot)||0);$('plRotVal').textContent=String(Number(cutRef.rot)||0);
     }
@@ -6971,12 +6978,12 @@
           const img=photoImageFor(h.i);
           if(img){
             const whole=photoFit(ref)==='contain',fit=whole?Math.min:Math.max;
-            const sc=fit(h.w/img.naturalWidth,h.h/img.naturalHeight)*innerPhotoZoom(p,ref);
+            const sc=fit(h.w/img.naturalWidth,h.h/img.naturalHeight)*innerPhotoZoom(p,ref,h.i);
             const ovx=img.naturalWidth*sc-h.w,ovy=img.naturalHeight*sc-h.h;
             const o=gesture.orig;
             if(Math.abs(ovx)>1)ref.fx=clamp((o.fx??.5)-dx/ovx,0,1);
             if(Math.abs(ovy)>1){
-              if(whole)ref.frameY=clamp((o.frameY??(p.tpl==='colecao'?.88:.5))-dy/ovy,0,1);
+              if(whole)ref.frameY=clamp(framePhotoY(p,o,h.i)-dy/ovy,0,1);
               else ref.fy=clamp((o.fy??.35)-dy/ovy,0,1);
             }
           }
@@ -7371,7 +7378,7 @@
     function scaleSelected(f){
       const s=selectedRef();if(!s)return;const {p,ref}=s;
       if(panInsideActive(ref)){
-        const z=clamp(innerPhotoZoom(p,ref)*f,1,4);
+        const z=clamp(innerPhotoZoom(p,ref,zoomIndex)*f,1,4);
         ref.zoom=z;
         $('plInnerZoom').value=String(Math.round(z*100));$('plInnerVal').textContent=String(Math.round(z*100));
       }else{
