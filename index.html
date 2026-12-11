@@ -403,6 +403,8 @@
     .pl-preview-body{grid-template-columns:minmax(0,1.15fr) minmax(260px,1fr);grid-template-rows:minmax(0,1fr);}
     #plPreviewDialog .pl-stage,#plPreviewDialog.final-view .pl-stage{width:min(100%,520px,calc((100dvh - 150px) * var(--pl-ratio,1)));}
   }
+  .pl-layer-tools:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;}
+  #plPreviewDialog.final-view .pl-layer-tools{display:none;}
   .pl-preview-modes,.pl-preview-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
   .pl-preview-modes[hidden]{display:none;}
   .pl-preview-tools .pl-note{flex:1;min-width:12em;margin:0;}
@@ -3235,6 +3237,7 @@
             <div class="pl-preview-body">
             <div class="pl-stage"><span class="pl-guide v" id="plGuideV"></span><span class="pl-guide h" id="plGuideH"></span><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
             <div class="pl-preview-controls" id="plPreviewControls">
+            <div class="pl-layer-tools" id="plLayerTools" hidden><button type="button" class="btn btn-secondary" id="plLayerFront">Trazer para frente</button><button type="button" class="btn btn-secondary" id="plLayerBack">Enviar para trás</button></div>
             <div class="pl-preview-tools"><p class="pl-note" id="plHint">Toque numa foto ou num texto para editar. Arraste o item selecionado para mover.</p><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer</button></div>
             <section class="pl-inline-text" id="plInlineText" aria-label="Editar texto na prévia" hidden>
               <button type="button" id="plCloseInline" class="btn btn-secondary">Fechar edição</button>
@@ -4237,7 +4240,7 @@
         safeTop:story?120:0,
         safeBottom:story?Math.max(28,linkReserve(d,true,H)):linkReserve(d,false,H),
         n:Math.max(1,Math.min(d.photos.length,tpl.max)),
-        hits:[],photoHits:[],textPaint:[],promoPrices:new Map(),active:R.active||null,
+        hits:[],photoHits:[],textPaint:[],layerPhotos:new Map(),promoPrices:new Map(),active:R.active||null,
         text(k){
           const f=tpl.fields.find(x=>x.k===k);if(!f) return '';
           if(f.needs && !d.opts[f.needs]) return '';
@@ -4392,7 +4395,7 @@
       c.restore();
     }
     function slot(P,i,r,o={}){
-      const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i];
+      const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i],home=r;
       const price=ph&&P.tpl.id==='promo'&&ref?.k==='c'?promoPhotoPrice(ref):null;
       if(price)r={...r,h:r.h*.85};
       const aperture=o.path?r:null;
@@ -4406,12 +4409,22 @@
       if(framed&&ph&&hasFreePlacement(ref)){
         r=moveFramedPhoto(P,r,ref,aperture||o.moveArea||P.photoArea,!!aperture);
       }
-      const bounds=o.nohit?null:slotBounds(P,c,r);
+      const bounds=o.nohit||o.replay?null:slotBounds(P,c,r);
       if(bounds&&o.free&&!price&&!o.floating&&ph&&hasFreePlacement(ref)){
         if(!P.freePhotos.has(i))P.freePhotos.set(i,{bounds,w:r.w,h:r.h,radius:complete?0:o.r||0});
         return;
       }
       if(price&&bounds)P.promoPrices.set(i,{...price,bounds,limit:P.photoArea});
+      if(ph&&!o.replay&&(ref?.layer==='front'||Object.values(P.d.elementLayers||{}).includes('back'))){
+        const transform=c.getTransform(),fade=P.photoFade;
+        P.layerPhotos.set(i,()=>{
+          const draw=()=>{
+            P.c.save();P.c.setTransform(transform);
+            try{slot(P,i,home,{...o,replay:true});}finally{P.c.restore();}
+          };
+          if(fade)withFade(P,fade.r,fade.edge,fade.size,draw);else draw();
+        });
+      }
       if(ph&&ref?.cut){
         const cut=cutoutFor(ph);
         if(cut){
@@ -4496,9 +4509,10 @@
       const real=P.c,s=real.getTransform().a||1;
       const oc=document.createElement('canvas');oc.width=Math.max(1,Math.ceil(r.w*s));oc.height=Math.max(1,Math.ceil(r.h*s));
       const o=oc.getContext('2d');o.scale(s,s);o.translate(-r.x,-r.y);
-      const transform=P.slotTransform,area=P.photoArea;
+      const transform=P.slotTransform,area=P.photoArea,previousFade=P.photoFade;
+      P.photoFade={r,edge,size:fade};
       P.c=o;P.slotTransform=o.getTransform().inverse();P.photoArea=r;
-      try{fn();}finally{P.c=real;P.slotTransform=transform;P.photoArea=area;}
+      try{fn();}finally{P.c=real;P.slotTransform=transform;P.photoArea=area;P.photoFade=previousFade;}
       o.setTransform(1,0,0,1,0,0);o.globalCompositeOperation='destination-in';
       const f=fade*s;
       const g=edge==='r'?o.createLinearGradient(oc.width-f,0,oc.width,0):edge==='l'?o.createLinearGradient(f,0,0,0):o.createLinearGradient(0,oc.height-f,0,oc.height);
@@ -4560,8 +4574,14 @@
       c.restore();
       };
       paint();
-      if(P.story)P.textPaint.push(paint);
+      P.textPaint.push({key:f.k,paint});
       P.hits.push({key:f.k,x:cx+ox-L.w/2-16,y:top+oy-8,w:L.w+32,h:L.h+16,ox,oy});
+    }
+    function drawMovableElement(P,key,x,y,w,h,draw){
+      const {ox,oy}=boundedOffset(P,key,x,y,w,h),c=P.c;
+      const paint=()=>{c.save();c.translate(ox,oy);try{draw();}finally{c.restore();}};
+      paint();P.textPaint.push({key,paint});
+      P.hits.push({key,x:x+ox,y:y+oy,w,h,ox,oy});
     }
     function measure(P,it,w,k){
       const c=P.c;
@@ -4573,23 +4593,25 @@
       if(it.t==='logo'){
         if(P.d.logo===false) return null;
         const im=assets[it.mono?'mono':'logo'],lw=it.w*k,lh=lw*im.naturalHeight/im.naturalWidth;
-        return {h:lh,draw:(cx,top)=>c.drawImage(tint(it.mono?'mono':'logo',INK(P)),cx-lw/2,top,lw,lh)};
+        return {h:lh,draw:(cx,top)=>drawMovableElement(P,'@logo',cx-lw/2,top,lw,lh,()=>c.drawImage(tint(it.mono?'mono':'logo',INK(P)),cx-lw/2,top,lw,lh))};
       }
       if(it.t==='swash'){
         if(!(String(P.text('title')).trim()||String(P.text('script')).trim()||String(P.text('quote')).trim())) return null;
         const sw=it.w*k;
         return {h:26*k,draw:(cx,top)=>{
+          drawMovableElement(P,'@swash',cx-sw/2,top,sw,26*k,()=>{
           const y=top+14*k;c.save();c.fillStyle=INK(P);c.beginPath();
           c.moveTo(cx-sw/2,y+5*k);c.quadraticCurveTo(cx,y-18*k,cx+sw/2,y-3*k);
-          c.quadraticCurveTo(cx+sw*.05,y-9*k,cx-sw/2,y+5*k);c.fill();c.restore();}};
+          c.quadraticCurveTo(cx+sw*.05,y-9*k,cx-sw/2,y+5*k);c.fill();c.restore();});}};
       }
       if(it.t==='heart'){
         const s=it.s*k,len=(it.w*k-s)/2;
         return {h:s,draw:(cx,top)=>{
+          drawMovableElement(P,'@heart',cx-it.w*k/2,top,it.w*k,s,()=>{
           const y=top+s*.5;c.save();c.strokeStyle=INK(P);c.lineWidth=Math.max(2,2.2*k);c.lineCap='round';c.globalAlpha=.85;
           c.beginPath();c.moveTo(cx-s*.95-len,y+s*.04);c.lineTo(cx-s*.95,y-s*.02);c.stroke();
           c.beginPath();c.moveTo(cx+s*.95,y-s*.02);c.lineTo(cx+s*.95+len,y+s*.04);c.stroke();
-          heartPath(c,cx,y,s*.62);c.stroke();c.restore();}};
+          heartPath(c,cx,y,s*.62);c.stroke();c.restore();});}};
       }
       if(it.t==='qmark'){
         return {h:120*k,draw:(cx,top)=>{c.save();c.font=FONT.serif(230*k);c.fillStyle=P.th.accent;c.globalAlpha=.6;c.textAlign='center';c.textBaseline='alphabetic';c.fillText('\u201C',cx,top+200*k);c.restore();}};
@@ -5114,7 +5136,7 @@
       rr(c,0,py,W,panelH+60,[58,58,0,0]);
       const g=c.createLinearGradient(0,py,0,H);g.addColorStop(0,th.c1);g.addColorStop(1,th.c2);c.fillStyle=g;c.fill();c.restore();
       c.save();c.beginPath();c.arc(W/2,py,chip,0,Math.PI*2);c.fillStyle=th.c1;c.fill();c.restore();
-      if(P.d.logo!==false){const ms=chip*1.28,mt=tint('mono',th.ink);c.drawImage(mt,W/2-ms/2,py-ms/2,ms,ms);}
+      if(P.d.logo!==false){const ms=chip*1.28,mt=tint('mono',th.ink),x=W/2-ms/2,y=py-ms/2;drawMovableElement(P,'@logo',x,y,ms,ms,()=>c.drawImage(mt,x,y,ms,ms));}
       F.draw(W/2,py+chip+16);
     };
 
@@ -5520,9 +5542,32 @@
         c.save();c.beginPath();
         floating.forEach(({x,y,w,h})=>c.rect(x,y,w,h));
         c.clip();
-        P.textPaint.forEach(paint=>paint());
+        P.textPaint.forEach(({key,paint})=>{if(P.d.elementLayers?.[key]!=='back')paint();});
         c.restore();
       }
+      const back=[...Object.entries(P.d.elementLayers||{})].filter(([,layer])=>layer==='back').map(([key])=>key);
+      if(back.length){
+        const regions=P.hits.filter(hit=>back.includes(hit.key));
+        if(regions.length){
+          c.save();c.beginPath();regions.forEach(({x,y,w,h})=>c.rect(x,y,w,h));c.clip();
+          P.layerPhotos.forEach(paint=>paint());c.restore();
+        }
+      }
+      const behindPhotos=P.photoHits.filter(hit=>P.d.photos[hit.i]?.layer==='back');
+      if(behindPhotos.length){
+        c.save();c.beginPath();behindPhotos.forEach(({x,y,w,h})=>c.rect(x,y,w,h));c.clip();
+        P.textPaint.forEach(({key,paint})=>{if(P.d.elementLayers?.[key]!=='back')paint();});
+        c.restore();
+      }
+      const front=[];
+      P.layerPhotos.forEach((paint,i)=>{
+        const ref=P.d.photos[i];
+        if(ref?.layer==='front')front.push({paint,order:ref.layerOrder||0});
+      });
+      P.textPaint.forEach(({key,paint})=>{
+        if(P.d.elementLayers?.[key]==='front')front.push({paint,order:P.d.elementLayerOrder?.[key]||0});
+      });
+      front.sort((a,b)=>a.order-b.order).forEach(({paint})=>paint());
       drawPromoPrices(P);
       P.paintTag?.();
       if(mode==='edit'&&P.active){
@@ -5859,7 +5904,7 @@
     function applyModel(p,tpl){
       modelDialog.close();
       if(cur()!==p||p.tpl===tpl)return;
-      const next={...p,tpl,texts:{},textStyles:{},offsets:{},opts:{},side:null,thumb:null};
+      const next={...p,tpl,texts:{},textStyles:{},offsets:{},elementLayers:{},opts:{},side:null,thumb:null};
       const slots=TPL[tpl].max;
       next.photos=p.photos.map((photo,i)=>{
         if(i>=slots)return photo;
@@ -5868,6 +5913,8 @@
         delete adapted.hangY;
         delete adapted.hangScale;
         delete adapted.z;
+        delete adapted.layer;
+        delete adapted.layerOrder;
         return adapted;
       });
       if(tpl==='estilos')bindStylePhotos(next);
@@ -6848,6 +6895,7 @@
       canvas.style.aspectRatio=f.w+' / '+f.h;
       previewDialog.style.setProperty('--pl-ratio',String(f.w/f.h));
       const final=ui.plFinalPreview.checked;
+      $('plLayerTools').hidden=final||(!activeKey&&selectedPhoto==null)||!!p.postedImage;
       if(p.postedImage){
         ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,f.w,f.h);
         if(scene.original)ctx.drawImage(scene.original,0,0);
@@ -6962,7 +7010,10 @@
         }
         saveComposition();return;
       }
-      if(g.kind==='text'&&fieldInputs[g.key]){openInlineText(g.key);revealPreviewControls(ui.plInlineText);}
+      if(g.kind==='text'){
+        if(fieldInputs[g.key]){openInlineText(g.key);revealPreviewControls(ui.plInlineText);}
+        else{closeInlineText();selectedPhoto=null;ui.plPhotoAdjust.hidden=true;activeKey=g.key;paintNow();}
+      }
       else if(g.kind==='photo'&&!g.hit.has){
         if(previewDialog.open)previewDialog.close();
         if(g.post.tpl==='estilos'&&g.hit.styleId)pickStyleTarget(g.post,g.hit.styleId);
@@ -7288,6 +7339,23 @@
     const guideV=$('plGuideV'),guideH=$('plGuideH');
     function showGuides(v,hz){guideV.style.display=v?'block':'none';guideH.style.display=hz?'block':'none';}
     function hideGuides(){showGuides(false,false);}
+    function setSelectedLayer(layer){
+      const post=cur();if(!post)return;
+      if(activeKey){
+        (post.elementLayers??={})[activeKey]=layer;
+        (post.elementLayerOrder??={})[activeKey]=Date.now();
+      }
+      else if(selectedPhoto!=null&&post.photos[selectedPhoto]){
+        post.photos[selectedPhoto].layer=layer;
+        post.photos[selectedPhoto].layerOrder=Date.now();
+        zoomIndex=selectedPhoto;
+        reorderSelected(layer==='front');
+        return;
+      }
+      saveComposition();
+    }
+    $('plLayerFront').addEventListener('click',()=>setSelectedLayer('front'));
+    $('plLayerBack').addEventListener('click',()=>setSelectedLayer('back'));
     const panInsideActive=ref=>$('plPanInside').checked&&!ref?.cut&&photoFit(ref)!=='contain';
     function selectedRef(){const p=cur();return p&&p.photos[zoomIndex]?{p,ref:p.photos[zoomIndex]}:null;}
     function scaleSelected(f){
