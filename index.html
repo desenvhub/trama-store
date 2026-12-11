@@ -4368,12 +4368,13 @@
     function slot(P,i,r,o={}){
       const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i];
       if(ph&&!o.lockShape&&!ref?.cut)r=photoFrame(r,ref?.shape);
-      if(o.moveArea){
-        P.fixedPhotos.add(i);
-        if(ph&&hasFreePlacement(ref))r=moveFramedPhoto(P,r,ref,o.moveArea);
-      }else if(o.fixed)P.fixedPhotos.add(i);
+      const framed=!o.floating&&!o.free&&!o.nohit&&!o.positioned;
+      if(framed||o.fixed)P.fixedPhotos.add(i);
+      if(framed&&ph&&hasFreePlacement(ref)){
+        r=moveFramedPhoto(P,r,ref,o.moveArea||P.photoArea);
+      }
       const bounds=o.nohit?null:slotBounds(P,c,r);
-      if(bounds&&!o.floating&&!o.moveArea&&ph&&hasFreePlacement(ref)){
+      if(bounds&&o.free&&!o.floating&&ph&&hasFreePlacement(ref)){
         if(!P.freePhotos.has(i))P.freePhotos.set(i,{bounds,w:r.w,h:r.h,radius:o.r||0});
         return;
       }
@@ -4417,12 +4418,16 @@
     function moveFramedPhoto(P,frame,ref,area){
       const scale=Math.min(clamp(Number(ref.hangScale)||1,.35,2.5),P.W/frame.w,P.fullHeight/frame.h);
       const w=frame.w*scale,h=frame.h*scale;
-      const visibleX=Math.min(w,area.w)*.25,visibleY=Math.min(h,area.h)*.25;
-      const cx=clamp((ref.hangX??(frame.x+frame.w/2)/P.W)*P.W,
-        area.x+visibleX-w/2,area.x+area.w-visibleX+w/2);
-      const cy=clamp((ref.hangY??(frame.y+frame.h/2)/P.fullHeight)*P.fullHeight,
-        area.y+visibleY-h/2,area.y+area.h-visibleY+h/2);
-      return {x:cx-w/2,y:cy-h/2,w,h};
+      const matrix=P.slotTransform.multiply(P.c.getTransform());
+      const home=matrix.transformPoint({x:frame.x+frame.w/2,y:frame.y+frame.h/2});
+      const region=area||{x:0,y:0,w:P.W,h:P.fullHeight};
+      const visibleX=Math.min(w,region.w)*.25,visibleY=Math.min(h,region.h)*.25;
+      const x=clamp(ref.hangX==null?home.x:ref.hangX*P.W,
+        region.x+visibleX-w/2,region.x+region.w-visibleX+w/2);
+      const y=clamp(ref.hangY==null?home.y:ref.hangY*P.fullHeight,
+        region.y+visibleY-h/2,region.y+region.h-visibleY+h/2);
+      const center=matrix.inverse().transformPoint({x,y});
+      return {x:center.x-w/2,y:center.y-h/2,w,h};
     }
     function drawFreePhotos(P){
       const {W,H}=P;
@@ -4450,9 +4455,9 @@
       const real=P.c,s=real.getTransform().a||1;
       const oc=document.createElement('canvas');oc.width=Math.max(1,Math.ceil(r.w*s));oc.height=Math.max(1,Math.ceil(r.h*s));
       const o=oc.getContext('2d');o.scale(s,s);o.translate(-r.x,-r.y);
-      const transform=P.slotTransform;
-      P.c=o;P.slotTransform=o.getTransform().inverse();
-      try{fn();}finally{P.c=real;P.slotTransform=transform;}
+      const transform=P.slotTransform,area=P.photoArea;
+      P.c=o;P.slotTransform=o.getTransform().inverse();P.photoArea=r;
+      try{fn();}finally{P.c=real;P.slotTransform=transform;P.photoArea=area;}
       o.setTransform(1,0,0,1,0,0);o.globalCompositeOperation='destination-in';
       const f=fade*s;
       const g=edge==='r'?o.createLinearGradient(oc.width-f,0,oc.width,0):edge==='l'?o.createLinearGradient(f,0,0,0):o.createLinearGradient(0,oc.height-f,0,oc.height);
@@ -4814,10 +4819,8 @@
         const shape={x:frameX+trim,y:frameY+trim,w:w-2*trim,h:h-2*trim};
         const bound=P.d.photos.findIndex(ref=>ref.styleId===style.id);
         const index=bound<0?P.d.photos.length+i:bound;
-        if(!hasFreePlacement(P.d.photos[index])||!P.R.photos[index]){
-          c.fillStyle=P.th.dark?'#ebe0d3':'#fffaf1';
-          rr(c,frameX,frameY,w,h,trim*.65);c.fill();
-        }
+        c.fillStyle=P.th.dark?'#ebe0d3':'#fffaf1';
+        rr(c,frameX,frameY,w,h,trim*.65);c.fill();
         slot(P,index,shape,{r:trim*.42,label:style.name});
         const hit=P.photoHits.at(-1);
         if(hit?.i===index)hit.styleId=style.id;
@@ -5282,14 +5285,15 @@
         :{cw:Math.min(aw*.385,ah/1.24*.84),pos:[[-.8,.03,-7],[0,-.04,2],[.8,.04,8]]};
       cfg.pos.forEach(([dx,dy,deg],i)=>{
         const cw=cfg.cw,ch=cw*1.24,m=cw*.055;
-        c.save();c.translate(cx+dx*cw,cy+dy*ch);c.rotate(deg*Math.PI/180);
-        if(hasFreePlacement(P.d.photos[i])){
-          slot(P,i,{x:-cw/2+m,y:-ch/2+m,w:cw-2*m,h:ch-m*2-cw*.17});
-          c.restore();return;
-        }
+        const ref=P.d.photos[i];
+        const home={x:cx+dx*cw,y:cy+dy*ch};
+        const x=ref?.hangX==null?home.x:clamp(ref.hangX*W,cw*.25,W-cw*.25);
+        const y=ref?.hangY==null?home.y:clamp(ref.hangY*P.fullHeight+cw*.085,ch*.25,H-ch*.25);
+        const scale=clamp(Number(ref?.hangScale)||1,.35,Math.min(2.5,W/cw,H/ch));
+        c.save();c.translate(x,y);c.rotate(deg*Math.PI/180);c.scale(scale,scale);
         c.shadowColor='rgba(40,25,15,.3)';c.shadowBlur=cw*.07;c.shadowOffsetY=cw*.03;
         c.fillStyle=th.paper;c.fillRect(-cw/2,-ch/2,cw,ch);c.shadowColor='transparent';
-        slot(P,i,{x:-cw/2+m,y:-ch/2+m,w:cw-2*m,h:ch-m*2-cw*.17});
+        slot(P,i,{x:-cw/2+m,y:-ch/2+m,w:cw-2*m,h:ch-m*2-cw*.17},{fixed:true,positioned:true});
         c.rotate(-.05);c.fillStyle='rgba(222,194,158,.7)';c.fillRect(-cw*.15,-ch/2-cw*.035,cw*.3,cw*.085);
         c.restore();
       });
@@ -5653,7 +5657,7 @@
         P.H=H;
         const stripTop=H-P.safeBottom-stripH;
         extras.forEach((_,index)=>{
-          slot(P,P.tpl.max+index,extraPhotoBox(W,stripTop,stripH,index),{r:12});
+          slot(P,P.tpl.max+index,extraPhotoBox(W,stripTop,stripH,index),{r:12,free:true});
         });
       }else ENGINES[P.tpl.engine](P);
       drawLinkSpace(P);
