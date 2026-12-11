@@ -4457,11 +4457,12 @@
       const c=P.c,ph=P.R.photos[i],ref=P.d.photos[i],home=r;
       const price=ph&&P.tpl.id==='promo'&&ref?.k==='c'?promoPhotoPrice(ref):null;
       if(price)r={...r,h:r.h*.85};
-      const aperture=o.path?r:null;
+      const aperture=o.path?r:null,originalFrame=r;
+      const alignment=P.alignment?.get(i);
       const complete=!!ph&&!ref?.cut&&photoFit(ref)==='contain';
       if(ph&&!o.floating&&!ref?.cut){
         if(!o.lockShape||ref?.shape&&ref.shape!=='auto')r=photoFrame(r,ref?.shape);
-        if(complete&&!aperture)r=containPhotoRect(ph,r);
+        if(complete&&!aperture&&!alignment&&!P.collectAlignment)r=containPhotoRect(ph,r);
       }
       const framed=!o.floating&&(!o.free||price)&&!o.nohit&&!o.positioned;
       if(framed||o.fixed)P.fixedPhotos.add(i);
@@ -4472,6 +4473,15 @@
       if(bounds&&o.free&&!price&&!o.floating&&ph&&hasFreePlacement(ref)){
         if(!P.freePhotos.has(i))P.freePhotos.set(i,{bounds,w:r.w,h:r.h,radius:complete?0:o.r||0});
         return;
+      }
+      if(ph&&!o.replay&&P.collectAlignment){
+        P.collectAlignment.set(i,slotBounds(P,c,r));
+      }
+      if(alignment){
+        const box=slotBounds(P,c,r);
+        o={...o,alignBase:P.d.alignBase,equalHeight:P.d.equalHeight,
+          alignmentHeight:r.h*alignment.height/box.h,
+          alignmentBase:r.y+r.h*(alignment.bottom-box.y)/box.h};
       }
       if(price&&bounds)P.promoPrices.set(i,{...price,bounds,limit:P.photoArea});
       if(ph&&!o.replay&&(ref?.layer==='front'||Object.values(P.d.elementLayers||{}).includes('back'))){
@@ -4491,7 +4501,7 @@
           if(aperture){o.path(c);c.clip();}
           if(o.alignBase||o.equalHeight){
             const scale=Math.min(r.w/cut.w,r.h/cut.h),h=o.equalHeight?o.alignmentHeight*.73:cut.h*scale,w=h*cut.w/cut.h;
-            const aligned={x:r.x+(r.w-w)/2,y:o.alignBase?o.alignmentBase-h*cut.foot.y+(r.y+r.h/2-aperture.y-aperture.h/2):r.y+(r.h-h)/2,w,h};
+            const aligned={x:r.x+(r.w-w)/2,y:o.alignBase?o.alignmentBase-h*cut.foot.y+(r.y+r.h/2-originalFrame.y-originalFrame.h/2):r.y+(r.h-h)/2,w,h};
             drawCutPhoto(P,c,cut,aligned,ref);
           }else drawCutPhoto(P,c,cut,r,ref);
           c.restore();
@@ -4502,7 +4512,7 @@
       }
       c.save();
       if(aperture){o.path(c);c.clip();}
-      if(complete){
+      if(complete||ph&&alignment){
         if(!aperture){rr(c,r.x,r.y,r.w,r.h,0);c.clip();}
         const fit=containPhotoRect(ph,r),z=innerPhotoZoom(P.d,ref,i,ph,r),w=fit.w*z,h=fit.h*z;
         const x=r.x+(r.w-w)*(ref?.fx??.5),y=r.y+(r.h-h)*framePhotoY(P.d,ref,i);
@@ -4512,13 +4522,13 @@
           const aw=ph.naturalWidth*scale,ah=ph.naturalHeight*scale;
           const ax=r.x+r.w/2-(subject.x+subject.w/2)*aw+(.5-(ref?.fx??.5))*(aw-r.w);
           const shift=(framePhotoY(P.d,ref,i)-.88)*(r.h-ah);
-          const ay=o.alignBase?o.alignmentBase-(subject.y+subject.h)*ah+(r.y+r.h/2-aperture.y-aperture.h/2)+shift:r.y+r.h/2-(subject.y+subject.h/2)*ah+shift;
+          const ay=o.alignBase?o.alignmentBase-(subject.y+subject.h)*ah+(r.y+r.h/2-originalFrame.y-originalFrame.h/2)+shift:r.y+r.h/2-(subject.y+subject.h/2)*ah+shift;
           c.drawImage(ph,ax,ay,aw,ah);
         }else c.drawImage(ph,x,y,w,h);
       }else{
         if(!aperture){rr(c,r.x,r.y,r.w,r.h,o.r||0);c.clip();}
       }
-      if(ph&&!complete){
+      if(ph&&!complete&&!alignment){
         const fx=ref?.fx??.5,fy=ref?.fy??.35,cr=coverRect(ph,r.w,r.h,fx,fy,ref?.zoom);
         c.drawImage(ph,cr.sx,cr.sy,cr.sw,cr.sh,r.x,r.y,r.w,r.h);
       }else if(!ph){
@@ -5608,8 +5618,29 @@
         c.restore();
       }
     }
+    function alignmentByRow(frames){
+      const entries=[...frames].filter(([,box])=>box.w>0&&box.h>0);
+      if(entries.length<2)return null;
+      const height=Math.min(...entries.map(([,box])=>box.h));
+      return new Map(entries.map(([id,box])=>{
+        const row=entries.filter(([,other])=>{
+          const overlap=Math.min(box.y+box.h,other.y+other.h)-Math.max(box.y,other.y);
+          return overlap>=Math.min(box.h,other.h)*.65&&Math.abs(box.y+box.h/2-other.y-other.h/2)<=Math.max(box.h,other.h)*.35;
+        });
+        const bottom=Math.min(...row.map(([,other])=>other.y+other.h*.95));
+        return [id,{height,bottom}];
+      }));
+    }
     function drawScene(c,W,H,d,R,mode){
-      const P=drawLayout(c,W,H,d,R,mode);
+      let P;
+      if((d.alignBase||d.equalHeight)&&R.photos.filter(Boolean).length>1&&d.tpl!=='colecao'){
+        const frames=new Map();
+        P=drawLayout(c,W,H,d,R,mode,{collectAlignment:frames});
+        drawFreePhotos(P);
+        const alignment=alignmentByRow(frames);
+        if(alignment){c.clearRect(0,0,W,H);P=drawLayout(c,W,H,d,R,mode,{alignment});}
+        else{c.clearRect(0,0,W,H);P=drawLayout(c,W,H,d,R,mode);}
+      }else P=drawLayout(c,W,H,d,R,mode);
       drawFreePhotos(P);
       const floating=P.photoHits.filter(hit=>hit.raised&&hit.has&&!P.fixedPhotos.has(hit.i));
       if(P.story&&floating.length&&P.textPaint.length){
@@ -5650,8 +5681,9 @@
       }
       return P;
     }
-    function drawLayout(c,W,H,d,R,mode){
+    function drawLayout(c,W,H,d,R,mode,alignmentContext){
       const P=makeP(c,W,H,d,R,mode);
+      Object.assign(P,alignmentContext);
       P.fullHeight=H;
       const plan=d.aiPlan;
       if(plan?.format===d.format&&plan.photos.length===d.photos.length&&!R.integrated){
@@ -7010,7 +7042,7 @@
           ctx.setLineDash([12,7]);ctx.strokeRect(photo.x,photo.y,photo.w,photo.h);ctx.restore();
         }
       }
-      $('plAlignment').hidden=final||p.tpl!=='colecao'||lastP.photoHits.filter(hit=>hit.has).length<2;
+      $('plAlignment').hidden=final||new Set(lastP.photoHits.filter(hit=>hit.has).map(hit=>hit.i)).size<2;
       $('plAlignBase').setAttribute('aria-pressed',String(!!p.alignBase));$('plEqualHeight').setAttribute('aria-pressed',String(!!p.equalHeight));
       if($('plLayers').open)renderLayerList();
       const hit=final?null:lastP.tagHit;
