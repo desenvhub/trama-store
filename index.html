@@ -5488,46 +5488,48 @@
     }
     const linkMsg=d=>d.linkMsg!==undefined?d.linkMsg:linkDefaults(d).msg;
     const linkUrl=d=>d.linkUrl!==undefined?d.linkUrl:linkDefaults(d).url;
+    function paintLinkSlot(P,box,label){
+      const {c,th,W}=P,editing=P.mode==='edit';
+      c.save();rr(c,box.x,box.y,box.w,box.h,Math.min(28,box.h*.27));
+      c.fillStyle=th.paper;c.globalAlpha=.24;c.fill();c.globalAlpha=1;
+      c.strokeStyle=th.accent;c.lineWidth=2;
+      if(editing)c.setLineDash([10,7]);
+      c.stroke();
+      if(label){
+        c.fillStyle=th.soft;c.font=FONT.sans(W*.022);c.textAlign='center';c.textBaseline='middle';
+        c.fillText(label,box.x+box.w/2,box.y+box.h/2,box.w-20);
+      }
+      c.restore();
+    }
     function drawLinkSpace(P){
       if(P.tpl.id==='batalha')return;
       if(P.d.link==='none') return;
       const {c,W,H,th}=P,msg=String(linkMsg(P.d)).trim(),url=String(linkUrl(P.d)).trim();
       const fitSerif=(text,max,maxW)=>{let s=max;for(;s>20;s-=2){c.font=FONT.serif(s);if(c.measureText(text).width<=maxW)break;}return s;};
       if(P.compactLinkTop!=null){
-        const top=P.compactLinkTop,calloutY=top+W*.034;
+        const height=W*(P.story?.076:.044),lead=msg?W*.061:W*.022;
+        const top=clamp(P.compactLinkTop+(Number(P.d.linkDy)||0)*H,8,H-lead-height-8);
+        const box={x:W*.23,y:top+lead,w:W*.54,h:height};
+        P.linkBox=box;
+        P.linkHit={x:box.x,y:top,w:box.w,h:lead+height};
         c.save();c.textAlign='center';c.textBaseline='middle';
         if(msg){
           c.fillStyle=th.ink;c.font=FONT.serif(fitSerif(msg,36,W*.84));
-          c.fillText(msg,W/2,calloutY,W*.84);
+          c.fillText(msg,W/2,top+lead*.5,W*.84);
         }
-        if(P.story){
-          const box={x:W*.23,y:top+W*(msg?.061:.035),w:W*.54,h:W*.076};
-          P.linkBox=box;
-          if(P.mode==='edit'){
-            rr(c,box.x,box.y,box.w,box.h,W*.022);
-            c.strokeStyle=th.accent;c.lineWidth=2;c.setLineDash([10,7]);c.stroke();
-            c.fillStyle=th.soft;c.font=FONT.sans(25);
-            c.fillText('Espaço para adesivo de link',W/2,box.y+box.h/2,box.w-20);
-          }
-        }else if(url){
-          c.fillStyle=th.soft;c.font=FONT.sans(24);
-          c.fillText(url.replace(/^https?:\/\//,'').replace(/\/$/,''),W/2,top+W*(msg?.075:.048),W*.87);
-        }
+        const label=P.story?(P.mode==='edit'?'Espaço para adesivo de link':''):url.replace(/^https?:\/\//,'').replace(/\/$/,'');
+        paintLinkSlot(P,box,label);
         c.restore();return;
       }
       if(!P.story){
-        const top=H-P.safeBottom;
-        P.linkHit={x:0,y:top-20,w:W,h:P.safeBottom+20};
-        c.save();
-        const bg=c.createLinearGradient(0,top-70,0,top+50);bg.addColorStop(0,th.stops[1]+'00');bg.addColorStop(1,th.stops[1]+'f2');
-        c.fillStyle=bg;c.fillRect(0,top-70,W,H-top+70);
-        c.textAlign='center';c.textBaseline='middle';c.fillStyle=th.ink;
-        let y=top+(url?44:62);
-        if(msg){const sz=fitSerif(msg,46,W-160);c.font=FONT.serif(sz);c.fillText(msg,W/2,y,W-160);y+=sz*.95;}
-        if(url){c.font=FONT.caps(24);if('letterSpacing' in c)c.letterSpacing='3px';c.fillStyle=th.soft;
-          c.fillText(url.replace(/^https?:\/\//,'').replace(/\/$/,'').toUpperCase(),W/2,y+14,W-160);}
-        c.restore();
-        return;
+        const h=W*.048,lead=msg?W*.062:W*.012;
+        const top=clamp(H-P.safeBottom+(Number(P.d.linkDy)||0)*H,8,H-lead-h-8);
+        const box={x:W*.18,y:top+lead,w:W*.64,h};
+        P.linkBox=box;P.linkHit={x:box.x,y:top,w:box.w,h:lead+h};
+        c.save();c.textAlign='center';c.textBaseline='middle';c.fillStyle=th.ink;
+        if(msg){const sz=fitSerif(msg,42,W*.82);c.font=FONT.serif(sz);c.fillText(msg,W/2,top+lead*.5,W*.82);}
+        paintLinkSlot(P,box,url.replace(/^https?:\/\//,'').replace(/\/$/,''));
+        c.restore();return;
       }
       const pos=P.d.linkPosition||'bottom',center=storyLinkCenter(P.d);
       const box={x:W*.19,y:H*center-H*.045,w:W*.62,h:H*.09};
@@ -5548,15 +5550,7 @@
         c.beginPath();c.moveTo(W/2-12,ay-6*dir);c.lineTo(W/2,ay+6*dir);c.lineTo(W/2+12,ay-6*dir);c.stroke();
         c.restore();
       }
-      if(P.mode==='edit'){
-        c.save();
-        rr(c,box.x,box.y,box.w,box.h,28);
-        c.strokeStyle=th.accent;c.lineWidth=3;c.setLineDash([12,8]);c.stroke();
-        c.fillStyle=th.ink;c.font=FONT.sans(30);c.textAlign='center';c.textBaseline='middle';
-        c.fillText('Espaço para adesivo de link',W/2,box.y+box.h/2-14);
-        c.font=FONT.sans(24);c.globalAlpha=.7;c.fillText('arraste para mover',W/2,box.y+box.h/2+20);
-        c.restore();
-      }
+      paintLinkSlot(P,box,P.mode==='edit'?'Espaço para adesivo de link':'');
     }
 
     /* ---------- composição completa ---------- */
@@ -5714,6 +5708,7 @@
       front.sort((a,b)=>a.order-b.order).forEach(({paint})=>paint());
       drawPromoPrices(P);
       P.paintTag?.();
+      drawLinkSpace(P);
       if(mode==='edit'&&P.active){
         const h=P.hits.filter(hit=>hit.key===P.active).pop();
         if(h){c.save();c.strokeStyle=P.th.accent;c.lineWidth=2.5;c.setLineDash([10,8]);rr(c,h.x,h.y,h.w,h.h,10);c.stroke();c.restore();}
@@ -5914,7 +5909,6 @@
           slot(P,primarySlots+index,box,{r:12,free:true});
         });
       }else ENGINES[P.tpl.engine](P);
-      drawLinkSpace(P);
       return P;
     }
 
@@ -7148,7 +7142,7 @@
       const th=movingPhoto||(!lastP.story&&photoHit?.raised)?null:[...lastP.hits].reverse().find(contains);
       const ph=th?null:photoHit;
       if(!th&&!ph) {if(activeKey){activeKey=null;paintNow();}return;}
-      const canDrag=th?activeKey===th.key:!!ph?.has&&selectedPhoto===ph.i;
+      const canDrag=th?(activeKey===th.key||th.key.startsWith('@battleLink')):!!ph?.has&&selectedPhoto===ph.i;
       gesture={id:e.pointerId,post:p,pt,moved:false,canDrag,
         kind:th?'text':'photo',key:th?.key,hit:ph||null,orig:th?{x:th.ox/canvas.width,y:th.oy/canvas.height}:{...(p.photos[ph.i]||{})}};
       if(canDrag){canvas.setPointerCapture(e.pointerId);e.preventDefault();}
@@ -7202,6 +7196,7 @@
       if(g.moved){
         const p=g.post;
         if(p!==cur()) return;
+        if(g.key?.startsWith('@battleLink')){closeInlineText();selectedPhoto=null;ui.plPhotoAdjust.hidden=true;activeKey=g.key;}
         saveComposition();return;
       }
       if(g.kind==='text'){
