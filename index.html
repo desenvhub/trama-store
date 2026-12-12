@@ -2694,6 +2694,62 @@
           </div>
         </div>
 
+        <!-- Conjuntos (2 peças já cadastradas, com preço de cada uma) -->
+        <div class="card" id="kitCard">
+          <div class="card-title">
+            <button type="button" class="btn btn-primary" id="kitToggleBtn" aria-controls="kitForm" aria-expanded="false">
+              <span aria-hidden="true">+</span> <span id="kitFormTitle">Novo conjunto</span>
+            </button>
+            <div class="card-title-right">
+              <button type="button" class="btn btn-secondary" id="kitCancelEdit" style="display:none;">Cancelar edição</button>
+            </div>
+          </div>
+          <div class="form-grid collapsible-hidden" id="kitForm">
+            <div class="f-field" style="grid-column:1/-1;">
+              <p class="page-title-sub" style="margin:0;">Monte um conjunto com 2 peças já cadastradas e defina o preço de cada uma. As peças continuam podendo ser vendidas separadamente.</p>
+            </div>
+            <div class="f-field" style="grid-column:1/-1;">
+              <label for="kitName">Nome do conjunto (opcional)</label>
+              <input type="text" id="kitName" placeholder="Ex: Conjunto Linho Bege">
+            </div>
+            <div class="f-field">
+              <label for="kitCategory">Categoria</label>
+              <select id="kitCategory"><option value="">Categoria</option><option value="Moda Feminina">Moda Feminina</option><option value="Moda Masculina">Moda Masculina</option><option value="Calçados">Calçados</option></select>
+            </div>
+            <div class="f-field">
+              <label for="kitGender">Gênero</label>
+              <select id="kitGender"><option value="">Gênero</option><option value="Feminino">Feminino</option><option value="Masculino">Masculino</option><option value="Unissex">Unissex</option></select>
+            </div>
+            <div class="f-field" style="grid-column:1/-1;"><div class="page-title-sub" style="margin:0;">Subcategoria: <b>Conjuntos</b> (automática)</div></div>
+            <div class="f-field kit-part" style="grid-column:1/-1;border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;">
+              <label for="kitPiece1">Peça 1</label>
+              <select id="kitPiece1"></select>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                <div style="flex:1;min-width:130px;"><label for="kitPrice1">Preço no conjunto — à vista (R$)</label><input type="number" id="kitPrice1" step="0.01" min="0" placeholder="0,00"></div>
+                <div style="flex:1;min-width:130px;"><label for="kitCard1">Cartão (R$)</label><input type="number" id="kitCard1" step="0.01" min="0" placeholder="Igual ao à vista"></div>
+              </div>
+              <div class="page-title-sub" id="kitRef1" style="margin-top:6px;"></div>
+            </div>
+            <div class="f-field kit-part" style="grid-column:1/-1;border:1px solid var(--line,#ddd);border-radius:10px;padding:12px;">
+              <label for="kitPiece2">Peça 2</label>
+              <select id="kitPiece2"></select>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+                <div style="flex:1;min-width:130px;"><label for="kitPrice2">Preço no conjunto — à vista (R$)</label><input type="number" id="kitPrice2" step="0.01" min="0" placeholder="0,00"></div>
+                <div style="flex:1;min-width:130px;"><label for="kitCard2">Cartão (R$)</label><input type="number" id="kitCard2" step="0.01" min="0" placeholder="Igual ao à vista"></div>
+              </div>
+              <div class="page-title-sub" id="kitRef2" style="margin-top:6px;"></div>
+            </div>
+            <div class="f-field" style="grid-column:1/-1;">
+              <div id="kitTotalBox" style="padding:10px 14px;border-radius:8px;font-size:13.5px;font-weight:500;background:#f7ece6;"></div>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" id="kitSave">Salvar conjunto</button>
+              <button class="btn btn-secondary" id="kitClear">Limpar campos</button>
+            </div>
+          </div>
+          <div id="kitList" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+
         <!-- Configurações do catálogo público -->
         <div class="card" id="catalogConfigCard">
           <div class="card-title">
@@ -8266,8 +8322,27 @@
       (piece.color || '').toLowerCase().includes(q)
     );
   }
+  function kitMatches(query){
+    const q = (query || '').trim().toLowerCase();
+    if(typeof kits === 'undefined') return [];
+    return kits.filter(k=> kitAvailable(k) && (!q || (k.name||'').toLowerCase().includes(q) || 'conjunto'.includes(q) || k.parts.some(pt=>{ const p = kitPieceById(pt.pieceId); return p && kitPieceLabel(p).toLowerCase().includes(q); })));
+  }
+  function kitSuggestionRows(query){
+    return kitMatches(query).map(k=>{
+      const p = kitPieceById(k.parts[0].pieceId);
+      const thumb = p && p.photo ? `<div class="is-thumb" style="background-image:url(${p.photo})"></div>` : `<div class="is-thumb">🧥</div>`;
+      const total = k.parts.reduce((t,pt)=> t + Number(pt.price||0), 0);
+      return `<div class="item-suggestion" data-kit="${k.id}">${thumb}<div class="is-text"><span class="is-name">Conjunto: ${escapeHtml(k.name)}</span><span class="is-meta">2 peças · ${formatCurrency(total)}</span></div></div>`;
+    }).join('');
+  }
   function renderItemSuggestions(query){
     const matches = findCatalogMatches(query);
+    const kitRows = kitSuggestionRows(query);
+    if(!matches.length && kitRows){
+      fItemSuggestions.innerHTML = kitRows;
+      fItemSuggestions.classList.add('visible');
+      return;
+    }
     if(!matches.length){
       let msg = 'Catálogo vazio — cadastre peças na aba Catálogo';
       if(catalog.length){
@@ -8280,7 +8355,7 @@
       fItemSuggestions.classList.add('visible');
       return;
     }
-    fItemSuggestions.innerHTML = matches.map(p => {
+    fItemSuggestions.innerHTML = kitRows + matches.map(p => {
       const totalQty = catalogTotalQty(p);
       const label = p.color ? `${p.name} — ${p.color}` : p.name;
       const thumb = p.photo
@@ -8393,8 +8468,14 @@
   fItemSuggestions.addEventListener('click', (e)=>{
     const row = e.target.closest('.item-suggestion');
     if(!row || row.classList.contains('is-empty')) return;
+    if(row.dataset.kit){
+      const kit = kits.find(k=> k.id === row.dataset.kit);
+      if(kit) applyKitToSale(kit);
+      return;
+    }
     const piece = catalog.find(p => p.id === row.dataset.id);
     if(!piece) return;
+    activeKit = null;
     fItem.value = catalogItemLabel(piece);
     hideItemSuggestions();
     applyCatalogSelection(piece);
@@ -13026,10 +13107,11 @@ let editingCatalogId = null;
       const photoBtn = document.createElement('div');
       photoBtn.className = 'icon-btn' + (piece.photo ? ' has-photo' : '');
       photoBtn.title = piece.photo ? 'Ver foto da peça' : 'Sem foto anexada';
-      photoBtn.innerHTML = photoIconSvg;
       if(piece.photo){
+        photoBtn.style.cssText = 'width:52px;height:64px;border-radius:8px;background:#f3e7e1 center/cover no-repeat;background-image:url("' + piece.photo + '");cursor:pointer;border:1px solid var(--line,#ddd);padding:0;';
         photoBtn.addEventListener('click', ()=> openPhotoModal(piece.photo));
       } else {
+        photoBtn.innerHTML = photoIconSvg;
         photoBtn.style.opacity = '.35';
         photoBtn.style.cursor = 'default';
       }
@@ -13073,6 +13155,260 @@ let editingCatalogId = null;
     document.getElementById('catTotalModels').textContent = totalModels;
     document.getElementById('catTotalCost').textContent = formatCurrency(totalCost);
     document.getElementById('catTotalZero').textContent = totalZero;
+  }
+
+  /* ================= CONJUNTOS (2 peças do catálogo, com preço de cada uma) ================= */
+  const KITS_KEY = 'trama_conjuntos_v1';
+  const kitsRef = tramaDB.ref('conjuntos');
+  let kits = [];
+  try{ kits = JSON.parse(localStorage.getItem(KITS_KEY) || '[]') || []; }catch(e){ kits = []; }
+  let kitsSyncReady = false, editingKitId = null;
+  function saveKitsLocal(){ try{ localStorage.setItem(KITS_KEY, JSON.stringify(kits)); }catch(e){} }
+  function kitPush(kit){ if(kitsSyncReady){ try{ kitsRef.child(kit.id).set(kit); }catch(e){ console.error(e); } } }
+  function kitRemoveRemote(id){ if(kitsSyncReady){ try{ kitsRef.child(id).remove(); }catch(e){ console.error(e); } } }
+  kitsRef.on('value', snap=>{
+    const val = snap.val() || {};
+    const remote = Object.keys(val).map(k=> val[k]).filter(Boolean);
+    if(!kitsSyncReady){
+      kitsSyncReady = true;
+      // sobe os conjuntos que só existem neste aparelho
+      kits.forEach(k=>{ if(!val[k.id]) { try{ kitsRef.child(k.id).set(k); }catch(e){} } });
+      const ids = new Set(remote.map(k=>k.id));
+      kits = remote.concat(kits.filter(k=> !ids.has(k.id)));
+    } else {
+      kits = remote;
+    }
+    saveKitsLocal(); renderKits();
+  }, err=>{ console.error('Conjuntos:', err); });
+
+  const kitEls = {};
+  ['kitCard','kitToggleBtn','kitForm','kitFormTitle','kitCancelEdit','kitName','kitCategory','kitGender','kitPiece1','kitPiece2','kitPrice1','kitPrice2','kitCard1','kitCard2','kitRef1','kitRef2','kitTotalBox','kitSave','kitClear','kitList'].forEach(id=>{ kitEls[id] = document.getElementById(id); });
+  const kitPieceById = id => catalog.find(p=> p.id === id);
+  const kitPieceLabel = p => p ? (p.color ? p.name + ' — ' + p.color : p.name) : '(peça removida)';
+  function kitPriceFor(part, method){
+    if(isCardPaymentMethod(method) && part.priceCard != null && part.priceCard !== '') return Number(part.priceCard);
+    return Number(part.price);
+  }
+  function kitAvailable(kit){
+    return kit.parts.every(pt=>{ const p = kitPieceById(pt.pieceId); return p && catalogTotalQty(p) > 0; });
+  }
+  function kitSortedPieces(){
+    // mais recente primeiro (createdAt; sem data, vale a ordem de cadastro: o último da lista é o mais novo)
+    return catalog.map((p,i)=>({p,i})).sort((x,y)=> (Number(y.p.createdAt)||0) - (Number(x.p.createdAt)||0) || y.i - x.i).map(o=>o.p);
+  }
+  const kitPickers = {};
+  function kitThumbHtml(p, w, h){
+    return p && p.photo
+      ? `<span style="flex:none;display:inline-block;width:${w}px;height:${h}px;border-radius:6px;background:#f3e7e1 center/cover no-repeat url('${p.photo}');"></span>`
+      : `<span style="flex:none;display:inline-flex;align-items:center;justify-content:center;width:${w}px;height:${h}px;border-radius:6px;background:#f3e7e1;font-size:${Math.round(w/2)}px;">🧥</span>`;
+  }
+  function kitRefreshPickerButton(n){
+    const sel = kitEls['kitPiece'+n], pk = kitPickers[n];
+    if(!pk) return;
+    const p = kitPieceById(sel.value);
+    pk.btn.innerHTML = p
+      ? `${kitThumbHtml(p,40,50)}<span style="flex:1;text-align:left;">${escapeHtml(kitPieceLabel(p))}<br><small style="opacity:.65;">${catalogTotalQty(p)} un.</small></span><span aria-hidden="true">▾</span>`
+      : `<span style="flex:1;text-align:left;opacity:.7;">Toque para escolher a peça</span><span aria-hidden="true">▾</span>`;
+  }
+  function kitRenderPickerList(n){
+    const sel = kitEls['kitPiece'+n], pk = kitPickers[n];
+    const q = pk.search.value.trim().toLowerCase();
+    const cur = sel.value;
+    const list = kitSortedPieces().filter(p=> (catalogTotalQty(p) > 0 || p.id === cur) &&
+      (!q || kitPieceLabel(p).toLowerCase().includes(q) || (p.ref||'').toLowerCase().includes(q)));
+    pk.list.innerHTML = list.length ? '' : '<div class="page-title-sub" style="padding:12px;">Nenhuma peça com estoque encontrada.</div>';
+    list.forEach(p=>{
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:10px;align-items:center;padding:8px 10px;cursor:pointer;border-bottom:1px solid var(--line,#eee);' + (p.id === cur ? 'background:#f7ece6;' : '');
+      row.innerHTML = `${kitThumbHtml(p,48,60)}<div style="flex:1;min-width:0;"><div style="font-weight:600;font-size:14px;">${escapeHtml(kitPieceLabel(p))}</div><div class="page-title-sub" style="margin:2px 0 0;">${catalogTotalQty(p)} un. · ${formatCurrency(p.price)}</div></div>`;
+      row.addEventListener('click', ()=>{
+        sel.value = p.id; sel.dispatchEvent(new Event('change'));
+        pk.panel.style.display = 'none'; kitRefreshPickerButton(n);
+      });
+      pk.list.appendChild(row);
+    });
+  }
+  function kitBuildPickers(){
+    [1,2].forEach(n=>{
+      if(kitPickers[n]) return;
+      const sel = kitEls['kitPiece'+n];
+      sel.style.display = 'none';
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:relative;';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.style.cssText = 'width:100%;display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line,#ccc);border-radius:10px;background:#fff;cursor:pointer;font:inherit;color:inherit;min-height:52px;';
+      const panel = document.createElement('div');
+      panel.style.cssText = 'display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:50;background:#fff;border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden;';
+      const search = document.createElement('input');
+      search.type = 'text'; search.placeholder = 'Buscar peça…';
+      search.style.cssText = 'width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--line,#ddd);padding:10px 12px;border-radius:0;';
+      const list = document.createElement('div');
+      list.style.cssText = 'max-height:min(55vh,420px);overflow-y:auto;';
+      panel.appendChild(search); panel.appendChild(list);
+      wrap.appendChild(btn); wrap.appendChild(panel);
+      sel.parentNode.insertBefore(wrap, sel.nextSibling);
+      kitPickers[n] = { btn, panel, search, list };
+      btn.addEventListener('click', ()=>{
+        const open = panel.style.display === 'none';
+        [1,2].forEach(m=> kitPickers[m] && (kitPickers[m].panel.style.display = 'none'));
+        if(open){ search.value = ''; kitRenderPickerList(n); panel.style.display = 'block'; search.focus(); }
+      });
+      search.addEventListener('input', ()=> kitRenderPickerList(n));
+      document.addEventListener('click', e=>{ if(!wrap.contains(e.target)) panel.style.display = 'none'; });
+    });
+  }
+  function fillKitSelects(){
+    kitBuildPickers();
+    [1,2].forEach(n=>{
+      const sel = kitEls['kitPiece'+n], cur = sel.value;
+      sel.innerHTML = '<option value="">Escolha a peça</option>' + kitSortedPieces().map(p=> `<option value="${p.id}">${escapeHtml(kitPieceLabel(p))}</option>`).join('');
+      sel.value = cur;
+      kitRefreshPickerButton(n);
+    });
+  }
+  function kitUpdateHints(){
+    const rows = [[kitEls.kitPiece1,kitEls.kitRef1,kitEls.kitPrice1,kitEls.kitCard1],[kitEls.kitPiece2,kitEls.kitRef2,kitEls.kitPrice2,kitEls.kitCard2]];
+    let sumInd = 0, sumKit = 0, okInd = true;
+    rows.forEach(([sel,ref,pr])=>{
+      const p = kitPieceById(sel.value);
+      if(p){
+        ref.innerHTML = (p.photo ? `<span style="display:inline-block;width:44px;height:54px;border-radius:6px;vertical-align:middle;margin-right:8px;background:center/cover no-repeat url('${p.photo}');"></span>` : '') + escapeHtml(`Preço da peça avulsa: ${formatCurrency(p.price)}${p.priceCard != null && p.priceCard !== '' && p.priceCard !== p.price ? ' · cartão ' + formatCurrency(p.priceCard) : ''}${p.cost != null && p.cost !== '' ? ' · custo ' + formatCurrency(p.cost) : ''}`);
+        sumInd += Number(p.price) || 0;
+      } else { ref.textContent = ''; okInd = false; }
+      sumKit += Number(pr.value) || 0;
+    });
+    const box = kitEls.kitTotalBox;
+    if(!sumKit){ box.textContent = 'Defina o preço de cada peça para ver o total do conjunto.'; return; }
+    let txt = `Total do conjunto à vista: ${formatCurrency(sumKit)}`;
+    if(okInd){
+      const diff = Math.round((sumInd - sumKit)*100)/100;
+      txt += ` · avulsas somam ${formatCurrency(sumInd)}` + (diff > 0 ? ` (desconto de ${formatCurrency(diff)})` : diff < 0 ? ` (${formatCurrency(-diff)} acima das avulsas)` : '');
+    }
+    box.textContent = txt;
+  }
+  function kitFillDefaultPrice(n){
+    const sel = kitEls['kitPiece'+n], pr = kitEls['kitPrice'+n], cd = kitEls['kitCard'+n];
+    const p = kitPieceById(sel.value);
+    if(p && !pr.value){ pr.value = p.price != null ? p.price : ''; if(p.priceCard != null && p.priceCard !== '' && p.priceCard !== p.price) cd.value = p.priceCard; }
+  }
+  function kitResetForm(){
+    editingKitId = null;
+    ['kitName','kitPrice1','kitPrice2','kitCard1','kitCard2','kitCategory','kitGender'].forEach(id=> kitEls[id].value = '');
+    kitEls.kitPiece1.value = ''; kitEls.kitPiece2.value = ''; kitRefreshPickerButton(1); kitRefreshPickerButton(2);
+    kitEls.kitFormTitle.textContent = 'Novo conjunto';
+    kitEls.kitSave.textContent = 'Salvar conjunto';
+    kitEls.kitCancelEdit.style.display = 'none';
+    kitUpdateHints();
+  }
+  function kitOpenForm(open){
+    kitEls.kitForm.classList.toggle('collapsible-hidden', !open);
+    kitEls.kitToggleBtn.setAttribute('aria-expanded', String(open));
+  }
+  kitEls.kitToggleBtn.addEventListener('click', ()=>{
+    const open = kitEls.kitForm.classList.contains('collapsible-hidden');
+    if(open) fillKitSelects();
+    kitOpenForm(open);
+  });
+  [1,2].forEach(n=>{
+    kitEls['kitPiece'+n].addEventListener('change', ()=>{ const pp = kitPieceById(kitEls['kitPiece'+n].value); if(pp && n === 1){ if(!kitEls.kitCategory.value && pp.category) kitEls.kitCategory.value = pp.category; if(!kitEls.kitGender.value && pp.gender) kitEls.kitGender.value = pp.gender; } kitEls['kitPrice'+n].value = ''; kitEls['kitCard'+n].value = ''; kitFillDefaultPrice(n); kitUpdateHints(); });
+    kitEls['kitPrice'+n].addEventListener('input', kitUpdateHints);
+  });
+  kitEls.kitClear.addEventListener('click', kitResetForm);
+  kitEls.kitCancelEdit.addEventListener('click', ()=>{ kitResetForm(); kitOpenForm(false); });
+  kitEls.kitSave.addEventListener('click', ()=>{
+    const id1 = kitEls.kitPiece1.value, id2 = kitEls.kitPiece2.value;
+    if(!id1 || !id2){ showToast('Escolha as 2 peças do conjunto.'); return; }
+    if(id1 === id2){ showToast('Escolha duas peças diferentes.'); return; }
+    const pr1 = parseFloat(kitEls.kitPrice1.value), pr2 = parseFloat(kitEls.kitPrice2.value);
+    if(isNaN(pr1) || pr1 <= 0 || isNaN(pr2) || pr2 <= 0){ showToast('Informe o preço de cada peça no conjunto.'); return; }
+    const c1 = parseFloat(kitEls.kitCard1.value), c2 = parseFloat(kitEls.kitCard2.value);
+    const p1 = kitPieceById(id1), p2 = kitPieceById(id2);
+    const kit = {
+      id: editingKitId || uid(),
+      category: kitEls.kitCategory.value || (p1 && p1.category) || '',
+      gender: kitEls.kitGender.value || (p1 && p1.gender) || '',
+      name: kitEls.kitName.value.trim() || (kitPieceLabel(p1) + ' + ' + kitPieceLabel(p2)),
+      parts: [
+        { pieceId: id1, price: pr1, priceCard: isNaN(c1) ? null : c1 },
+        { pieceId: id2, price: pr2, priceCard: isNaN(c2) ? null : c2 }
+      ],
+      createdAt: Date.now()
+    };
+    const idx = kits.findIndex(k=> k.id === kit.id);
+    if(idx > -1){ kit.createdAt = kits[idx].createdAt || kit.createdAt; kits[idx] = kit; } else kits.push(kit);
+    saveKitsLocal(); kitPush(kit); renderKits();
+    showToast('Conjunto salvo.');
+    kitResetForm(); kitOpenForm(false);
+  });
+  function renderKits(){
+    if(!kitEls.kitList) return;
+    if(!kits.length){ kitEls.kitList.innerHTML = '<div class="page-title-sub">Nenhum conjunto cadastrado ainda.</div>'; return; }
+    kitEls.kitList.innerHTML = '';
+    kits.slice().sort((a,b)=> (a.name||'').localeCompare(b.name||'','pt-BR')).forEach(kit=>{
+      const total = kit.parts.reduce((t,pt)=> t + Number(pt.price||0), 0);
+      const ok = kitAvailable(kit);
+      const row = document.createElement('div');
+      row.style.cssText = 'border:1px solid var(--line,#ddd);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;';
+      row.innerHTML = `<div style="flex:1;min-width:200px;">
+          <div style="font-weight:600;">${escapeHtml(kit.name)}</div>
+          ${kit.parts.map(pt=>{ const p = kitPieceById(pt.pieceId); return `<div class="page-title-sub" style="margin:2px 0;">${p && p.photo ? '<span style="display:inline-block;width:28px;height:34px;border-radius:5px;vertical-align:middle;margin-right:6px;background:center/cover no-repeat url(\'' + p.photo + '\');"></span>' : ''}${escapeHtml(kitPieceLabel(p))} — ${formatCurrency(pt.price)}${pt.priceCard != null ? ' (cartão ' + formatCurrency(pt.priceCard) + ')' : ''}${p ? ' · ' + catalogTotalQty(p) + ' un.' : ''}</div>`; }).join('')}
+          <div style="margin-top:4px;font-weight:600;">Total: ${formatCurrency(total)}${ok ? '' : ' <span style="color:var(--danger);font-weight:500;">· sem estoque de alguma peça</span>'}</div>
+        </div>
+        <button type="button" class="btn btn-secondary kit-edit">Editar</button>
+        <button type="button" class="btn btn-secondary kit-del">Excluir</button>`;
+      row.querySelector('.kit-edit').addEventListener('click', ()=>{
+        fillKitSelects();
+        editingKitId = kit.id;
+        kitEls.kitName.value = kit.name; kitEls.kitCategory.value = kit.category || ''; kitEls.kitGender.value = kit.gender || '';
+        [0,1].forEach(i=>{ const n=i+1; kitEls['kitPiece'+n].value = kit.parts[i].pieceId; kitEls['kitPrice'+n].value = kit.parts[i].price; kitEls['kitCard'+n].value = kit.parts[i].priceCard != null ? kit.parts[i].priceCard : ''; kitRefreshPickerButton(n); });
+        kitEls.kitFormTitle.textContent = 'Editar conjunto';
+        kitEls.kitSave.textContent = 'Salvar alterações';
+        kitEls.kitCancelEdit.style.display = '';
+        kitOpenForm(true); kitUpdateHints();
+        kitEls.kitCard.scrollIntoView({ behavior:'smooth', block:'start' });
+      });
+      row.querySelector('.kit-del').addEventListener('click', ()=>{
+        if(!confirm('Excluir o conjunto "' + kit.name + '"? As peças continuam no catálogo.')) return;
+        kits = kits.filter(k=> k.id !== kit.id); saveKitsLocal(); kitRemoveRemote(kit.id); renderKits();
+      });
+      kitEls.kitList.appendChild(row);
+    });
+  }
+  window.addEventListener('trama:catalog-updated', ()=>{ try{ fillKitSelects(); renderKits(); }catch(e){} });
+  fillKitSelects(); kitUpdateHints(); renderKits();
+
+  /* ---- venda de conjunto: preenche as 2 peças, cada uma com o seu preço ---- */
+  let activeKit = null;
+  function kitApplyPrices(){
+    if(!activeKit) return;
+    const [pa, pb] = activeKit.parts;
+    if(!currentCatalogSelection || currentCatalogSelection.id !== pa.pieceId){ activeKit = null; return; }
+    fValue.value = kitPriceFor(pa, fPayment.value);
+    const blk = saleExtraItems.find(b=> b.catalogSelection && b.catalogSelection.id === pb.pieceId);
+    if(blk) blk.el.querySelector('.sei-value').value = kitPriceFor(pb, fPayment.value);
+    fValueHint.textContent = 'Conjunto: ' + activeKit.name;
+    fValueHint.style.display = 'block';
+    if(typeof updateCostHint === 'function') updateCostHint();
+  }
+  fPayment.addEventListener('change', kitApplyPrices);
+  function applyKitToSale(kit){
+    const pa = kitPieceById(kit.parts[0].pieceId), pb = kitPieceById(kit.parts[1].pieceId);
+    if(!pa || !pb){ showToast('Uma das peças do conjunto foi removida do catálogo.'); return; }
+    resetSaleExtraItems();
+    fItem.value = catalogItemLabel(pa);
+    hideItemSuggestions();
+    applyCatalogSelection(pa);
+    const blk = addSaleExtraItem({ itemLabel: catalogItemLabel(pb) });
+    const itemInput = blk.el.querySelector('.sei-item'), sugg = blk.el.querySelector('.sei-suggestions');
+    itemInput.value = catalogItemLabel(pb);
+    renderGenericSuggestions(sugg, catalogItemLabel(pb).split(' — ')[0]);
+    const row = sugg.querySelector('.item-suggestion[data-id="' + pb.id + '"]');
+    if(row) row.click();
+    sugg.classList.remove('visible');
+    activeKit = kit;
+    kitApplyPrices();
+    showToast('Conjunto adicionado: confira os tamanhos.');
   }
 
   function renderCatalogAll(){
@@ -13354,6 +13690,60 @@ document.addEventListener('DOMContentLoaded', function(){
 /* Roda DENTRO da página do catálogo, só no "modo dono" (pré-visualização aberta pelo app,
    ou endereço com ?admin). Pega as peças que estão aparecendo com os filtros atuais e
    monta uma página única, só com elas, para mandar ao cliente. */
+/* Conjuntos no catálogo dos clientes: cada conjunto vira uma peça normal do catálogo (roda dentro do catalogo.html gerado) */
+function catalogKitsSectionCode(){
+  var kitsData = (typeof KITS_DATA !== 'undefined' && Array.isArray(KITS_DATA)) ? KITS_DATA : [];
+  function qty(p){ return (p.sizes||[]).reduce(function(t,s){return t+(Number(s.qty)||0);},0); }
+  function uniq(a){ var o=[]; a.forEach(function(x){ if(x && o.indexOf(x)<0) o.push(x); }); return o; }
+  function kitItems(list){
+    var byId = {}; list.forEach(function(p){ if(p && p.id) byId[p.id] = p; });
+    var ordered = kitsData.filter(Boolean).slice().sort(function(a,b){ return (a.createdAt||0) - (b.createdAt||0); });
+    var out = [];
+    ordered.forEach(function(k, idx){
+      if(!k.parts || k.parts.length < 2) return;
+      var pa = byId[k.parts[0].pieceId], pb = byId[k.parts[1].pieceId];
+      if(!pa || !pb || qty(pa) <= 0 || qty(pb) <= 0) return;
+      var sa = (pa.sizes||[]).filter(function(s){return Number(s.qty)>0;}), sb = (pb.sizes||[]).filter(function(s){return Number(s.qty)>0;});
+      var sizes = [];
+      sa.forEach(function(x){ sb.forEach(function(y){ sizes.push({ size: x.size + ' + ' + y.size, qty: Math.min(Number(x.qty)||0, Number(y.qty)||0) }); }); });
+      if(sizes.length > 30) sizes = [{ size: 'Conjunto', qty: Math.min(qty(pa), qty(pb)) }];
+      var price = Number(k.parts[0].price||0) + Number(k.parts[1].price||0);
+      var cardP = (k.parts[0].priceCard != null ? Number(k.parts[0].priceCard) : Number(k.parts[0].price||0)) + (k.parts[1].priceCard != null ? Number(k.parts[1].priceCard) : Number(k.parts[1].price||0));
+      var pics = [];
+      [pa, pb].forEach(function(p){ if(p.photo) pics.push(p.photo); });
+      [pa, pb].forEach(function(p){ (p.photos||[]).forEach(function(u){ if(u && pics.indexOf(u) < 0) pics.push(u); }); });
+      out.push({
+        id: 'kit_' + k.id, groupId: 'kit_' + k.id, ref: 'CJ' + String(idx + 1).padStart(3, '0'),
+        name: k.name, color: uniq([pa.color, pb.color]).join(' + '), colorHex: pa.colorHex,
+        category: k.category || pa.category || '', gender: k.gender || pa.gender || '', subcategory: 'Conjuntos',
+        price: price, priceCard: cardP > price ? cardP : null, sizes: sizes,
+        photo: pics[0] || null, photos: pics.slice(1), featured: !!(pa.featured && pb.featured),
+        createdAt: k.createdAt || 0, isKit: true
+      });
+    });
+    return out;
+  }
+  if(typeof renderCatalog === 'function'){
+    var orig = renderCatalog;
+    renderCatalog = function(l){
+      var pieces = (Array.isArray(l) ? l : []).filter(function(p){ return !(p && p.isKit); });
+      var args = Array.prototype.slice.call(arguments); args[0] = pieces.concat(kitItems(pieces));
+      return orig.apply(this, args);
+    };
+    renderCatalog._deepLinkHandled = orig._deepLinkHandled;
+  }
+  try{ if(Array.isArray(window.lastCatalogData) && window.lastCatalogData.length) renderCatalog(window.lastCatalogData); }catch(e){ console.error(e); }
+  document.addEventListener('DOMContentLoaded', function(){
+    try{
+      firebase.database().ref('conjuntos').on('value', function(snap){
+        var v = snap.val(); if(!v) return;
+        kitsData = Object.keys(v).map(function(k){ return v[k]; }).filter(Boolean);
+        if(Array.isArray(window.lastCatalogData)) renderCatalog(window.lastCatalogData);
+      }, function(){ /* sem permissão: usa os conjuntos embutidos neste arquivo */ });
+    }catch(e){}
+  });
+}
+
 function catalogShareAdminCode(){
   var isAdmin = location.protocol === 'blob:' || /[?&]admin\b/.test(location.search);
   var btn = document.getElementById('btnEnviarSel');
@@ -14181,6 +14571,7 @@ function montarHtmlCatalogoClientes(){
     +     'configRef.on("value",function(snapshot){ applyConfig(snapshot.val()); });'
     +   '});'
     + '<' + '/script>'
+    + '<script>var KITS_DATA=' + JSON.stringify((typeof kits !== 'undefined' ? kits : [])).replace(/</g,'\\u003c') + ';var KITS_WPP=' + JSON.stringify(String(currentCatalogConfig.whatsapp||'')) + ';(' + catalogKitsSectionCode.toString() + ')();<' + '/script>'
     + '<script>var CATALOG_PUBLIC_BASE=' + JSON.stringify(new URL('catalogo.html', location.href).href.split('?')[0].split('#')[0]) + ';(' + catalogShareAdminCode.toString() + ')();<' + '/script>'
     + '</body></html>';
 
