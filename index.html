@@ -2064,6 +2064,13 @@
     .totals-grid{ grid-template-columns:1fr 1fr; }
   }
 </style>
+<style>
+  /* celular: cliente, peça, tamanho e valor ocupam a linha toda */
+  @media (max-width:700px){
+    .f-field:has(> #fCustomer), .f-field:has(> #fItem), #fSizeField, .f-field:has(> #fValue){ grid-column:1 / -1 !important; }
+    #fSize, .sei-size{ width:100% !important; min-height:52px; font-size:16px !important; }
+  }
+</style>
 </head>
 <body>
 
@@ -2347,6 +2354,7 @@
               <label>Peça</label>
               <input type="text" id="fItem" placeholder="Digite para buscar no catálogo ou escreva livremente" autocomplete="off">
               <div class="item-suggestions" id="fItemSuggestions"></div>
+              <div id="fKitChoice" style="display:none;margin-top:8px;"></div>
             </div>
             <div class="f-field" id="fSizeField" style="display:none;">
               <label>Tamanho</label>
@@ -2546,6 +2554,7 @@
               <span class="pending-summary-value" id="catalogListCount" style="color:var(--ink);">0</span>
             </div>
             <button type="button" class="btn btn-secondary" id="btnOpenCatalogList" style="margin-left:auto;">Detalhar peças</button>
+            <button type="button" class="btn btn-secondary" id="btnBaixa">🎁 Baixa por brinde/sorteio</button>
           </div>
         </div>
 
@@ -8081,6 +8090,24 @@
   let sales = loadSales();
   saveSalesLocalOnly(sales);
 
+  /* Baixas sem venda (brinde, sorteio...): não entram em vendas, faturamento nem lucro. */
+  const BAIXAS_KEY = 'trama_baixas_v1', BAIXAS_PEND_KEY = 'trama_baixas_pendentes_v1';
+  const lerLista = k => { try{ return JSON.parse(localStorage.getItem(k) || '[]') || []; }catch(e){ return []; } };
+  var baixas = lerLista(BAIXAS_KEY), baixasPend = lerLista(BAIXAS_PEND_KEY);
+  function salvarBaixasLocal(){ try{ localStorage.setItem(BAIXAS_KEY, JSON.stringify(baixas)); localStorage.setItem(BAIXAS_PEND_KEY, JSON.stringify(baixasPend)); }catch(e){ console.error(e); } }
+  function enviarBaixa(b){
+    if(baixasPend.indexOf(b.id) < 0) baixasPend.push(b.id);
+    salvarBaixasLocal();
+    salesRef.child(b.id).set(b).then(()=>{ baixasPend = baixasPend.filter(id=> id !== b.id); salvarBaixasLocal(); }).catch(e=>{ console.error(e); showToast('Não foi possível salvar a baixa no servidor.'); });
+  }
+  function baixasFromServer(remotas){
+    const ids = new Set(remotas.map(b=> b.id));
+    const locais = baixas.filter(b=> baixasPend.indexOf(b.id) > -1 && !ids.has(b.id));
+    baixas = remotas.concat(locais);
+    salvarBaixasLocal();
+    locais.forEach(enviarBaixa);
+  }
+
   /* Foto das vendas no instante em que a página abriu (antes de falar com o
      servidor). Serve para saber, depois, exatamente o que VOCÊ mudou neste
      aparelho — assim nada feito nos primeiros segundos se perde. */
@@ -8104,6 +8131,9 @@
     } else if(remote && typeof remote === 'object'){
       remoteList = Object.keys(remote).map(function(k){ return remote[k]; }).filter(function(x){ return x; });
     }
+    var remoteBaixas = remoteList.filter(function(x){ return x.isBaixa; });
+    remoteList = remoteList.filter(function(x){ return !x.isBaixa; });
+    baixasFromServer(remoteBaixas);
     var remoteMap = salesListToMap(remoteList);
 
     remoteSalesJson = {};
@@ -8143,7 +8173,7 @@
          uma única vez para o formato por venda (vendas/ID), que é o que
          impede um aparelho de apagar o trabalho do outro daqui pra frente. */
       var formatoAntigo = Array.isArray(remote)
-        || Object.keys(remote || {}).some(function(k){ return !Object.prototype.hasOwnProperty.call(remoteMap, k); });
+        || Object.keys(remote || {}).some(function(k){ return String(k).indexOf('baixa_') !== 0 && !Object.prototype.hasOwnProperty.call(remoteMap, k); });
       if(sales.length && (remote === null || formatoAntigo)){
         salesRef.set(salesListToMap(sales)).catch(function(e){
           console.error('Erro ao migrar as vendas para o formato por venda:', e);
@@ -8403,8 +8433,15 @@
       fCostHint.style.display = 'none';
       return;
     }
-    const cost = Number(currentCatalogSelection.cost) || 0;
-    const value = Number(fValue.value) || 0;
+    let cost = Number(currentCatalogSelection.cost) || 0;
+    let value = Number(fValue.value) || 0;
+    let pecas = 1;
+    saleExtraItems.forEach(b=>{
+      if(!b.catalogSelection) return;
+      cost += Number(b.catalogSelection.cost) || 0;
+      value += Number(b.el.querySelector('.sei-value').value) || 0;
+      pecas++;
+    });
     const feeMode = cardFeeModeForPayment(fPayment.value);
     let net = value, feeTxt = '';
     if(feeMode !== null){
@@ -8414,7 +8451,8 @@
       feeTxt = ` · Taxa da maquininha (${pct.toFixed(2).replace('.', ',')}%): R$ ${fee.toFixed(2)}`;
     }
     const profit = net - cost;
-    fCostHint.textContent = `Custo: R$ ${cost.toFixed(2)}${feeTxt} · Lucro estimado${feeMode !== null ? ' (já sem a taxa)' : ''}: R$ ${profit.toFixed(2)}`;
+    const toda = pecas > 1 ? `Venda toda (${pecas} peças): R$ ${value.toFixed(2)} · ` : '';
+    fCostHint.textContent = `${toda}Custo: R$ ${cost.toFixed(2)}${feeTxt} · Lucro estimado${feeMode !== null ? ' (já sem a taxa)' : ''}: R$ ${profit.toFixed(2)}`;
     fCostHint.style.display = 'block';
   }
   fValue.addEventListener('input', updateCostHint);
@@ -8443,13 +8481,16 @@
       fSizeField.style.display = 'none';
     }
     updateSaleValueFromCatalog();
+    renderKitChoice();
   }
   fItem.addEventListener('input', ()=>{
+    kitDropBlock();
     fSizeField.style.display = 'none';
     autoSizeValue = null;
     currentCatalogSelection = null;
     fValueHint.style.display = 'none';
     fCostHint.style.display = 'none';
+    renderKitChoice();
     if(!fItem.value.trim()){
       hideItemSuggestions();
       return;
@@ -8475,7 +8516,7 @@
     }
     const piece = catalog.find(p => p.id === row.dataset.id);
     if(!piece) return;
-    activeKit = null;
+    kitDropBlock();
     fItem.value = catalogItemLabel(piece);
     hideItemSuggestions();
     applyCatalogSelection(piece);
@@ -8554,6 +8595,7 @@
       originalCatalogSize: (data && data.originalCatalogSize) || null
     };
     saleExtraItems.push(block);
+    block.apply = piece => { el.querySelector('.sei-item').value = catalogItemLabel(piece); applySelection(piece); };
 
     const itemInput = el.querySelector('.sei-item');
     const suggestionsEl = el.querySelector('.sei-suggestions');
@@ -8569,7 +8611,9 @@
       sizeSelect.innerHTML = '';
       block.autoSize = null;
       // Só oferece tamanhos que ainda têm estoque.
-      const sizesComEstoque = (piece.sizes || []).filter(s => (Number(s.qty) || 0) > 0);
+      // Na edição, o tamanho já vendido continua disponível mesmo com estoque zerado.
+      const vendido = piece.id === block.originalCatalogId ? block.originalCatalogSize : null;
+      const sizesComEstoque = (piece.sizes || []).filter(s => (Number(s.qty) || 0) > 0 || s.size === vendido);
       if(sizesComEstoque.length >= 1){
         sizesComEstoque.forEach(s => {
           const opt = document.createElement('option');
@@ -8625,14 +8669,20 @@
     });
 
     el.querySelector('.sei-remove').addEventListener('click', ()=>{
+      if(activeKit && blockId === kitBlockId){ kitSellSingle(); return; }
       saleExtraItems = saleExtraItems.filter(b => b.blockId !== blockId);
       el.remove();
+      updateCostHint();
     });
+    valueInput.addEventListener('input', updateCostHint);
+    suggestionsEl.addEventListener('click', updateCostHint);
+    itemInput.addEventListener('input', updateCostHint);
 
     return block;
   }
 
   function resetSaleExtraItems(){
+    activeKit = null; kitBlockId = null;
     saleExtraItems = [];
     saleExtraItemsContainer.innerHTML = '';
   }
@@ -9137,6 +9187,7 @@
     editingOriginalCatalogSize = null;
     hideItemSuggestions();
     resetSaleExtraItems();
+    document.getElementById('fKitChoice').style.display = 'none';
     formTitle.textContent = 'Nova venda';
     btnSaveSale.textContent = 'Adicionar venda';
     btnCancelEdit.style.display = 'none';
@@ -9156,7 +9207,7 @@
 
   btnSaveSale.addEventListener('click', ()=>{
     const customer = fCustomer.value.trim();
-    let itemBase = fItem.value.trim();
+    let itemBase = fItem.value.trim().replace(/( \+\d+ peças?)+$/, '');
     const chosenSize = fSizeField.style.display !== 'none' ? fSize.value : autoSizeValue;
     let item = chosenSize ? `${itemBase} (${chosenSize})` : itemBase;
     const value = parseFloat(fValue.value);
@@ -9191,7 +9242,7 @@
       }
       const sizeField = el.querySelector('.sei-size-field');
       const chosenExtraSize = sizeField.style.display !== 'none' ? el.querySelector('.sei-size').value : block.autoSize;
-      const extraItemName = chosenExtraSize ? `${itemInputVal} (${chosenExtraSize})` : itemInputVal;
+      const extraItemName = chosenExtraSize && !itemInputVal.endsWith(`(${chosenExtraSize})`) ? `${itemInputVal} (${chosenExtraSize})` : itemInputVal;
       extraItemsData.push({
         originalCatalogId: block.originalCatalogId,
         catalogId: block.catalogSelection ? block.catalogSelection.id : null,
@@ -9204,6 +9255,10 @@
 
     const selectedCatalogId = currentCatalogSelection ? currentCatalogSelection.id : null;
     const selectedCatalogSize = currentCatalogSelection ? chosenSize : null;
+
+    // só conta como conjunto se as duas peças dele continuam na venda
+    const soldKit = activeKit && selectedCatalogId === activeKit.parts[0].pieceId
+      && extraItemsData.some(ei => ei.catalogId === activeKit.parts[1].pieceId) ? activeKit : null;
 
     const totalValue = value + extraItemsData.reduce((sum, ei) => sum + ei.value, 0);
     const displayItem = extraItemsData.length
@@ -9240,6 +9295,8 @@
         }
         const novoAmountPaid = paid ? totalValue : Math.min(Number(sales[idx].amountPaid) || 0, totalValue);
         sales[idx] = { ...sales[idx], customer, item: displayItem, value: totalValue, payment, paymentOther, paid, date, dueDate, photo: currentPhotoData, catalogId: finalCatalogId, catalogSize: finalCatalogSize, items: extraItemsData.map(({originalCatalogId, ...rest}) => rest), amountPaid: novoAmountPaid };
+        if(selectedCatalogId) sales[idx].kitName = soldKit ? soldKit.name : null;
+        else if(!extraItemsData.length) sales[idx].kitName = null;
         // atualiza snapshot de custo se o vínculo de catálogo mudou
         if(selectedCatalogId && currentCatalogSelection){
           sales[idx].costSnapshot = Number(currentCatalogSelection.cost) || 0;
@@ -9266,6 +9323,7 @@
         catalogSize: selectedCatalogSize,
         costSnapshot: currentCatalogSelection ? (Number(currentCatalogSelection.cost) || 0) : null,
         items: extraItemsData.map(({originalCatalogId, ...rest}) => rest),
+        kitName: soldKit ? soldKit.name : null,
         createdAt: Date.now()
       });
       showToast(selectedCatalogId || extraItemsData.length ? 'Venda adicionada. Estoque atualizado.' : 'Venda adicionada.');
@@ -9283,7 +9341,9 @@
     editingId = id;
     fCustomer.value = sale.customer;
     fItem.value = sale.item;
-    fValue.value = sale.value;
+    // o campo mostra só o valor da 1ª peça; as adicionais têm campo próprio
+    const extrasTotal = (sale.items || []).reduce((t, ei)=> t + (Number(ei.value) || 0), 0);
+    fValue.value = Math.round((sale.value - extrasTotal) * 100) / 100;
     fValueHint.style.display = 'none';
     fCostHint.style.display = 'none';
     fPayment.value = sale.payment;
@@ -9300,6 +9360,7 @@
     editingOriginalCatalogSize = sale.catalogSize || null;
     hideItemSuggestions();
     resetSaleExtraItems();
+    document.getElementById('fKitChoice').style.display = 'none';
     (sale.items || []).forEach(ei => {
       addSaleExtraItem({
         originalCatalogId: ei.catalogId || null,
@@ -9454,7 +9515,7 @@
       tr.innerHTML = `
         <td>${formatDateBR(sale.date)}</td>
         <td>${escapeHtml(sale.customer)}</td>
-        <td class="wrap">${escapeHtml(sale.item)}</td>
+        <td class="wrap">${escapeHtml(sale.item)}${sale.kitName ? `<br><small style="opacity:.7;">Conjunto: ${escapeHtml(sale.kitName)}</small>` : ''}</td>
         <td class="cell-value">${formatCurrency(sale.value)}</td>
         <td class="cell-value">${costLabel}</td>
         <td class="cell-value">${profitLabel}</td>
@@ -9929,7 +9990,7 @@
       if(obj.catalogId){ const pc = catalog.find(c=> c.id === obj.catalogId); if(pc && pc.photo) return pc.photo; }
       return null;
     };
-    const lines = [{ name: sale.item || 'Peça', size: sale.catalogSize, value: mainValue, photo: photoOf(sale) }];
+    const lines = [{ name: (sale.item || 'Peça').replace(/( \+\d+ peças?)+$/, ''), size: sale.catalogSize, value: mainValue, photo: photoOf(sale) }];
     extras.forEach(ei=> lines.push({ name: ei.item || 'Peça', size: ei.catalogSize, value: Number(ei.value)||0, photo: photoOf(ei) }));
     return lines;
   }
@@ -10152,7 +10213,7 @@
     const f = full ? (x=>x) : stripPhotos;
     return {
       app: 'trama', version: 1, createdAt: new Date().toISOString(), includesPhotos: !!full,
-      sales: f(sales), catalog: f(catalog), promotions: promotions
+      sales: f(sales), catalog: f(catalog), promotions: promotions, baixas: baixas
     };
   }
   function downloadJson(obj, filename){
@@ -10209,6 +10270,7 @@
     (data.catalog || []).forEach(c=>{ if(c && c.id && !catIds.has(c.id)){ catalog.push(c); catIds.add(c.id); addedCatalog++; } });
     const promoIds = new Set(promotions.map(p=>p.id));
     (data.promotions || []).forEach(p=>{ if(p && p.id && !promoIds.has(p.id)){ promotions.push(p); promoIds.add(p.id); addedPromos++; } });
+    (data.baixas || []).forEach(b=>{ if(b && b.id && !baixas.some(x=> x.id === b.id)){ baixas.push(b); enviarBaixa(b); } });
     if(addedSales){ saveSales(sales); renderAll(); }
     if(addedCatalog){ saveCatalog(catalog); if(typeof renderCatalogAll === 'function') renderCatalogAll(); }
     if(addedPromos){ savePromotions(promotions); if(typeof renderPromotionsList === 'function') renderPromotionsList(); }
@@ -10752,7 +10814,10 @@ function guessColorHex(name){
     } else if(remote && typeof remote === 'object'){
       remoteList = Object.keys(remote).map(function(k){ return remote[k]; }).filter(function(x){ return x; });
     }
+    var remoteKitList = remoteList.filter(function(x){ return x && x.isKit; });
+    remoteList = remoteList.filter(function(x){ return !(x && x.isKit); });
     var remoteMap = catalogListToMap(remoteList);
+    try{ kitsFromServer(remoteKitList); }catch(e){ console.error(e); }
 
     remoteCatalogJson = {};
     Object.keys(remoteMap).forEach(function(k){
@@ -10791,7 +10856,7 @@ function guessColorHex(name){
          uma única vez para o formato por peça (catalogo/ID), que é o que
          impede um aparelho de apagar o trabalho do outro daqui pra frente. */
       var formatoAntigo = Array.isArray(remote)
-        || Object.keys(remote || {}).some(function(k){ return !Object.prototype.hasOwnProperty.call(remoteMap, k); });
+        || Object.keys(remote || {}).some(function(k){ return String(k).indexOf('kit_') !== 0 && !Object.prototype.hasOwnProperty.call(remoteMap, k); });
       if(catalog.length && (remote === null || formatoAntigo)){
         catalogRef.set(catalogListToMap(catalog)).catch(function(e){
           console.error('Erro ao migrar o catálogo para o formato por peça:', e);
@@ -13159,27 +13224,24 @@ let editingCatalogId = null;
 
   /* ================= CONJUNTOS (2 peças do catálogo, com preço de cada uma) ================= */
   const KITS_KEY = 'trama_conjuntos_v1';
-  const kitsRef = tramaDB.ref('conjuntos');
+  /* Os conjuntos ficam DENTRO de "catalogo" (catalogo/kit_ID), então usam a mesma regra de permissão das peças. */
   let kits = [];
-  try{ kits = JSON.parse(localStorage.getItem(KITS_KEY) || '[]') || []; }catch(e){ kits = []; }
+  try{ kits = (JSON.parse(localStorage.getItem(KITS_KEY) || '[]') || []).map(k=>{ if(k && k.id && !String(k.id).startsWith('kit_')) k.id = 'kit_' + k.id; return k; }); }catch(e){ kits = []; }
   let kitsSyncReady = false, editingKitId = null;
   function saveKitsLocal(){ try{ localStorage.setItem(KITS_KEY, JSON.stringify(kits)); }catch(e){} }
-  function kitPush(kit){ if(kitsSyncReady){ try{ kitsRef.child(kit.id).set(kit); }catch(e){ console.error(e); } } }
-  function kitRemoveRemote(id){ if(kitsSyncReady){ try{ kitsRef.child(id).remove(); }catch(e){ console.error(e); } } }
-  kitsRef.on('value', snap=>{
-    const val = snap.val() || {};
-    const remote = Object.keys(val).map(k=> val[k]).filter(Boolean);
+  function kitPush(kit){ try{ catalogRef.child(kit.id).set(kit).catch(e=>{ console.error(e); showToast('Não foi possível salvar o conjunto no servidor.'); }); }catch(e){ console.error(e); } }
+  function kitRemoveRemote(id){ try{ catalogRef.child(id).remove().catch(e=>console.error(e)); }catch(e){ console.error(e); } }
+  function kitsFromServer(remoteKits){
+    const ids = new Set(remoteKits.map(k=>k.id));
     if(!kitsSyncReady){
       kitsSyncReady = true;
-      // sobe os conjuntos que só existem neste aparelho
-      kits.forEach(k=>{ if(!val[k.id]) { try{ kitsRef.child(k.id).set(k); }catch(e){} } });
-      const ids = new Set(remote.map(k=>k.id));
-      kits = remote.concat(kits.filter(k=> !ids.has(k.id)));
+      kits.forEach(k=>{ if(!ids.has(k.id)) kitPush(k); });
+      kits = remoteKits.concat(kits.filter(k=> !ids.has(k.id)));
     } else {
-      kits = remote;
+      kits = remoteKits;
     }
-    saveKitsLocal(); renderKits();
-  }, err=>{ console.error('Conjuntos:', err); });
+    saveKitsLocal(); try{ renderKits(); }catch(e){}
+  }
 
   const kitEls = {};
   ['kitCard','kitToggleBtn','kitForm','kitFormTitle','kitCancelEdit','kitName','kitCategory','kitGender','kitPiece1','kitPiece2','kitPrice1','kitPrice2','kitCard1','kitCard2','kitRef1','kitRef2','kitTotalBox','kitSave','kitClear','kitList'].forEach(id=>{ kitEls[id] = document.getElementById(id); });
@@ -13325,7 +13387,9 @@ let editingCatalogId = null;
     const c1 = parseFloat(kitEls.kitCard1.value), c2 = parseFloat(kitEls.kitCard2.value);
     const p1 = kitPieceById(id1), p2 = kitPieceById(id2);
     const kit = {
-      id: editingKitId || uid(),
+      id: editingKitId || ('kit_' + uid()),
+      isKit: true,
+      subcategory: 'Conjuntos',
       category: kitEls.kitCategory.value || (p1 && p1.category) || '',
       gender: kitEls.kitGender.value || (p1 && p1.gender) || '',
       name: kitEls.kitName.value.trim() || (kitPieceLabel(p1) + ' + ' + kitPieceLabel(p2)),
@@ -13379,37 +13443,182 @@ let editingCatalogId = null;
   fillKitSelects(); kitUpdateHints(); renderKits();
 
   /* ---- venda de conjunto: preenche as 2 peças, cada uma com o seu preço ---- */
-  let activeKit = null;
+  var activeKit = null, kitBlockId = null, kitPickedId = null;
+  function kitDropBlock(){
+    const blk = saleExtraItems.find(b=> b.blockId === kitBlockId);
+    if(blk){ blk.el.remove(); saleExtraItems = saleExtraItems.filter(b=> b !== blk); }
+    activeKit = null; kitBlockId = null;
+  }
+  function kitProfit(value, cost){
+    const mode = cardFeeModeForPayment(fPayment.value);
+    return value - (mode === null ? 0 : value * cardFeePct(mode) / 100) - cost;
+  }
+  function kitOptionText(pieces, value){
+    const semCusto = pieces.some(p=> p.cost == null || p.cost === '');
+    const cost = pieces.reduce((t,p)=> t + (Number(p.cost) || 0), 0);
+    return formatCurrency(value) + (semCusto ? '' : ' · lucro ' + formatCurrency(kitProfit(value, cost)));
+  }
+  // Mostra "vender avulsa ou no conjunto" quando a peça escolhida faz parte de um conjunto.
+  function renderKitChoice(){
+    const box = document.getElementById('fKitChoice');
+    box.innerHTML = '';
+    const sel = currentCatalogSelection;
+    if(!sel){ box.style.display = 'none'; return; }
+    const pickedId = activeKit ? kitPickedId : sel.id;
+    const picked = kitPieceById(pickedId);
+    const options = kits.filter(k=> k.parts.some(pt=> pt.pieceId === pickedId) && kitAvailable(k));
+    if(!picked || !options.length){ box.style.display = 'none'; return; }
+    const addBtn = (title, info, on, action)=>{
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(on));
+      btn.style.cssText = 'display:block;width:100%;text-align:left;margin-bottom:6px;padding:10px 12px;border-radius:10px;font:inherit;cursor:pointer;color:inherit;border:2px solid ' + (on ? '#a85a48' : 'var(--line,#ccc)') + ';background:' + (on ? 'rgba(168,90,72,.12)' : 'transparent') + ';';
+      btn.innerHTML = `<b>${on ? '✓ ' : ''}${escapeHtml(title)}</b><br><small>${escapeHtml(info)}</small>`;
+      btn.addEventListener('click', e=>{ e.stopPropagation(); action(); });
+      box.appendChild(btn);
+    };
+    box.insertAdjacentHTML('beforeend', '<div class="f-hint" style="margin-bottom:6px;">Como vai vender?</div>');
+    addBtn('Peça avulsa: ' + kitPieceLabel(picked), kitOptionText([picked], Number(priceForPayment(picked, fPayment.value)) || 0), !activeKit, ()=>{ if(activeKit) kitSellSingle(); });
+    options.forEach(k=>{
+      const value = k.parts.reduce((t,pt)=> t + kitPriceFor(pt, fPayment.value), 0);
+      addBtn('Conjunto: ' + k.name, kitOptionText(k.parts.map(pt=> kitPieceById(pt.pieceId)), value), !!activeKit && activeKit.id === k.id, ()=> applyKitToSale(k, pickedId));
+    });
+    box.style.display = 'block';
+  }
+  function kitSellSingle(){
+    const piece = kitPieceById(kitPickedId);
+    kitDropBlock();
+    if(!piece) return;
+    fItem.value = catalogItemLabel(piece);
+    applyCatalogSelection(piece);
+  }
   function kitApplyPrices(){
-    if(!activeKit) return;
-    const [pa, pb] = activeKit.parts;
-    if(!currentCatalogSelection || currentCatalogSelection.id !== pa.pieceId){ activeKit = null; return; }
-    fValue.value = kitPriceFor(pa, fPayment.value);
-    const blk = saleExtraItems.find(b=> b.catalogSelection && b.catalogSelection.id === pb.pieceId);
-    if(blk) blk.el.querySelector('.sei-value').value = kitPriceFor(pb, fPayment.value);
-    fValueHint.textContent = 'Conjunto: ' + activeKit.name;
-    fValueHint.style.display = 'block';
-    if(typeof updateCostHint === 'function') updateCostHint();
+    if(activeKit){
+      const [pa, pb] = activeKit.parts;
+      if(!currentCatalogSelection || currentCatalogSelection.id !== pa.pieceId){ kitDropBlock(); }
+      else {
+        fValue.value = kitPriceFor(pa, fPayment.value);
+        const blk = saleExtraItems.find(b=> b.blockId === kitBlockId);
+        if(blk) blk.el.querySelector('.sei-value').value = kitPriceFor(pb, fPayment.value);
+        fValueHint.textContent = 'Conjunto: ' + activeKit.name + ' (preço desta peça no conjunto)';
+        fValueHint.style.display = 'block';
+        updateCostHint();
+      }
+    }
+    renderKitChoice();
   }
   fPayment.addEventListener('change', kitApplyPrices);
-  function applyKitToSale(kit){
+  function applyKitToSale(kit, pickedId){
     const pa = kitPieceById(kit.parts[0].pieceId), pb = kitPieceById(kit.parts[1].pieceId);
     if(!pa || !pb){ showToast('Uma das peças do conjunto foi removida do catálogo.'); return; }
-    resetSaleExtraItems();
+    if(editingId) resetSaleExtraItems(); else kitDropBlock();
     fItem.value = catalogItemLabel(pa);
     hideItemSuggestions();
     applyCatalogSelection(pa);
-    const blk = addSaleExtraItem({ itemLabel: catalogItemLabel(pb) });
-    const itemInput = blk.el.querySelector('.sei-item'), sugg = blk.el.querySelector('.sei-suggestions');
-    itemInput.value = catalogItemLabel(pb);
-    renderGenericSuggestions(sugg, catalogItemLabel(pb).split(' — ')[0]);
-    const row = sugg.querySelector('.item-suggestion[data-id="' + pb.id + '"]');
-    if(row) row.click();
-    sugg.classList.remove('visible');
-    activeKit = kit;
+    const blk = addSaleExtraItem();
+    blk.apply(pb);
+    activeKit = kit; kitBlockId = blk.blockId; kitPickedId = pickedId || pa.id;
     kitApplyPrices();
     showToast('Conjunto adicionado: confira os tamanhos.');
   }
+
+  /* ---- baixa por brinde / sorteio ---- */
+  function abrirBaixa(){
+    const modal = document.createElement('div');
+    modal.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px;';
+    const campo = 'width:100%;box-sizing:border-box;margin:4px 0 12px;padding:10px;border:1px solid #ccc;border-radius:10px;font:inherit;background:#fff;color:#222;';
+    modal.innerHTML = `<div style="background:#fff;color:#222;border-radius:14px;padding:18px;width:100%;max-width:480px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><b>Baixa por brinde/sorteio</b><button type="button" class="icon-btn bx-fechar" aria-label="Fechar">✕</button></div>
+      <label>Buscar peça<input class="bx-busca" style="${campo}" placeholder="Nome ou cor"></label>
+      <div class="bx-lista" style="max-height:300px;overflow-y:auto;border:1px solid #ccc;border-radius:10px;margin-bottom:12px;"></div>
+      <div class="bx-tam" style="margin-bottom:12px;"></div>
+      <label>Quantidade<input class="bx-qtd" type="number" min="1" step="1" value="1" style="${campo}"></label>
+      <label>Motivo<select class="bx-motivo" style="${campo}"><option>Sorteio</option><option>Brinde</option><option>Defeito ou perda</option><option>Uso próprio</option></select></label>
+      <label>Para quem (opcional)<input class="bx-nome" style="${campo}"></label>
+      <label>Data<input class="bx-data" type="date" value="${todayISO()}" style="${campo}"></label>
+      <button type="button" class="btn btn-primary bx-ok">Dar baixa</button>
+      <div class="bx-hist" style="margin-top:16px;"></div></div>`;
+    document.body.appendChild(modal);
+    const q = c => modal.querySelector(c);
+    let pecaId = null, tam = null; // tam = posição do tamanho escolhido
+    const tamanhos = ()=>{
+      const box = q('.bx-tam'), p = kitPieceById(pecaId);
+      box.innerHTML = p ? '<div style="margin-bottom:6px;">Tamanho</div>' : '';
+      if(!p) return;
+      (p.sizes||[]).forEach((z,i)=>{
+        if(!(Number(z.qty) > 0)) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'bx-t';
+        btn.setAttribute('aria-pressed', String(tam === i));
+        btn.style.cssText = 'margin:0 8px 8px 0;padding:12px 16px;min-height:48px;border-radius:10px;font:inherit;cursor:pointer;color:#222;border:2px solid ' + (tam === i ? '#a85a48;background:#f7e6df;' : '#ccc;background:#fff;');
+        btn.textContent = `${tam === i ? '✓ ' : ''}${z.size} (${z.qty} un.)`;
+        btn.addEventListener('click', ()=>{ tam = i; tamanhos(); });
+        box.appendChild(btn);
+      });
+    };
+    const escolher = id=>{
+      pecaId = id;
+      const p = kitPieceById(id);
+      const comEstoque = p ? (p.sizes||[]).map((z,i)=> Number(z.qty) > 0 ? i : -1).filter(i=> i > -1) : [];
+      tam = comEstoque.length === 1 ? comEstoque[0] : null;
+      opcoes(); tamanhos();
+    };
+    const opcoes = ()=>{
+      const t = q('.bx-busca').value.trim().toLowerCase(), box = q('.bx-lista');
+      const lista = kitSortedPieces().filter(p=> catalogTotalQty(p) > 0 && (!t || (kitPieceLabel(p) + ' ' + (p.ref||'')).toLowerCase().includes(t)));
+      box.innerHTML = lista.length ? '' : '<div style="padding:12px;">Nenhuma peça com estoque encontrada.</div>';
+      lista.forEach(p=>{
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.dataset.id = p.id;
+        row.style.cssText = 'display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 10px;border:0;border-bottom:1px solid #eee;font:inherit;cursor:pointer;color:#222;background:' + (p.id === pecaId ? '#f7e6df;' : '#fff;');
+        const nomes = (p.sizes||[]).filter(z=> Number(z.qty) > 0).map(z=> z.size).join(', ');
+        row.innerHTML = `${kitThumbHtml(p,56,70)}<span style="flex:1;min-width:0;"><b>${p.id === pecaId ? '✓ ' : ''}${escapeHtml(kitPieceLabel(p))}</b><br><small>Tam.: ${escapeHtml(nomes)} · ${catalogTotalQty(p)} un.</small></span>`;
+        row.addEventListener('click', ()=>{ const y = box.scrollTop; escolher(p.id); box.scrollTop = y; });
+        box.appendChild(row);
+      });
+    };
+    const atualizarEstoque = ()=>{ saveCatalog(catalog); renderCatalogAll(); renderAll(); window.dispatchEvent(new Event('trama:catalog-updated')); escolher(null); historico(); };
+    const historico = ()=>{
+      const box = q('.bx-hist');
+      const total = baixas.reduce((t,b)=> t + (Number(b.cost)||0) * b.qty, 0);
+      box.innerHTML = baixas.length ? `<b>Histórico · custo total ${formatCurrency(total)}</b>` : '';
+      baixas.slice().sort((a,b)=> b.createdAt - a.createdAt).forEach(b=>{
+        const linha = document.createElement('div');
+        linha.style.cssText = 'display:flex;gap:8px;align-items:center;border-top:1px solid #eee;padding:8px 0;';
+        linha.innerHTML = `<div style="flex:1;font-size:13px;">${formatDateBR(b.date)} · ${escapeHtml(b.motivo)}${b.nome ? ' · ' + escapeHtml(b.nome) : ''}<br>${b.qty}x ${escapeHtml(b.item)} · custo ${formatCurrency((Number(b.cost)||0) * b.qty)}</div><button type="button" class="btn btn-secondary">Desfazer</button>`;
+        linha.querySelector('button').addEventListener('click', ()=>{
+          if(!confirm('Desfazer a baixa e devolver ao estoque?')) return;
+          const voltou = adjustCatalogStock(b.catalogId, b.size, b.qty) !== null;
+          baixas = baixas.filter(x=> x.id !== b.id); baixasPend = baixasPend.filter(id=> id !== b.id); salvarBaixasLocal();
+          salesRef.child(b.id).remove().catch(e=>console.error(e));
+          atualizarEstoque();
+          showToast(voltou ? 'Baixa desfeita. Estoque devolvido.' : 'Baixa removida (a peça não existe mais no catálogo).');
+        });
+        box.appendChild(linha);
+      });
+    };
+    q('.bx-busca').addEventListener('input', opcoes);
+    q('.bx-fechar').addEventListener('click', ()=> modal.remove());
+    q('.bx-ok').addEventListener('click', ()=>{
+      const id = pecaId, piece = kitPieceById(id), z = piece && tam !== null ? piece.sizes[tam] : null;
+      const qty = Number(q('.bx-qtd').value);
+      if(!z){ showToast(piece ? 'Escolha o tamanho.' : 'Escolha a peça.'); return; }
+      if(!Number.isInteger(qty) || qty < 1 || qty > Number(z.qty)){ showToast('Quantidade inválida para o estoque.'); return; }
+      if(!confirm('Dar baixa em ' + qty + 'x ' + kitPieceLabel(piece) + ' (' + z.size + ')?')) return;
+      const b = { id: 'baixa_' + uid(), isBaixa: true, catalogId: id, size: z.size, qty,
+        item: `${kitPieceLabel(piece)} (${z.size})`, cost: Number(piece.cost) || 0,
+        motivo: q('.bx-motivo').value, nome: q('.bx-nome').value.trim(), date: q('.bx-data').value || todayISO(), createdAt: Date.now() };
+      adjustCatalogStock(id, z.size, -qty);
+      baixas.push(b); enviarBaixa(b);
+      q('.bx-nome').value = ''; q('.bx-qtd').value = 1;
+      atualizarEstoque();
+      showToast('Baixa registrada. Estoque atualizado.');
+    });
+    opcoes(); historico();
+  }
+  document.getElementById('btnBaixa').addEventListener('click', abrirBaixa);
 
   function renderCatalogAll(){
     renderCatalogTable();
@@ -13723,25 +13932,24 @@ function catalogKitsSectionCode(){
     });
     return out;
   }
+  function mergeKits(list){
+    var fromList = list.filter(function(p){ return p && p.isKit && p.parts; });
+    var ids = {}; fromList.forEach(function(k){ ids[k.id] = true; });
+    return fromList.concat(kitsData.filter(function(k){ return k && !ids[k.id]; }));
+  }
   if(typeof renderCatalog === 'function'){
     var orig = renderCatalog;
     renderCatalog = function(l){
-      var pieces = (Array.isArray(l) ? l : []).filter(function(p){ return !(p && p.isKit); });
+      var all = Array.isArray(l) ? l : [];
+      var pieces = all.filter(function(p){ return !(p && p.isKit); });
+      kitsData = mergeKits(all);
+      try{ window.lastCatalogData = pieces; }catch(e){}
       var args = Array.prototype.slice.call(arguments); args[0] = pieces.concat(kitItems(pieces));
       return orig.apply(this, args);
     };
     renderCatalog._deepLinkHandled = orig._deepLinkHandled;
   }
   try{ if(Array.isArray(window.lastCatalogData) && window.lastCatalogData.length) renderCatalog(window.lastCatalogData); }catch(e){ console.error(e); }
-  document.addEventListener('DOMContentLoaded', function(){
-    try{
-      firebase.database().ref('conjuntos').on('value', function(snap){
-        var v = snap.val(); if(!v) return;
-        kitsData = Object.keys(v).map(function(k){ return v[k]; }).filter(Boolean);
-        if(Array.isArray(window.lastCatalogData)) renderCatalog(window.lastCatalogData);
-      }, function(){ /* sem permissão: usa os conjuntos embutidos neste arquivo */ });
-    }catch(e){}
-  });
 }
 
 function catalogShareAdminCode(){
