@@ -12273,6 +12273,10 @@ let editingCatalogId = null;
       }
       if(!archive&&url.origin==='https://www.lojasrenner.com.br'){
         if(!rennerImportEndpoint)throw Error('A importação por link da Renner precisa ser habilitada no serviço do app.');
+        // O app da Renner compartilha o caminho sem o nome da peça.
+        if(/^\/p\/-\/A-\d+-br\.lr\/?$/i.test(url.pathname)){
+          url.pathname=url.pathname.replace('/p/-/','/p/produto/-/');
+        }
         const address=new URL('/product',rennerImportEndpoint);
         address.searchParams.set('url',url.href);
         const response=await fetch(address,{credentials:'omit',signal:AbortSignal.timeout(15000)});
