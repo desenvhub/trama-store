@@ -12482,7 +12482,14 @@ let editingCatalogId = null;
           let blob;
           if(saved)blob=new Blob([decodeCatalogPart(saved.body,'base64')],{type:saved.type});
           else{
-            const result=await fetch(image,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(17000)});
+            let downloadUrl=image;
+            const source=new URL(image);
+            if(source.origin==='https://static.dafiti.com.br'){
+              const proxy=new URL('/store-photo',rennerImportEndpoint);
+              proxy.searchParams.set('url',source.href);
+              downloadUrl=proxy.href;
+            }
+            const result=await fetch(downloadUrl,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(17000)});
             if(!result.ok)continue;
             blob=await result.blob();
           }
