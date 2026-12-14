@@ -12325,6 +12325,23 @@ let editingCatalogId = null;
     const meta=(key)=>doc.querySelector('meta[property="'+key+'"],meta[name="'+key+'"]')?.getAttribute('content')?.trim()||'';
     const clean=value=>typeof value==='string'?value.trim().slice(0,200):'';
     const current=new URL(base);
+    if(/^(?:www\.)?shopbasic\.com\.br$/i.test(current.hostname)){
+      const variantId=current.searchParams.get('variant');
+      const colorQuery=clean(current.searchParams.get('color')).toLowerCase();
+      for(const script of doc.querySelectorAll('script:not([src])')){
+        const assignment=script.textContent.match(/\bLS\.variants\s*=\s*(\[[^\r\n]*\])\s*;/);
+        if(!assignment)continue;
+        let variants;
+        try{variants=JSON.parse(assignment[1]);}catch(_){continue;}
+        const variant=variants.find(item=>String(item.id)===variantId)||
+          (!variantId&&colorQuery?variants.find(item=>clean(item.option0).toLowerCase()===colorQuery):null);
+        if(!variantId&&!colorQuery)break;
+        if(!variant)throw Error('A Shopbasic não informou a variante escolhida. Confira a cor na página do produto.');
+        const image=new URL(variant.image_url||'',base);
+        return {name:meta('og:title'),color:clean(variant.option0),images:
+          image.origin==='https://acdn-us.mitiendanube.com'&&image.pathname.includes('/products/')?[image.href]:[]};
+      }
+    }
     if(/^(?:www\.|t\.)?dafiti\.com\.br$/i.test(current.hostname)){
       const description=doc.querySelector('#desc-detail')?.textContent||meta('og:description');
       const color=description.match(/(?:^|[•\n])\s*Cor:\s*([^•\r\n]+)/i)?.[1]?.trim()||meta('product:color');
@@ -12548,6 +12565,9 @@ let editingCatalogId = null;
             template.innerHTML=await response.text();
             info=catalogProductMetadata(template.content,response.url||url.href);
           }catch(_){
+            if(/^(?:www\.)?shopbasic\.com\.br$/i.test(url.hostname)){
+              throw Error('A Shopbasic bloqueou a importação direta. Abra a cor escolhida na loja, salve a página como arquivo único (.mhtml) e use Importar página salva.');
+            }
             throw Error((serviceError?.message||'A loja não disponibilizou os dados para importação.')+' Você pode completar o cadastro manualmente.');
           }
         }
