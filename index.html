@@ -12328,6 +12328,18 @@ let editingCatalogId = null;
     if(/^(?:www\.)?shopbasic\.com\.br$/i.test(current.hostname)){
       const variantId=current.searchParams.get('variant');
       const colorQuery=clean(current.searchParams.get('color')).toLowerCase();
+      const selectedColor=clean(doc.querySelector('.js-color-gallery-config')?.getAttribute('data-selected')).toLowerCase();
+      const gallery=Array.from(doc.querySelectorAll('a.js-product-gallery-item[data-media-id][href]'),item=>item.getAttribute('href'));
+      const shopImages=addresses=>[...new Set(addresses.filter(Boolean).flatMap(address=>{
+        try{
+          const image=new URL(address,base);
+          return image.origin==='https://acdn-us.mitiendanube.com'&&image.pathname.includes('/products/')?[image.href]:[];
+        }catch(_){return [];}
+      }))].slice(0,12);
+      if(selectedColor&&selectedColor===colorQuery&&gallery.length){
+        return {name:meta('og:title')||clean(doc.querySelector('h1')?.textContent),
+          color:selectedColor.replace(/\b\w/g,letter=>letter.toUpperCase()),images:shopImages(gallery)};
+      }
       for(const script of doc.querySelectorAll('script:not([src])')){
         const assignment=script.textContent.match(/\bLS\.variants\s*=\s*(\[[^\r\n]*\])\s*;/);
         if(!assignment)continue;
@@ -12337,16 +12349,7 @@ let editingCatalogId = null;
           (!variantId&&colorQuery?variants.find(item=>clean(item.option0).toLowerCase()===colorQuery):null);
         if(!variantId&&!colorQuery)break;
         if(!variant)throw Error('A Shopbasic não informou a variante escolhida. Confira a cor na página do produto.');
-        const selectedColor=clean(doc.querySelector('.js-color-gallery-config')?.getAttribute('data-selected')).toLowerCase();
-        const gallery=selectedColor===clean(variant.option0).toLowerCase()
-          ? Array.from(doc.querySelectorAll('a.js-product-gallery-item[data-media-id][href]'),item=>item.getAttribute('href'))
-          : [];
-        const images=[...new Set([variant.image_url,...gallery].filter(Boolean).flatMap(address=>{
-          try{
-            const image=new URL(address,base);
-            return image.origin==='https://acdn-us.mitiendanube.com'&&image.pathname.includes('/products/')?[image.href]:[];
-          }catch(_){return [];}
-        }))].slice(0,12);
+        const images=shopImages([variant.image_url,...(selectedColor===clean(variant.option0).toLowerCase()?gallery:[])]);
         return {name:meta('og:title'),color:clean(variant.option0),images};
       }
     }
