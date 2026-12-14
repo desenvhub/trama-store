@@ -3286,6 +3286,8 @@
               <label class="pl-check"><input type="checkbox" id="plLogo" checked><span>Mostrar logo</span></label>
               <span id="plToggles"></span>
             </div>
+            <label class="pl-group" id="plLogoSizeWrap" hidden><span class="pl-lbl">Tamanho da logo (12 é o padrão)</span>
+              <input type="number" id="plLogoSize" min="6" max="20" step="1" value="12" inputmode="numeric"></label>
             <label class="pl-group"><span class="pl-lbl">Tamanho dos textos </span>
               <input type="number" id="plScale" min="4" max="36" step="1" value="12" inputmode="numeric" aria-label="Tamanho dos textos (12 é o padrão do modelo)"></label>
             <span class="pl-lbl">Link na postagem</span>
@@ -3818,13 +3820,19 @@
       {id:'semana', name:'Novidades da semana', engine:'semana', max:2, fields:[
         F('title','Título','Novidades','serif',92,2),
         F('script','Destaque manuscrito','da semana','script',120,2),
+        F('nome1','Peça 1 · nome da peça (vazio = catálogo)','','serif',34,1),
+        F('devista1','Peça 1 · DE (preço antigo à vista, vazio = catálogo)','','sans',34,1,{needs:'promo'}),
+        F('decartao1','Peça 1 · DE (preço antigo no cartão)','','sans',34,1,{needs:'promo'}),
         F('vista1','Peça 1 · valor à vista (vazio = catálogo)','','sans',34,1),
         F('cartao1','Peça 1 · valor no cartão','','sans',34,1),
         F('tam1','Peça 1 · tamanhos','','sans',34,1),
+        F('nome2','Peça 2 · nome da peça (vazio = catálogo)','','serif',34,1),
+        F('devista2','Peça 2 · DE (preço antigo à vista, vazio = catálogo)','','sans',34,1,{needs:'promo'}),
+        F('decartao2','Peça 2 · DE (preço antigo no cartão)','','sans',34,1,{needs:'promo'}),
         F('vista2','Peça 2 · valor à vista','','sans',34,1),
         F('cartao2','Peça 2 · valor no cartão','','sans',34,1),
         F('tam2','Peça 2 · tamanhos','','sans',34,1)],
-        toggles:[{k:'cat',l:'Espaço do link do catálogo',d:true},{k:'wpp',l:'Compre pelo WhatsApp',d:true}]},
+        toggles:[{k:'promo',l:'Promoção (preço de / por)',d:false},{k:'cat',l:'Espaço do link do catálogo',d:true},{k:'wpp',l:'Compre pelo WhatsApp',d:true}]},
       {id:'batalha', name:'Batalha de looks', engine:'battle', max:2, fields:[
         F('question','Pergunta da enquete','Qual look você usaria?','serif',76,3),
         F('lookA','Nome da primeira peça','{lookA}','sans',39,2),
@@ -5144,16 +5152,42 @@
       }
     };
 
+    function semanaDetails(post,i,promoOn){
+      const ref=post.photos[i],piece=ref&&ref.k==='c'?catalog().find(x=>String(x.id)===String(ref.id)):null;
+      const typed=k=>String(post.texts[k+(i+1)]??'').trim();
+      const money=v=>v==null||v===''||!Number.isFinite(Number(v))?'':'R$ '+Number(v).toFixed(2).replace('.',',');
+      const price=v=>/^\d+([.,]\d{1,2})?$/.test(v)?money(v.replace(',','.')):v;
+      const vista=price(typed('vista'))||money(piece?.price);
+      const cartao=price(typed('cartao'))||money(piece?.priceCard??piece?.price);
+      const catalogDe=piece?.promo&&Number(piece.promoOriginal)>Number(piece.price)?money(piece.promoOriginal):'';
+      const deVista=promoOn?price(typed('devista'))||catalogDe:'';
+      const deCartao=promoOn?price(typed('decartao')):'';
+      const sizes=typed('tam')||[...new Set((piece?.sizes||[]).filter(r=>Number(r.qty)>0).map(r=>r.size).filter(Boolean))].join(' · ');
+      return {nome:typed('nome')||piece?.name||'',vista,cartao,deVista,deCartao,sizes};
+    }
+
     /* novidades da semana: 1 ou 2 fotos, link abaixo de cada peça e WhatsApp no rodapé */
     ENGINES.semana = function(P){
       const {c,W,H,th}=P,story=P.story,two=P.d.photos.length!==1;
       const cat=P.opt('cat'),wpp=P.opt('wpp');
       const top=(story?90:14),bottom=H-(story?70:18);
       const headH=H*(P.vertical?.12:.17),boxH=story?80:44,lead=story?40:30;
-      const priceH=story?74:50,line=story?36:27,infoH=priceH+line*2+10,arrowH=story?36:22;
-      const catH=infoH+(cat?lead+arrowH+boxH:0)+14,wppH=wpp?lead+arrowH+boxH+14:0;
-      column(P,W/2,W-160,top,top+headH,[{t:'logo',w:P.vertical?130:100}],mainItems(P).mid,[]);
-      const y0=top+headH+10,room=bottom-wppH-catH-y0,gap=20;
+      const priceH=story?74:50,line=story?36:27,nameH=story?48:32,deH=story?34:25,arrowH=story?36:22;
+      const infoH=nameH+(P.opt('promo')?deH*2:0)+priceH+line*2+10;
+      const linkDrop=story?26:8,linkH=story?108:56;
+      const catH=infoH+(cat?linkDrop+lead+arrowH+linkH:0)+14,wppH=wpp?lead+arrowH+boxH+14:0;
+      /* logo com tamanho próprio (12 = padrão): no Stories fica em cima; no Feed, ao lado do título */
+      let logoH=0;
+      const logoScale=clamp(Number(P.d.opts.logoSize)||12,6,20)/12;
+      if(P.d.logo!==false){
+        const lw=(P.vertical?210:165)*logoScale,lh=lw*assets.logo.naturalHeight/assets.logo.naturalWidth;
+        const lx=P.vertical?(W-lw)/2:36,ly=P.vertical?top-20:top+Math.max(0,(headH-lh)/2);
+        drawMovableElement(P,'@logo',lx,ly,lw,lh,()=>c.drawImage(tint('logo',INK(P)),lx,ly,lw,lh));
+        logoH=P.vertical?lh-20:0;
+      }
+      const titleH=P.vertical?H*.095:headH;
+      column(P,W/2,P.vertical?W-160:W-440,top+logoH,top+logoH+titleH,[],mainItems(P).mid,[]);
+      const y0=top+Math.max(logoH+titleH,P.vertical?0:(P.d.logo!==false?(165*logoScale)*assets.logo.naturalHeight/assets.logo.naturalWidth:0))+10,room=bottom-wppH-catH-y0,gap=20;
       const w=two?(W-48-gap)/2:Math.min(W-60,room*.85);
       const h=two?Math.min(room,w*1.7):room,y=y0+(room-h)/2;
       const label=(text,cx,cy,maxW)=>{
@@ -5168,35 +5202,48 @@
         [.3,.62,1].forEach((alpha,k)=>{const t=y+4+k*step;c.globalAlpha=alpha;c.beginPath();c.moveTo(cx-half,t);c.lineTo(cx,t+step*.8);c.lineTo(cx+half,t);c.stroke();});
         c.restore();
       };
-      const money=v=>v==null||v===''||!Number.isFinite(Number(v))?'':'R$ '+Number(v).toFixed(2).replace('.',',');
+      const promoOn=P.opt('promo');
       const details=i=>{
-        const ref=P.d.photos[i],piece=ref&&ref.k==='c'?catalog().find(x=>String(x.id)===String(ref.id)):null;
-        const typed=k=>String(P.d.texts[k+(i+1)]??'').trim();
-        const price=v=>/^\d+([.,]\d{1,2})?$/.test(v)?money(v.replace(',','.')):v;
-        const vista=price(typed('vista'))||money(piece?.price);
-        const cartao=price(typed('cartao'))||money(piece?.priceCard??piece?.price);
-        const sizes=typed('tam')||[...new Set((piece?.sizes||[]).filter(r=>Number(r.qty)>0).map(r=>r.size).filter(Boolean))].join(' · ');
-        const empty=P.mode==='edit'?'—':'';
-        return [vista||empty,cartao||empty,sizes||empty];
+        const d=semanaDetails(P.d,i,promoOn),empty=P.mode==='edit'?'—':'';
+        return {...d,vista:d.vista||empty,cartao:d.cartao||empty,sizes:d.sizes||empty};
       };
       const hint=text=>story?(P.mode==='edit'?'Espaço para o link':''):text;
       for(let i=0;i<(two?2:1);i++){
         const x=two?24+i*(w+gap):(W-w)/2;
         c.save();rr(c,x-6,y-6,w+12,h+12,20);c.strokeStyle=th.accent;c.globalAlpha=.55;c.lineWidth=2;c.stroke();c.restore();
         slot(P,i,{x,y,w,h},{r:16});
-        const [vista,cartao,sizes]=details(i),cx=x+w/2,ty=y+h+12;
+        const {nome,vista,cartao,deVista,deCartao,sizes}=details(i),cx=x+w/2;
+        let ty=y+h+12;
         c.save();c.textAlign='center';c.textBaseline='middle';
+        /* preço antigo riscado, logo acima do preço novo */
+        const before=(value,top)=>{
+          const text='de '+value;let size=story?28:20;
+          for(;size>14;size-=2){c.font='500 '+size+'px Jost, sans-serif';if(c.measureText(text).width<=w-20)break;}
+          c.fillStyle=th.soft;c.fillText(text,cx,top+deH/2,w-12);
+          const tw=Math.min(c.measureText(text).width,w-12);
+          c.fillRect(cx-tw/2,top+deH/2,tw,story?3:2);
+        };
+        if(nome){
+          let size=story?36:25;
+          for(;size>18;size-=2){c.font=FONT.serif(size);if(c.measureText(nome).width<=w)break;}
+          c.fillStyle=th.ink;c.fillText(nome,cx,ty+nameH/2-2,w);
+        }
+        ty+=nameH;
+        if(deVista){before(deVista,ty);}
+        if(P.opt('promo'))ty+=deH;
         if(vista){
           /* etiqueta vinho: o preço à vista é o maior texto abaixo da peça */
-          const text=vista+' à vista';let size=story?50:34;
+          const text=(deVista?'por ':'')+vista+' à vista';let size=story?50:34;
           for(;size>20;size-=2){c.font='700 '+size+'px Jost, sans-serif';if(c.measureText(text).width<=w-36)break;}
           const pw=Math.min(w,c.measureText(text).width+44);
           rr(c,cx-pw/2,ty,pw,priceH-8,(priceH-8)/2);c.fillStyle='#8e1f3f';c.fill();
           c.fillStyle='#ffffff';c.fillText(text,cx,ty+(priceH-8)/2+2,pw-30);
         }
+        if(deCartao){c.save();before(deCartao,ty+priceH-4);c.restore();}
+        if(P.opt('promo'))ty+=deH;
         if(cartao){
           /* fundo claro garante leitura da cor também nos temas escuros */
-          const text=cartao+' no cartão';c.font='600 '+(story?31:23)+'px Jost, sans-serif';
+          const text=(deCartao?'por ':'')+cartao+' no cartão';c.font='600 '+(story?31:23)+'px Jost, sans-serif';
           const pw=Math.min(w,c.measureText(text).width+28);
           rr(c,cx-pw/2,ty+priceH-4,pw,line,line/2);c.fillStyle='#fff6f0';c.fill();
           c.fillStyle='#8e1f3f';c.fillText(text,cx,ty+priceH-4+line/2+1,pw-16);
@@ -5204,10 +5251,10 @@
         if(sizes){c.fillStyle=th.ink;c.font=FONT.sans(story?28:21);c.fillText('Tamanhos: '+sizes,cx,ty+priceH+line*1.5,w);}
         c.restore();
         if(cat){
-          const t=y+h+14+infoH;
+          const t=y+h+14+infoH+linkDrop;
           label('Veja detalhes da peça',x+w/2,t+lead/2,w);
           arrows(x+w/2,t+lead,arrowH);
-          paintLinkSlot(P,{x,y:t+lead+arrowH,w,h:boxH},hint('Link na bio'));
+          paintLinkSlot(P,{x,y:t+lead+arrowH,w,h:linkH},hint('Link na bio'));
         }
       }
       if(wpp){
@@ -6706,7 +6753,7 @@
       (t.toggles||[]).forEach(tg=>{
         const cb=el('input',{type:'checkbox'});cb.checked=p.opts[tg.k]!==undefined?p.opts[tg.k]:tg.d;
         cb.addEventListener('change',()=>{
-          const cp=cur();cp.opts[tg.k]=cb.checked;persist();
+          const cp=cur();cp.opts[tg.k]=cb.checked;if(cp.captionDraft==null)syncCaption(cp);persist();
           t.fields.filter(f=>f.needs===tg.k).forEach(f=>{fieldInputs[f.k].closest('[data-k]').hidden=!cb.checked;});
           paintNow();later('post-thumb',saveThumb,700);
         });
@@ -6742,6 +6789,17 @@
           validPrice(piece.price)?'💵 '+money.format(Number(piece.price))+' à vista no Pix ou dinheiro':'',
           validPrice(card)?'💳 '+money.format(Number(card))+' no cartão':''];
         lines.push(block.filter(Boolean).join('\n'));
+      }
+      if(post.tpl==='semana'){
+        const promoOn=!!post.opts?.promo;
+        const blocks=[0,1].slice(0,post.photos.length===1?1:2).map(i=>{
+          const d=semanaDetails(post,i,promoOn),por=(de,v)=>de?'de '+de+' por '+v:v;
+          return [d.nome,
+            d.vista?'💵 '+por(d.deVista,d.vista)+' à vista':'',
+            d.cartao?'💳 '+por(d.deCartao,d.cartao)+' no cartão':'',
+            d.sizes?'Tamanhos: '+d.sizes:''].filter(Boolean).join('\n');
+        }).filter(Boolean);
+        if(blocks.length)return [promoOn?'🔥 Promoção da semana':'Novidades da semana ✨',...blocks,'Confira as peças no catálogo da Trama Store:\n'+link].join('\n\n');
       }
       const individual=TPL[post.tpl]?.styleId;
       if(individual){
@@ -6862,6 +6920,7 @@
       ui.plLogo.checked=p.logo!==false;
       ui.plOccBase.checked=state.prefs.occBase!==false;
       ui.plScale.value=Math.round((p.scale||1)*12);
+      $('plLogoSizeWrap').hidden=p.tpl!=='semana';$('plLogoSize').value=p.opts.logoSize||12;
       (ui.plLink.closest('.pl-group,.pl-field,label')||ui.plLink).hidden=p.tpl==='semana';
       if(p.tpl==='semana')ui.plLinkBox.hidden=true;
       ui.plLink.value=p.link;ui.plCopyLink.disabled=p.link==='none';
@@ -8026,6 +8085,11 @@
     });
     ui.plOccBase.addEventListener('change',()=>{state.prefs.occBase=ui.plOccBase.checked;persist();});
     ui.plLogo.addEventListener('change',()=>{const p=cur();p.logo=ui.plLogo.checked;persist();paintNow();later('post-thumb',saveThumb,400);});
+    $('plLogoSize').addEventListener('change',()=>{
+      const p=cur();if(!p)return;
+      p.opts.logoSize=$('plLogoSize').value=clamp(Math.round(Number($('plLogoSize').value)||12),6,20);
+      saveComposition();
+    });
     ui.plScale.addEventListener('change',()=>{
       const p=cur();if(!p)return;
       ui.plScale.value=clamp(Math.round(Number(ui.plScale.value)||12),4,36);
