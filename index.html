@@ -12337,9 +12337,17 @@ let editingCatalogId = null;
           (!variantId&&colorQuery?variants.find(item=>clean(item.option0).toLowerCase()===colorQuery):null);
         if(!variantId&&!colorQuery)break;
         if(!variant)throw Error('A Shopbasic não informou a variante escolhida. Confira a cor na página do produto.');
-        const image=new URL(variant.image_url||'',base);
-        return {name:meta('og:title'),color:clean(variant.option0),images:
-          image.origin==='https://acdn-us.mitiendanube.com'&&image.pathname.includes('/products/')?[image.href]:[]};
+        const selectedColor=clean(doc.querySelector('.js-color-gallery-config')?.getAttribute('data-selected')).toLowerCase();
+        const gallery=selectedColor===clean(variant.option0).toLowerCase()
+          ? Array.from(doc.querySelectorAll('a.js-product-gallery-item[data-media-id][href]'),item=>item.getAttribute('href'))
+          : [];
+        const images=[...new Set([variant.image_url,...gallery].filter(Boolean).flatMap(address=>{
+          try{
+            const image=new URL(address,base);
+            return image.origin==='https://acdn-us.mitiendanube.com'&&image.pathname.includes('/products/')?[image.href]:[];
+          }catch(_){return [];}
+        }))].slice(0,12);
+        return {name:meta('og:title'),color:clean(variant.option0),images};
       }
     }
     if(/^(?:www\.|t\.)?dafiti\.com\.br$/i.test(current.hostname)){
@@ -12588,7 +12596,7 @@ let editingCatalogId = null;
           else{
             let downloadUrl=image;
             const source=new URL(image);
-            if(source.origin==='https://static.dafiti.com.br'){
+            if(source.origin==='https://static.dafiti.com.br'||source.origin==='https://acdn-us.mitiendanube.com'){
               const proxy=new URL('/store-photo',rennerImportEndpoint);
               proxy.searchParams.set('url',source.href);
               downloadUrl=proxy.href;
