@@ -475,6 +475,72 @@
   .pl-guide.h{left:0;right:0;height:1.5px;top:50%;}
   .pl-sel-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   .pl-sel-tools .btn{min-height:44px;}
+  /* === Controles de edição compactos (prévia de modelos de postagem) === */
+  #plPreviewDialog .pl-nudge{grid-template-columns:repeat(6,minmax(0,1fr)) minmax(0,1.7fr);gap:4px;padding:4px;border-radius:9px;}
+  #plPreviewDialog .pl-nudge .btn{min-height:34px;height:34px;padding:0 2px;font-size:14px;line-height:1;border-radius:7px;}
+  #plPreviewDialog .pl-nudge .btn[data-act="done"]{grid-column:auto;font-size:12px;white-space:nowrap;}
+  #plPreviewDialog .pl-sel-tools{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+  #plPreviewDialog .pl-sel-tools .btn,#plPreviewDialog .pl-layer-tools .btn{min-height:34px;padding:2px 4px;font-size:12px;line-height:1.15;border-radius:7px;white-space:normal;}
+  #plPreviewDialog .pl-layer-tools:not([hidden]){gap:4px;}
+  #plPreviewDialog .pl-layer-tools .btn{flex:1 1 0;}
+  #plPreviewDialog .pl-photo-adjust{padding:8px;}
+  #plPreviewDialog .pl-photo-adjust:not([hidden]){gap:6px;}
+  #plPreviewDialog .pl-preview-controls{gap:6px;}
+  @media(max-width:860px){
+    /* prévia menor no celular => sobra mais espaço para os controles abaixo */
+    #plPreviewDialog .pl-stage{width:min(100%,calc(min(100dvh - 270px,40dvh) * var(--pl-ratio,1)));}
+    #plPreviewDialog.editing-text .pl-stage{width:min(100%,calc(min(100dvh - 350px,32dvh) * var(--pl-ratio,1)));}
+    #plPreviewDialog.final-view .pl-stage{width:min(100%,calc((100dvh - 190px) * var(--pl-ratio,1)));}
+    #plPreviewDialog .pl-preview-controls .btn{min-height:38px;}
+    #plPreviewDialog .pl-nudge .btn,#plPreviewDialog .pl-sel-tools .btn,#plPreviewDialog .pl-layer-tools .btn{min-height:34px;}
+    #plPreviewDialog .pl-preview-controls input:not([type=checkbox]):not([type=range]),#plPreviewDialog .pl-preview-controls select{min-height:40px;}
+    #plPreviewDialog .pl-preview-controls .pl-check{min-height:36px;}
+    #plPreviewDialog .pl-preview-controls details>summary{min-height:38px;}
+  }
+
+  /* === Barra única: ordem | camadas | tamanho (celular) === */
+  #plPreviewDialog .pl-toolstack{position:sticky;top:0;z-index:4;display:grid;gap:4px;background:var(--card);padding-bottom:4px;}
+  #plPreviewDialog .pl-toolstack .pl-nudge{position:static;}
+  #plPreviewDialog .pl-nudge{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.7fr);}
+  #plPreviewDialog .pl-nudge .btn[data-act="smaller"],#plPreviewDialog .pl-nudge .btn[data-act="bigger"]{display:none;}
+  .pl-layerbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:stretch;}
+  .pl-layerbar .btn,.pl-layerbar summary{min-height:34px;height:34px;box-sizing:border-box;padding:0 8px;font-size:12.5px;font-weight:600;line-height:1;border-radius:8px;display:flex;align-items:center;justify-content:center;white-space:nowrap;}
+  .pl-layerbar .lb-order,.pl-layerbar .lb-size{display:flex;gap:3px;padding:3px;border-radius:10px;border:1px solid;}
+  .pl-layerbar .lb-order .btn,.pl-layerbar .lb-size .btn{height:26px;min-height:26px;padding:0 7px;border-radius:7px;border-color:transparent;background:#fff;color:var(--ink);}
+  .pl-layerbar .lb-order{background:#f4e7d3;border-color:#c9a46c;}
+  .pl-layerbar .lb-size{background:#e2ecea;border-color:#8fb1a8;}
+  .pl-layerbar .lb-size .btn{min-width:34px;font-size:13px;}
+  .pl-layerbar .lb-order[hidden]{display:flex!important;opacity:.4;pointer-events:none;}
+  .pl-layerbar .lb-size .btn:disabled{opacity:.4;}
+  .pl-layerbar details{min-width:0;}
+  .pl-layerbar summary{list-style:none;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);}
+  .pl-layerbar summary::-webkit-details-marker{display:none;}
+  .pl-layerbar details[open] summary{background:var(--paper-deep);border-color:var(--bronze);}
+  #plPreviewDialog #plLayerList:not([hidden]){display:flex;flex-wrap:wrap;gap:4px;}
+  #plPreviewDialog #plLayerList .btn{flex:0 0 auto;min-height:30px;height:30px;padding:0 10px;font-size:12px;border-radius:8px;}
+  #plPreviewDialog.final-view :is(#plLayerBar,#plLayerList){display:none!important;}
+  #plPreviewDialog .pl-sel-tools{display:none;}
+
+  /* === Ações com ícones no topo da prévia (não cobrem a foto) === */
+  #plPreviewDialog .pl-preview-head{gap:8px;padding:4px 0;}
+  #plPreviewDialog .pl-preview-head h2{margin:0;font-size:15px;}
+  #plPreviewDialog .pl-head-actions{display:flex;align-items:center;gap:6px;}
+  #plPreviewDialog .pl-head-actions .btn{min-height:38px;height:38px;padding:0 12px;font-size:13px;border-radius:9px;}
+  #plPreviewDialog .pl-head-actions .pl-icon-btn{width:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;}
+  #plPreviewDialog .pl-head-actions .pl-icon-btn[hidden]{display:none;}
+  #plPreviewDialog .pl-head-actions .pl-icon-btn:disabled{opacity:.45;}
+  #plPreviewDialog .pl-toolstack .pl-status{padding:2px 4px;}
+  #plPreviewDialog .pl-preview-tools{gap:6px;}
+  #plPreviewDialog .pl-preview-tools .pl-note{font-size:11.5px;line-height:1.3;}
+  #plPreviewDialog .pl-preview-tools .btn{min-height:34px;padding:0 10px;font-size:12.5px;}
+  #plPreviewDialog .pl-preview-controls{padding-bottom:28px;scroll-padding-top:92px;}
+  #plPreviewDialog .pl-photo-adjust{scroll-margin-block:92px;}
+  @media(max-width:860px){
+    #plPreviewDialog .pl-inline-text{padding:8px;}
+    #plPreviewDialog .pl-inline-text .pl-font-samples{max-height:26dvh;}
+    #plPreviewDialog .pl-preview-controls .pl-group{gap:4px;}
+    #plPreviewDialog .pl-preview-controls .pl-lbl,#plPreviewDialog .pl-preview-controls label{font-size:12.5px;}
+  }
   .pl-tag-drag:active{cursor:grabbing;}
   .pl-preview canvas{display:block;width:100%;height:auto;border-radius:8px;background:var(--paper-deep);box-shadow:0 8px 30px rgba(40,25,15,.18);touch-action:none;cursor:default;}
   .pl-preview canvas.pl-pan{touch-action:pan-y;}
@@ -3370,18 +3436,25 @@
           <div class="pl-preview">
             <div class="pl-preview-head">
               <h2 id="plPreviewTitle">Prévia</h2>
-              <button type="button" class="btn btn-secondary" id="plClosePreview" autofocus>Fechar</button>
+              <div class="pl-head-actions"><button type="button" id="plResetPos" class="btn btn-secondary pl-icon-btn" aria-label="Restaurar posições padrão" title="Restaurar posições padrão"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button><button type="button" id="plDownload" class="btn btn-primary pl-icon-btn" aria-label="Baixar imagem" title="Baixar imagem" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg></button><button type="button" id="plShare" class="btn btn-secondary pl-icon-btn" aria-label="Compartilhar" title="Compartilhar" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button><button type="button" class="btn btn-secondary" id="plClosePreview" autofocus>Fechar</button></div>
             </div>
             <div class="pl-preview-modes" id="plFinalPreviewRow" role="group" aria-label="Modo da prévia"><button type="button" class="btn btn-secondary" id="plModeEdit" aria-pressed="true">Editar</button><button type="button" class="btn btn-secondary" id="plModeFinal" aria-pressed="false">Ver como vai baixar</button><input type="checkbox" id="plFinalPreview" hidden></div>
             <label class="pl-check pl-move" id="plMoveWrap" hidden><input type="checkbox" id="plMove" checked><span>Arrastar para mover</span></label>
             <div class="pl-preview-body">
             <div class="pl-stage"><span class="pl-guide v" id="plGuideV"></span><span class="pl-guide h" id="plGuideH"></span><canvas id="plCanvas" width="1080" height="1080" aria-label="Prévia da postagem"></canvas><button type="button" id="plTagDrag" class="pl-tag-drag" aria-label="Mover etiqueta com as setas ou arrastar" style="border:0;background:transparent;padding:0" hidden></button></div>
             <div class="pl-preview-controls" id="plPreviewControls">
+            <div class="pl-toolstack" id="plToolStack">
+            <p class="pl-status" id="plStatus" role="status"></p>
             <div class="pl-nudge" id="plNudge" role="group" aria-label="Ajuste fino do item selecionado" hidden><button type="button" class="btn btn-secondary" data-act="left" aria-label="Mover para a esquerda">←</button><button type="button" class="btn btn-secondary" data-act="up" aria-label="Mover para cima">↑</button><button type="button" class="btn btn-secondary" data-act="down" aria-label="Mover para baixo">↓</button><button type="button" class="btn btn-secondary" data-act="right" aria-label="Mover para a direita">→</button><button type="button" class="btn btn-secondary" data-act="smaller" aria-label="Diminuir">A−</button><button type="button" class="btn btn-secondary" data-act="bigger" aria-label="Aumentar">A+</button><button type="button" class="btn btn-secondary" data-act="done">✓ Pronto</button></div>
-            <div class="pl-layer-tools" id="plLayerTools" hidden><button type="button" class="btn btn-secondary" id="plLayerFront">Trazer para frente</button><button type="button" class="btn btn-secondary" id="plLayerBack">Enviar para trás</button></div>
+            <div class="pl-layerbar" id="plLayerBar">
+              <div class="pl-layer-tools lb-order" id="plLayerTools" role="group" aria-label="Ordem da camada" hidden><button type="button" class="btn btn-secondary" id="plLayerFront" aria-label="Trazer para frente" title="Trazer para frente">▲ Frente</button><button type="button" class="btn btn-secondary" id="plLayerBack" aria-label="Enviar para trás" title="Enviar para trás">▼ Trás</button></div>
+              <details id="plLayers"><summary>☰ Camadas</summary></details>
+              <div class="lb-size" role="group" aria-label="Tamanho do item selecionado"><button type="button" id="plSmaller" class="btn btn-secondary" aria-label="Diminuir" title="Diminuir" disabled>A−</button><button type="button" id="plBigger" class="btn btn-secondary" aria-label="Aumentar" title="Aumentar" disabled>A+</button></div>
+            </div>
+            </div>
+            <div class="pl-actions" id="plLayerList" hidden></div>
             <label class="pl-check" id="plPromoPriceMode" hidden><input type="checkbox" id="plPromoDePor"><span>Mostrar preço De / Por</span></label>
             <div class="pl-preview-tools"><p class="pl-note" id="plHint">Arraste textos e enfeites com o dedo. Toque num item para usar as setas de ajuste fino. Fotos: toque antes de arrastar.</p><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer</button><button type="button" id="plRedo" class="btn btn-secondary" disabled>Refazer</button></div>
-            <details id="plLayers"><summary>Camadas</summary><div class="pl-actions" id="plLayerList"></div></details>
             <div class="pl-actions" id="plAlignment" hidden><button type="button" class="btn btn-secondary" id="plAlignBase">Alinhar pela base</button><button type="button" class="btn btn-secondary" id="plEqualHeight">Igualar altura visual</button></div>
             <section class="pl-inline-text" id="plInlineText" aria-label="Editar texto na prévia" hidden>
               <button type="button" id="plCloseInline" class="btn btn-secondary">Fechar edição</button>
@@ -3422,12 +3495,6 @@
               </div>
               <p class="pl-note" id="plCutNote" role="status"></p>
 
-              <div class="pl-sel-tools">
-                <button type="button" id="plToFront" class="btn btn-secondary">Trazer para frente</button>
-                <button type="button" id="plToBack" class="btn btn-secondary">Enviar para trás</button>
-                <button type="button" id="plSmaller" class="btn btn-secondary">− Diminuir</button>
-                <button type="button" id="plBigger" class="btn btn-secondary">+ Aumentar</button>
-              </div>
                 <label class="pl-group">Enquadramento
                   <select id="plPhotoFit" class="input"><option value="cover">Preencher com recorte</option><option value="contain">Mostrar peça inteira</option></select>
                 </label>
@@ -3435,15 +3502,9 @@
             </div>
             
             <section id="plMaskEditor" hidden aria-label="Corrigir recorte"><div class="pl-actions"><button type="button" class="btn btn-secondary" id="plMaskRestore" aria-pressed="true">Restaurar</button><button type="button" class="btn btn-secondary" id="plMaskErase" aria-pressed="false">Apagar</button><button type="button" class="btn btn-secondary" id="plMaskDone">Concluir</button></div><label>Tamanho do pincel <input type="range" id="plMaskSize" min="1" max="16" value="4"></label><canvas id="plMaskCanvas" aria-label="Desenhe sobre a foto para corrigir o recorte"></canvas></section>
-            <div class="pl-actions"><button type="button" id="plResetPos" class="btn btn-secondary">Restaurar posições padrão</button></div>
             <label class="pl-group" id="plLinkPositionWrap" hidden>Espaço para o adesivo de link
               <select id="plLinkPosition" class="input"><option value="bottom">Embaixo</option><option value="middle">No meio</option><option value="top">Em cima</option></select>
             </label>
-            <p class="pl-status" id="plStatus" role="status"></p>
-            <div class="pl-actions">
-              <button type="button" id="plDownload" class="btn btn-primary" disabled>Baixar imagem</button>
-              <button type="button" id="plShare" class="btn btn-secondary" hidden>Compartilhar</button>
-            </div>
             <label class="pl-group">Horário planejado para postar <input type="time" id="plTime" class="input"></label>
             <details class="pl-appearance pl-caption">
               <summary>Legenda para copiar</summary>
@@ -7846,6 +7907,7 @@
       $('plNudge').hidden=final||!(text||photo);
       const sizable=photo||!!fieldInputs[activeKey];
       for(const act of ['smaller','bigger'])$('plNudge').querySelector('[data-act="'+act+'"]').disabled=!sizable;
+      $('plSmaller').disabled=$('plBigger').disabled=final||!sizable;
       previewDialog.classList.toggle('editing-text',!ui.plInlineText.hidden||!$('plLogoInline').hidden);
     }
     function nudgeStep(act){
@@ -7901,7 +7963,7 @@
       ];
       list.replaceChildren(...entries);
     }
-    $('plLayers').addEventListener('toggle',()=>{if($('plLayers').open)renderLayerList();});
+    $('plLayers').addEventListener('toggle',()=>{$('plLayerList').hidden=!$('plLayers').open;if($('plLayers').open)renderLayerList();});
     function saveThumb(){
       const p=cur();if(!p||!scene||scene.id!==p.id||(!lastP&&!scene.original)) return;
       try{
@@ -8428,8 +8490,22 @@
       ref.hangX=clamp((ref.hangX??.5)+dx,0,1);ref.hangY=clamp((ref.hangY??.5)+dy,0,1);
       persist();paintNow();later('post-thumb',saveThumb,400);
     }
-    $('plBigger').addEventListener('click',()=>{scaleSelected(1.1);});
-    $('plSmaller').addEventListener('click',()=>{scaleSelected(1/1.1);});
+    {
+      /* A− / A+ da barra de camadas: mesmo comportamento do ajuste fino (texto ou foto), com repetição ao segurar */
+      let wait=null,repeat=null;
+      const stop=()=>{clearTimeout(wait);clearInterval(repeat);};
+      for(const [id,act] of [['plSmaller','smaller'],['plBigger','bigger']]){
+        const b=$(id);
+        b.addEventListener('pointerdown',e=>{
+          if(e.button>0||b.disabled)return;
+          stop();nudgeStep(act);
+          wait=setTimeout(()=>{repeat=setInterval(()=>nudgeStep(act),70);},350);
+        });
+        for(const type of ['pointerup','pointercancel','pointerleave'])b.addEventListener(type,stop);
+        b.addEventListener('click',e=>{if(e.detail===0)nudgeStep(act);});
+        b.addEventListener('contextmenu',e=>e.preventDefault());
+      }
+    }
     function reorderSelected(front){
       const s=selectedRef();if(!s)return;const {p,ref}=s;
       const hit=lastP?.photoHits?.find(x=>x.i===zoomIndex);
@@ -8438,8 +8514,6 @@
       ref.z=front?Math.max(...zs)+1:Math.min(...zs)-1;
       saveComposition();
     }
-    $('plToFront').addEventListener('click',()=>reorderSelected(true));
-    $('plToBack').addEventListener('click',()=>reorderSelected(false));
     $('plPanInside').addEventListener('change',()=>{
       const s=selectedRef();if(!s)return;
       $('plHint').textContent=$('plPanInside').checked?'Arraste a foto para enquadrar dentro da moldura. Use a roda do mouse ou a pinça para dar zoom.':'Arraste a foto para movê-la na arte. Use a roda do mouse ou a pinça para mudar o tamanho.';
