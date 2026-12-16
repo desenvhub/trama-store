@@ -298,6 +298,28 @@
   .pl-model-card[aria-pressed=true]{border-color:var(--bronze);box-shadow:inset 0 0 0 1px var(--bronze);}
   .pl-model-card canvas{width:100%;height:auto;max-height:220px;object-fit:contain;display:block;}
   .pl-model-card span{text-align:center;font-size:13px;line-height:1.25;}
+
+  /* === Escolher modelo: topo fixo, grade de 2 colunas, recentes === */
+  .pl-model-top{position:sticky;top:0;z-index:5;background:var(--card);padding-bottom:6px;margin:0 -14px;padding-left:14px;padding-right:14px;border-bottom:1px solid var(--line);}
+  .pl-model-top .pl-preview-head{position:static;padding:6px 0;}
+  .pl-model-top .pl-icon-btn{width:36px;height:36px;min-height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;}
+  .pl-model-top #plModelSearch{width:100%;box-sizing:border-box;min-height:40px;font-size:16px;}
+  .pl-model-top .pl-note{margin:4px 0 0;font-size:12px;}
+  .pl-model-top .pl-note:empty{display:none;}
+  .pl-model-chips{display:flex;gap:6px;overflow-x:auto;padding:6px 0 2px;scrollbar-width:none;}
+  .pl-model-chips::-webkit-scrollbar{display:none;}
+  .pl-model-chips[hidden]{display:none;}
+  .pl-chip{flex:0 0 auto;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;}
+  .pl-chip[aria-pressed="true"]{background:var(--accent,#87673c);border-color:var(--accent,#87673c);color:#fff;}
+  .pl-model-list{margin-top:10px;}
+  .pl-model-card{position:relative;}
+  .pl-model-card.pl-recent::after{content:"Recente";position:absolute;top:6px;left:6px;font-size:10.5px;line-height:1;padding:3px 6px;border-radius:999px;background:var(--bronze);color:#fff;}
+  @media(max-width:600px){
+    .pl-model-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+    .pl-model-card{padding:6px;}
+    .pl-model-card canvas{max-height:46dvh;}
+    #plModelDialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;}
+  }
   @media(max-width:380px){.pl-model-list{grid-template-columns:repeat(2,minmax(0,1fr));}}
   .pl-preview-dialog .pl-preview{border:0;padding:0 16px 16px;}
   .pl-preview-head{
@@ -449,7 +471,7 @@
   }
   #plLayers summary{cursor:pointer;padding:5px 0;}
   #plLayerList .btn[aria-pressed="true"]{border-color:var(--bronze);}
-  #plMaskCanvas{max-height:44dvh;width:auto;max-width:100%;margin:8px auto;background:var(--paper-deep);}
+  #plMaskCanvas{max-height:52dvh;width:auto;max-width:100%;margin:8px auto;background:var(--paper-deep);}
   #plPreviewDialog.final-view :is(#plLayers,#plAlignment,#plMaskEditor){display:none;}
   .pl-layer-tools:not([hidden]){display:flex;gap:8px;flex-wrap:wrap;}
   #plPreviewDialog.final-view .pl-layer-tools{display:none;}
@@ -530,6 +552,30 @@
   #plPreviewDialog .pl-head-actions .pl-icon-btn[hidden]{display:none;}
   #plPreviewDialog .pl-head-actions .pl-icon-btn:disabled{opacity:.45;}
   #plPreviewDialog .pl-toolstack .pl-status{padding:2px 4px;}
+
+  /* === Edição no celular v3 === */
+  #plPreviewDialog .pl-head-actions{gap:4px;}
+  #plPreviewDialog .pl-head-actions .pl-icon-btn{width:36px;height:36px;min-height:36px;}
+  #plPreviewDialog .pl-head-actions .pl-icon-btn svg{width:19px;height:19px;}
+  #plPreviewDialog .pl-head-actions .pl-stage-toggle[aria-pressed="true"]{background:var(--paper-deep);border-color:var(--bronze);}
+  #plPreviewDialog .pl-head-actions .pl-icon-btn:disabled{opacity:.35;}
+  #plPreviewDialog:not(.show-hint) .pl-preview-tools{display:none;}
+  /* durante a edição de texto/logo, só o editor aparece */
+  #plPreviewDialog.editing-text .pl-preview-controls>details,
+  #plPreviewDialog.editing-text .pl-preview-controls>.pl-group:not(.pl-photo-adjust),
+  #plPreviewDialog.editing-text #plPhotoAdjust,#plPreviewDialog.editing-text #plAlignment{display:none;}
+  @media(max-width:860px){
+    #plPreviewDialog,#plPreviewDialog .pl-preview{height:var(--pl-vvh,100dvh);max-height:var(--pl-vvh,100dvh);}
+    #plPreviewDialog{--stage-h:min(calc(var(--pl-vvh,100dvh) - 270px),calc(var(--pl-vvh,100dvh) * .4));}
+    #plPreviewDialog.stage-small{--stage-h:calc(var(--pl-vvh,100dvh) * .22);}
+    #plPreviewDialog.editing-text{--stage-h:min(calc(var(--pl-vvh,100dvh) - 350px),calc(var(--pl-vvh,100dvh) * .3));}
+    #plPreviewDialog.kb-open,#plPreviewDialog.kb-open.stage-small,#plPreviewDialog.kb-open.editing-text{--stage-h:calc(var(--pl-vvh,100dvh) * .2);}
+    #plPreviewDialog .pl-stage,#plPreviewDialog.editing-text .pl-stage{width:min(100%,calc(var(--stage-h) * var(--pl-ratio,1)));}
+    #plPreviewDialog.final-view{--stage-h:calc(var(--pl-vvh,100dvh) - 150px);}
+    #plPreviewDialog.final-view .pl-stage{width:min(100%,calc(var(--stage-h) * var(--pl-ratio,1)));}
+    #plPreviewDialog .pl-preview-modes{gap:6px;}
+    #plPreviewDialog .pl-preview-modes .btn{min-height:34px;font-size:12.5px;padding:2px 10px;}
+  }
   #plPreviewDialog .pl-preview-tools{gap:6px;}
   #plPreviewDialog .pl-preview-tools .pl-note{font-size:11.5px;line-height:1.3;}
   #plPreviewDialog .pl-preview-tools .btn{min-height:34px;padding:0 10px;font-size:12.5px;}
@@ -1823,6 +1869,31 @@
     padding:9px 11px;
     border-radius:5px;
   }
+
+  /* === Editor de foto: tela cheia no celular, barra de ferramentas embaixo === */
+  .pe-more summary{cursor:pointer;padding:8px 0;font-size:13px;font-weight:600;list-style:none;}
+  .pe-more summary::-webkit-details-marker{display:none;}
+  .pe-more summary::after{content:" ▾";}
+  .pe-more[open] summary::after{content:" ▴";}
+  .pe-more-body{display:grid;gap:10px;padding-bottom:6px;}
+  @media(max-width:700px){
+    #photoEditorModal{padding:0;align-items:stretch;}
+    #photoEditorModal .photo-editor-modal-box{max-width:100%;width:100%;height:100dvh;max-height:100dvh;border-radius:0;display:flex;flex-direction:column;overflow:hidden;}
+    #photoEditorModal .modal-close-bar{flex:none;padding:6px 10px;}
+    #photoEditorModal .photo-editor-body{flex:1 1 auto;min-height:0;padding:0 10px;gap:8px;overflow:hidden;}
+    #photoEditorModal .photo-editor-canvas-wrap{flex:1 1 auto;min-height:0;}
+    #photoEditorCanvas{max-height:calc(100dvh - 285px);max-width:100%;width:auto;height:auto;}
+    #photoEditorModal .photo-editor-controls{flex:none;gap:6px;max-height:36dvh;overflow:auto;}
+    #photoEditorModal .photo-editor-controls-row{gap:6px;flex-wrap:nowrap;}
+    #photoEditorModal .photo-editor-controls-row .btn,#photoEditorModal .photo-editor-controls-row .ghost-btn{flex:1 1 0;min-width:0;min-height:42px;padding:4px 6px;font-size:13px;white-space:nowrap;}
+    #photoEditorModal #btnRemoverFundoIA{flex:1.5 1 0;}
+    #photoEditorModal .photo-editor-eraser-row{flex-wrap:wrap;}
+    #photoEditorModal .eraser-size-field{flex:1 1 100%;order:-1;}
+    #photoEditorModal .modal-close-bar:last-child{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))!important;border-top:1px solid var(--line);background:var(--card);}
+    #photoEditorModal .modal-close-bar:last-child .btn{min-height:44px;flex:1;}
+    #photoEditorModal .modal-close-bar:last-child{gap:8px;}
+    #photoEditorModal .pe-more-body select{min-height:40px;font-size:16px;}
+  }
   .eraser-cursor{
     position:absolute;
     display:none;
@@ -2189,6 +2260,30 @@
     .form-grid{ grid-template-columns:1fr 1fr; }
     .totals-grid{ grid-template-columns:1fr 1fr; }
   }
+
+  /* === v4: atalhos, postadas, gráficos, feedback === */
+  @media(max-width:860px){
+    .pl-quick{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px;scrollbar-width:none;}
+    .pl-quick::-webkit-scrollbar{display:none;}
+    .pl-quick .btn{flex:0 0 auto;min-height:38px;padding:0 14px;font-size:13px;white-space:nowrap;}
+    #plPostedDialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;}
+    #plPostedDialog .pl-posted-image{max-height:calc(100dvh - 70px);}
+    #salesChartsDialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;margin:0;border-radius:0;overflow:auto;padding:12px;}
+    .sales-chart-heading{position:sticky;top:-12px;z-index:2;background:var(--card);padding:6px 0;margin-bottom:10px;}
+    .sales-chart-heading .btn{min-height:40px;}
+    .price-table-content{overflow-x:auto;}
+    #catalogPackSelect,#catalogPackDownload{width:100%;min-height:44px;}
+    #plPreviewDialog .pl-nudge .btn{min-height:38px;height:38px;}
+    #plPreviewDialog .pl-layerbar .btn,#plPreviewDialog .pl-layerbar summary{min-height:38px;height:38px;}
+    #plPreviewDialog .pl-layerbar .lb-order .btn,#plPreviewDialog .pl-layerbar .lb-size .btn{min-height:30px;height:30px;}
+  }
+  #plPostedDialog .pl-preview-head{position:sticky;top:0;z-index:2;background:var(--card);padding:6px 0;}
+  #plPostedDialog .pl-head-actions{display:flex;gap:4px;}
+  #plPostedDialog .pl-icon-btn{width:38px;height:38px;min-height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;}
+  #plPostedDialog .pl-icon-btn[hidden]{display:none;}
+  @keyframes plspin{to{transform:rotate(360deg);}}
+  #plPreviewDialog.is-loading .pl-stage::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.45);border-radius:8px;z-index:3;pointer-events:none;}
+  #plPreviewDialog.is-loading .pl-stage::after{content:"";position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid rgba(135,103,60,.25);border-top-color:var(--bronze);border-radius:50%;animation:plspin .8s linear infinite;z-index:4;pointer-events:none;}
 </style>
 <style>
   /* celular: cliente, peça, tamanho e valor ocupam a linha toda */
@@ -2794,6 +2889,7 @@
             <div class="f-field" id="gPromoOriginalWrap" style="display:none">
               <label>Preço original — De (R$)</label>
               <input type="number" id="gPromoOriginal" placeholder="Ex: 69,90" step="0.01" min="0">
+              <div class="page-title-sub" style="margin-top:6px">O preço de venda desta peça vira o “Por”. Na arte de promoção, De e Por já saem preenchidos. Se não marcar promoção aqui, você preenche na hora.</div>
               <div id="gPromoDiscountHint" style="display:none;margin-top:6px;font-size:12.5px;font-weight:700;color:var(--ok);"></div>
             </div>
             <div class="f-field f-field-sizes">
@@ -3273,6 +3369,8 @@
             <div class="pl-week-tools">
               <button type="button" id="plToday" class="btn btn-secondary">Hoje</button>
               <button type="button" id="plSaveWeek" class="btn btn-secondary">Salvar semana</button>
+              <button type="button" id="plDownloadWeek" class="btn btn-secondary" title="Baixar todas as artes da semana em um arquivo ZIP">⬇ Baixar semana</button>
+              <button type="button" id="plShareWeek" class="btn btn-secondary" title="Compartilhar todas as artes da semana de uma vez" hidden>↗ Enviar semana</button>
               <button type="button" id="plClearWeek" class="pl-link danger">Limpar semana</button>
               <span id="plWeekSaved" class="pl-note" role="status"></span>
               <button type="button" id="plAuto" class="btn btn-secondary" title="Preenche os dias livres da semana com modelos e fotos do catálogo">✨ Sugerir semana</button>
@@ -3285,7 +3383,7 @@
             <div class="pl-model-panel">
               <div class="pl-preview-head">
                 <h2 id="plPostedTitle">Arte postada</h2>
-                <button type="button" id="plClosePosted" class="btn btn-secondary" autofocus>Fechar</button>
+                <div class="pl-head-actions"><button type="button" id="plPostedDownload" class="btn btn-primary pl-icon-btn" aria-label="Baixar imagem" title="Baixar imagem"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg></button><button type="button" id="plPostedShare" class="btn btn-secondary pl-icon-btn" aria-label="Compartilhar" title="Compartilhar" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button><button type="button" id="plClosePosted" class="btn btn-secondary pl-icon-btn" aria-label="Fechar" title="Fechar" autofocus><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
               </div>
               <img id="plPostedImage" class="pl-posted-image" alt="Arte publicada pela Trama Store">
             </div>
@@ -3421,13 +3519,16 @@
 
           <dialog class="pl-preview-dialog" id="plModelDialog" aria-labelledby="plModelTitle">
             <div class="pl-model-panel">
+              <div class="pl-model-top">
               <div class="pl-preview-head">
                 <h2 id="plModelTitle">Escolher modelo</h2>
-                <button type="button" class="btn btn-secondary" id="plCloseModels" autofocus>Fechar</button>
+                <button type="button" class="btn btn-secondary pl-icon-btn" id="plCloseModels" aria-label="Fechar" title="Fechar" autofocus><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
               </div>
               <button type="button" id="plModelsBack" class="pl-link" hidden>‹ Voltar</button>
+              <input type="search" id="plModelSearch" class="input" placeholder="Buscar modelo (ex.: novidades, natal)" aria-label="Buscar modelo" autocomplete="off">
+              <div class="pl-model-chips" id="plModelChips" role="group" aria-label="Filtrar modelos"></div>
               <p id="plModelsStatus" class="pl-note" role="status"></p>
-              <input type="search" id="plModelSearch" class="input" placeholder="Buscar modelo (ex.: novidades, natal)" aria-label="Buscar modelo" autocomplete="off" style="width:100%;box-sizing:border-box;margin-bottom:10px">
+              </div>
               <div class="pl-model-list" id="plTemplates"></div>
             </div>
           </dialog>
@@ -3436,7 +3537,7 @@
           <div class="pl-preview">
             <div class="pl-preview-head">
               <h2 id="plPreviewTitle">Prévia</h2>
-              <div class="pl-head-actions"><button type="button" id="plResetPos" class="btn btn-secondary pl-icon-btn" aria-label="Restaurar posições padrão" title="Restaurar posições padrão"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button><button type="button" id="plDownload" class="btn btn-primary pl-icon-btn" aria-label="Baixar imagem" title="Baixar imagem" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg></button><button type="button" id="plShare" class="btn btn-secondary pl-icon-btn" aria-label="Compartilhar" title="Compartilhar" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button><button type="button" class="btn btn-secondary" id="plClosePreview" autofocus>Fechar</button></div>
+              <div class="pl-head-actions"><button type="button" id="plUndoMove" class="btn btn-secondary pl-icon-btn" aria-label="Desfazer" title="Desfazer" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button type="button" id="plRedo" class="btn btn-secondary pl-icon-btn" aria-label="Refazer" title="Refazer" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button><button type="button" id="plStageSize" class="btn btn-secondary pl-icon-btn pl-stage-toggle" aria-label="Alternar tamanho da prévia" title="Prévia grande / pequena" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg></button><button type="button" id="plResetPos" class="btn btn-secondary pl-icon-btn" aria-label="Restaurar posições padrão" title="Restaurar posições padrão"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></button><button type="button" id="plDownload" class="btn btn-primary pl-icon-btn" aria-label="Baixar imagem" title="Baixar imagem" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg></button><button type="button" id="plShare" class="btn btn-secondary pl-icon-btn" aria-label="Compartilhar" title="Compartilhar" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.4M8.2 13.2l7.6 4.4"/></svg></button><button type="button" class="btn btn-secondary pl-icon-btn" id="plClosePreview" aria-label="Fechar" title="Fechar" autofocus><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
             </div>
             <div class="pl-preview-modes" id="plFinalPreviewRow" role="group" aria-label="Modo da prévia"><button type="button" class="btn btn-secondary" id="plModeEdit" aria-pressed="true">Editar</button><button type="button" class="btn btn-secondary" id="plModeFinal" aria-pressed="false">Ver como vai baixar</button><input type="checkbox" id="plFinalPreview" hidden></div>
             <label class="pl-check pl-move" id="plMoveWrap" hidden><input type="checkbox" id="plMove" checked><span>Arrastar para mover</span></label>
@@ -3454,7 +3555,7 @@
             </div>
             <div class="pl-actions" id="plLayerList" hidden></div>
             <label class="pl-check" id="plPromoPriceMode" hidden><input type="checkbox" id="plPromoDePor"><span>Mostrar preço De / Por</span></label>
-            <div class="pl-preview-tools"><p class="pl-note" id="plHint">Arraste textos e enfeites com o dedo. Toque num item para usar as setas de ajuste fino. Fotos: toque antes de arrastar.</p><button type="button" id="plUndoMove" class="btn btn-secondary" disabled>Desfazer</button><button type="button" id="plRedo" class="btn btn-secondary" disabled>Refazer</button></div>
+            <div class="pl-preview-tools"><p class="pl-note" id="plHint">Arraste textos e enfeites com o dedo. Toque num item para usar as setas de ajuste fino. Fotos: toque antes de arrastar.</p></div>
             <div class="pl-actions" id="plAlignment" hidden><button type="button" class="btn btn-secondary" id="plAlignBase">Alinhar pela base</button><button type="button" class="btn btn-secondary" id="plEqualHeight">Igualar altura visual</button></div>
             <section class="pl-inline-text" id="plInlineText" aria-label="Editar texto na prévia" hidden>
               <button type="button" id="plCloseInline" class="btn btn-secondary">Fechar edição</button>
@@ -3481,7 +3582,7 @@
               <label class="pl-group">Fundo da foto
                 <select id="plPhotoStyle" class="input"><option value="frame">Manter fundo original</option><option value="cut">Remover fundo</option></select>
               </label>
-              <details class="pl-photo-more" id="plPromoPriceEdit" hidden><summary>Valores desta peça</summary><label class="pl-group">Nome curto <input id="plPromoName" maxlength="80"></label><label class="pl-group">De (R$) <input id="plPromoBefore" type="text" inputmode="decimal"></label><label class="pl-group">À vista / Por (R$) <input id="plPromoCash" type="text" inputmode="decimal"></label><label class="pl-group">No cartão (R$) <input id="plPromoCard" type="text" inputmode="decimal"></label></details>
+              <details class="pl-photo-more" id="plPromoPriceEdit" hidden><summary>Valores desta peça</summary><p class="pl-note" id="plPromoSource" style="grid-column:1/-1;margin:0"></p><label class="pl-group">Nome curto <input id="plPromoName" maxlength="80"></label><label class="pl-group">De (R$) <input id="plPromoBefore" type="text" inputmode="decimal"></label><label class="pl-group">À vista / Por (R$) <input id="plPromoCash" type="text" inputmode="decimal"></label><label class="pl-group">No cartão (R$) <input id="plPromoCard" type="text" inputmode="decimal"></label><button type="button" id="plPromoDup" class="btn btn-secondary" style="grid-column:1/-1">＋ Duplicar com outro preço</button></details>
               <button type="button" class="btn btn-secondary" id="plFixCut">Corrigir recorte</button>
               <details class="pl-photo-more"><summary>Mais ajustes</summary>
               <div id="plCutOptions" hidden>
@@ -3505,7 +3606,6 @@
             <label class="pl-group" id="plLinkPositionWrap" hidden>Espaço para o adesivo de link
               <select id="plLinkPosition" class="input"><option value="bottom">Embaixo</option><option value="middle">No meio</option><option value="top">Em cima</option></select>
             </label>
-            <label class="pl-group">Horário planejado para postar <input type="time" id="plTime" class="input"></label>
             <details class="pl-appearance pl-caption">
               <summary>Legenda para copiar</summary>
               <div class="pl-appearance-content">
@@ -3630,10 +3730,10 @@
       </div>
       <div class="photo-editor-controls">
         <div class="photo-editor-controls-row" id="photoEditorNormalControls">
-          <button type="button" class="btn btn-primary" id="btnRemoverFundoIA" style="flex:1">🪄 Remover fundo automaticamente</button>
+          <button type="button" class="btn btn-primary" id="btnRemoverFundoIA" title="Remover fundo automaticamente" style="flex:1">🪄 Remover fundo</button>
           <button type="button" class="btn btn-secondary" id="btnStartCrop">✂️ Cortar</button>
-          <button type="button" class="btn btn-secondary" id="btnStartEraser">🧽 Apagar detalhes</button>
-          <button type="button" class="ghost-btn" id="btnRestaurarFotoOriginal" style="font-size:12px">↺ Foto original</button>
+          <button type="button" class="btn btn-secondary" id="btnStartEraser" title="Apagar detalhes">🧽 Apagar</button>
+          <button type="button" class="ghost-btn" id="btnRestaurarFotoOriginal" title="Voltar para a foto original" style="font-size:12px">↺ Original</button>
         </div>
         <div class="photo-editor-controls-row" id="photoEditorCropControls" style="display:none">
           <button type="button" class="btn btn-primary" id="btnApplyCrop" style="flex:1">✓ Aplicar corte</button>
@@ -3645,9 +3745,10 @@
             <input type="range" id="eraserSizeRange" min="8" max="90" value="28">
           </div>
           <button type="button" class="btn btn-primary" id="btnFinishEraser">✓ Concluir</button>
-          <button type="button" class="btn btn-secondary" id="btnCancelEraser">Desfazer tudo</button>
+          <button type="button" class="btn btn-secondary" id="btnCancelEraser" title="Desfazer tudo">Desfazer</button>
         </div>
         <p class="photo-editor-error" id="photoEditorError" style="display:none"></p>
+        <details class="pe-more"><summary>Fundo, margem e dicas</summary><div class="pe-more-body">
         <div class="f-field" style="margin:0">
           <label>Fundo final da foto</label>
           <select id="photoEditorBgSelect">
@@ -3666,6 +3767,7 @@
           </select>
         </div>
         <p class="photo-editor-hint" id="photoEditorHint">Se a foto tiver print de tela, texto ou qualquer coisa além do produto, use "✂️ Cortar" primeiro para selecionar só a peça — depois clique em "Remover fundo automaticamente". Se ainda sobrar algum pedacinho de escrita ou fundo depois de remover, use "🧽 Apagar detalhes" e passe o dedo/mouse por cima pra apagar manualmente. A margem adiciona um respiro em volta da peça, pra ela não ficar colada na borda do card no catálogo/arte promocional. Na primeira vez pode demorar um pouco (baixa um modelo de IA, funciona 100% no seu navegador — nenhuma foto sai do seu celular/computador); nas próximas vezes fica bem mais rápido.</p>
+        </div></details>
       </div>
     </div>
     <div class="modal-close-bar" style="justify-content:space-between;padding:10px 16px 16px">
@@ -3980,6 +4082,11 @@
         F('script','Destaque manuscrito','Promoção','script',150,2),
         F('big','Desconto','','serif',100,1),
         F('sub','Frase de apoio','Aproveite enquanto durar o estoque.','sans',38,3)]},
+      {id:'presentes', name:'Presentes até R$ X', engine:'presentes', max:6, fields:[
+        F('title','Título','Presentes até','serif',76,2),
+        F('big','Valor máximo','{limite}','serif',118,1),
+        F('sub','Frase de apoio','Escolhas especiais para surpreender sem gastar muito!','sans',34,2),
+        F('cta','Chamada final','Peça pelo WhatsApp (32) 98470-1509','sans',30,2)]},
       {id:'colecao', name:'Nova coleção', engine:'colecao', max:3, fields:[
         F('title','Título','Nova coleção','serif',84,1),
         F('script','Destaque manuscrito','chegou!','script',130,1),
@@ -4139,6 +4246,7 @@
       'dicas-natal':'🎄 Dicas de estilo para o Natal!\n\n1. Saia do básico e experimente novas combinações.\n2. Traga um toque de cor para sua produção: vermelho, verde e tons neutros são apostas certeiras.\n3. Aposte em acessórios para finalizar com personalidade.\n\nNeste Natal, seu estilo também merece ser celebrado! ✨\n\n#dicasdeestilo #natal #lookdenatal '+TAGS,
       'dicas-ano':'🥂 Dicas de estilo para o Ano Novo!\n\n1. Ouse nos brilhos e nas texturas! Aposte em tons claros, amanteigados ou cores vibrantes.\n2. Combine peças clássicas com tendências atuais.\n3. Escolha um look que seja a sua cara!\n\nEntre no novo ano sendo sua melhor versão! ❤️\n\n#dicasdeestilo #anonovo #lookdereveillon '+TAGS,
       natal:'🎄 Looks de Natal selecionados para a ceia em família.\n\n#natal #lookdenatal '+TAGS,
+      presentes:'🎁 Escolhas especiais para surpreender sem gastar muito!\n\n#presentes #natal '+TAGS,
       promo_fimano:'🎁 Ofertas de fim de ano na Trama Store! Presentes e looks para fechar o ano com estilo.\n\nAproveite enquanto durar o estoque.\n\n#promocao #fimdeano '+TAGS,
       ano_feliz:'🥂 Feliz Ano Novo! Que a virada traga novos começos, conquistas e muito estilo.\n\n#feliznovo #anonovo '+TAGS,
       ano_ano:'🥂 Feliz '+NY+'! Novas histórias, novos looks.\n\nObrigada por escolher a Trama em cada momento.\n\n#feliz'+NY+' #anonovo '+TAGS,
@@ -4159,7 +4267,7 @@
     const nthWeekday=(y,m,wd,n)=>{const f=new Date(y,m,1,12);return new Date(y,m,1+(wd-f.getDay()+7)%7+(n-1)*7,12);};
     const OCCASIONS = [
       {id:'natal',name:'Natal',date:y=>new Date(y,11,24,12),before:6,after:1,base:'vinho',lead:'natal',
-        tpls:['natal_feliz','natal_festas','natal_foto','natal_frase','natal_prazo','natal','dicas-natal','promo_fimano'],
+        tpls:['natal_feliz','natal_festas','natal_foto','natal_frase','natal_prazo','natal','dicas-natal','presentes','promo_fimano'],
         auto:['natal_prazo','natal_feliz','natal_festas','natal_frase']},
       {id:'ano',name:'Ano Novo',date:y=>new Date(y,11,31,12),before:5,after:1,base:'champanhe',lead:'ano_novo',
         tpls:['ano_feliz','ano_ano','ano_foto','ano_gratidao','ano_frase','ano_contagem','ano_novo','dicas-ano','promo_fimano'],
@@ -4457,6 +4565,11 @@
 
     /* ---------- contexto de pintura ---------- */
     function tokensFor(post){
+      if(post.tpl==='presentes'){
+        /* o "até R$ X" é o maior preço à vista entre as peças mostradas na arte */
+        const prices=post.photos.map(ref=>promoPhotoPrice(ref,post)?.cash).filter(v=>v!=null);
+        return {limite:prices.length?'R$ '+Math.max(...prices).toFixed(2).replace('.',','):''};
+      }
       if(post.tpl==='batalha'){
         const pieces=catalog();
         const name=(i,fallback)=>{const ref=post.photos[i];return (ref?.k==='c'&&pieces.find(piece=>String(piece.id)===String(ref.id))?.name)||fallback;};
@@ -6088,6 +6201,25 @@
       }
     };
 
+    /* presentes até R$ X: título no alto, peças em grade com o preço de cada uma */
+    ENGINES.presentes = function(P){
+      const {W,H}=P,n=P.n,k=P.story?1:P.d.format==='portrait'?.9:.72,w=W-120;
+      const top=flow(P,[{t:'logo',w:210,mono:true},{t:'text',f:P.field('title'),c:'ink',gb:8},
+        {t:'text',f:P.field('big'),c:'accent'},{t:'text',f:P.field('sub'),c:'soft',gb:8}],w,k);
+      const bot=flow(P,[{t:'text',f:P.field('cta'),c:'soft'}],w,k);
+      const y0=P.safeTop+(P.story?30:22);top.draw(W/2,y0);
+      const bY=H-P.safeBottom-16-bot.h;bot.draw(W/2,bY);
+      const area={x:24,y:y0+top.h+18,w:W-48,h:0};area.h=Math.max(260,bY-12-area.y);
+      P.photoArea=area;
+      const cols=n<=3?n:(n===4&&P.d.format==='square')?4:n===4?2:3,rows=Math.ceil(n/cols),gap=18;
+      const cw=(area.w-(cols-1)*gap)/cols,ch=(area.h-(rows-1)*gap)/rows;
+      for(let i=0;i<n;i++){
+        const row=Math.floor(i/cols),inRow=Math.min(cols,n-row*cols);
+        const x=(W-(inRow*cw+(inRow-1)*gap))/2+(i%cols)*(cw+gap);
+        slot(P,i,{x,y:area.y+row*(ch+gap),w:cw,h:ch},{r:16});
+      }
+    };
+
     ENGINES.polaroid = function(P){
       const {c,W,H,th}=P,n=P.n;
       const hdr=flow(P,[{t:'logo',w:P.story?170:130,mono:true}],W-120,1);
@@ -6262,7 +6394,7 @@
       const center=clamp(W*positions[index%positions.length],w/2+12,W-w/2-12);
       return {x:center-w/2,y:stripTop+(index%3)*(stripH-h)/2,w,h};
     }
-    const isPromoTemplate=id=>id==='promo'||id==='promo_fimano';
+    const isPromoTemplate=id=>id==='promo'||id==='promo_fimano'||id==='presentes';
     const promoMoney=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
     function promoPhotoPrice(ref,post){
       if(!ref)return null;
@@ -6573,7 +6705,7 @@
      'plOccBase','plSearch','plCatGrid','plCatMore','plGalGrid','plFiles','plBases','plFormats','plSideWrap','plSide','plToggles','plLogo','plScale',
      'plAiOpen','plAiPanel','plAiStyles','plLink','plLinkBox','plLinkMsg','plLinkUrl','plLinkNote','plCopyLink','plDate','plCanvas','plStatus','plDownload','plShare','plPublished','plDuplicate','plDelete','plMove','plMoveWrap','plResetPos','plHint','plTagDrag','plQuickModel','plQuickPhotos','plQuickDownload','plPhotosSection','plAppearance','plUndoMove','plPhotoAdjust','plZoomPhoto','plPhotoShape','plZoom','plReplacePhoto','plReplaceMode','plReplaceHint','plCancelReplace','plLinkPositionWrap','plLinkPosition','plCaption','plCopyCaption','plResetCaption','plFeedActions','plFeedFormat','plMakeFeed','plFinalPreview','plInlineText','plCloseInline','plInlineField','plAiIdea','plAiTitle','plAiGenerate','plAiCompose','plPolliConnect','plAiRemove','plAiFile','plAiStatus'
     ].forEach(id=>ui[id]=$(id));
-    ['plAiScenes','plAiShuffle','plAiOptions','plReminder','plTime'].forEach(id=>ui[id]=$(id));
+    ['plAiScenes','plAiShuffle','plAiOptions','plReminder'].forEach(id=>ui[id]=$(id));
     const canvas=ui.plCanvas,ctx=canvas.getContext('2d');
     ui.plAppearance.open = false;
     ui.plQuickPhotos.addEventListener('click',()=>{
@@ -6622,6 +6754,7 @@
       ui.plWeekLabel.textContent=fmtShort(weekStart)+' – '+fmtShort(addDays(weekStart,6));
       ui.plDays.replaceChildren();
       $('plWeekSaved').textContent=state.savedWeeks?.[weekStart]?'✓ Semana salva':'';
+      $('plDownloadWeek').disabled=$('plShareWeek').disabled=!state.posts.some(p=>inWeek(p,weekStart));
       $('plClearWeek').disabled=!state.posts.some(p=>inWeek(p,weekStart))&&!Array.from({length:7},(_,i)=>addDays(weekStart,i)).some(dayIsPosted);
       for(let i=0;i<7;i++){
         const iso=addDays(weekStart,i),posts=postsOn(iso),first=posts[0];
@@ -6683,7 +6816,7 @@
     function selectPost(id){state.sel.id=id;activeKey=null;persist();renderAll();}
     function createPost(date,tplId,extra){
       const used=new Set(postsOn(date).map(p=>p.tpl));
-      const order=['essencia','mural','detalhes','destaque','novidades','estilo','elegancia','redes','promo','colecao','polaroid','look','boasemana','dicas','frase','contato'];
+      const order=['essencia','mural','detalhes','destaque','novidades','estilo','elegancia','redes','promo','presentes','colecao','polaroid','look','boasemana','dicas','frase','contato'];
       const occ=occasionFor(date);
       const tpl=tplId||(occ&&occ.auto.find(t=>!used.has(t)))||order.find(t=>!used.has(t))||'essencia';
       const p=blankPost(Object.assign({date,tpl,base:(occ&&state.prefs.occBase!==false&&BASES[occ.base])?occ.base:state.prefs.base,format:'story'},extra||{}));
@@ -6696,6 +6829,7 @@
     const modelDialog=$('plModelDialog');
     let modelPreviewVersion=0;
     function applyModel(p,tpl){
+      try{const r=JSON.parse(localStorage.getItem('tramaRecentModels')||'[]').filter(x=>x!==tpl);r.unshift(tpl);localStorage.setItem('tramaRecentModels',JSON.stringify(r.slice(0,6)));}catch(_){}
       modelDialog.close();
       if(cur()!==p||p.tpl===tpl)return;
       const next={...p,tpl,texts:{},textStyles:{},offsets:{},elementLayers:{},opts:{},side:null,thumb:null};
@@ -6748,7 +6882,10 @@
           onclick:()=>{if(t.view)openModelView(t.view);else applyModel(p,t.id);}},preview,el('span',{text:t.name}));
         return {tpl:t.id,preview,button};
       });
-      cards.sort((a,b)=>(b.tpl==='semana')-(a.tpl==='semana'));
+      let recents=[];try{recents=JSON.parse(localStorage.getItem('tramaRecentModels')||'[]');}catch(_){}
+      const rank=id=>{if(view!=='all')return 99;if(id==='semana')return -1;const i=recents.indexOf(id);return i<0?99:i;};
+      cards.sort((a,b)=>rank(a.tpl)-rank(b.tpl));
+      if(view==='all')for(const c of cards)if(recents.indexOf(c.tpl)>=0&&recents.indexOf(c.tpl)<3)c.button.classList.add('pl-recent');
       ui.plTemplates.replaceChildren(...cards.map(card=>card.button));
       const search=$('plModelSearch');
       const plain=v=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -6762,6 +6899,16 @@
         }
         status.textContent=found?'':'Nenhum modelo encontrado.';
       };
+      {
+        const chips=$('plModelChips');
+        const mk=(label,q)=>{const b=el('button',{type:'button',class:'pl-chip','aria-pressed':'false',text:label});
+          b.addEventListener('click',()=>{const on=b.getAttribute('aria-pressed')!=='true';
+            for(const c of chips.children)c.setAttribute('aria-pressed','false');
+            b.setAttribute('aria-pressed',String(on));search.value=on?q:'';search.oninput();modelDialog.scrollTop=0;});return b;};
+        chips.replaceChildren(...[['Novidades','novidades'],['Promoção','promocao'],['Natal','natal'],['Ano Novo','ano novo'],['Looks','look'],['Mensagem','mensagem']].map(([l,q])=>mk(l,q)));
+        chips.hidden=view!=='all';
+        search.addEventListener('input',()=>{if(search.value==='')for(const c of chips.children)c.setAttribute('aria-pressed','false');});
+      }
       status.textContent='Carregando prévias…';
       if(!modelDialog.open)modelDialog.showModal();
       modelDialog.scrollTop=0;
@@ -7141,7 +7288,7 @@
       updatePhotoControls(p);
       syncCaption(p);
       ui.plDate.value=p.date;
-      syncPosted(p);ui.plTime.value=p.time||'';
+      syncPosted(p);
       const archived=!!p.postedImage;
       document.querySelector('#plWorkspace .pl-editor').hidden=archived;
       document.querySelector('#plWorkspace .pl-ai-top').hidden=archived;
@@ -7189,10 +7336,22 @@
       $('plPromoPriceEdit').hidden=!isPromoTemplate(p.tpl);
       if(isPromoTemplate(p.tpl)){
         const price=promoPhotoPrice(cutRef,p);
+        const piece=cutRef.k==='c'?catalog().find(item=>String(item.id)===String(cutRef.id)):null;
+        const hasCatalogPromo=!!(piece?.promo&&Number(piece.promoOriginal)>Number(piece.price));
+        const fmt=n=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
         for(const [id,key] of [['plPromoName','name'],['plPromoBefore','before'],['plPromoCash','cash'],['plPromoCard','card']]){
-          const input=$(id);input.value=cutRef.promoPrice?.[key]??'';
-          const fallback=String(price?.[key]??'');input.placeholder=key==='name'?fallback:fallback.replace('.',',');
+          const input=$(id),typed=cutRef.promoPrice?.[key];
+          const fallback=key==='name'?String(price?.[key]??''):(price?.[key]!=null&&price[key]!==''?fmt(price[key]):'');
+          input.placeholder=fallback;
+          if(document.activeElement!==input)input.value=typed!==undefined&&typed!==''?typed:fallback;
         }
+        const src=$('plPromoSource'),det=$('plPromoPriceEdit');
+        src.textContent=hasCatalogPromo
+          ?'Promoção definida no cadastro da peça (De '+fmt(piece.promoOriginal)+' · Por '+fmt(piece.price)+'). Se mudar aqui, vale só para esta arte.'
+          :piece?'Esta peça não está em promoção no cadastro. Preencha De e Por aqui para fazer a promoção na hora.'
+          :'Preencha os valores desta peça.';
+        const dk=(cutRef.k||'')+':'+(cutRef.id??'')+':'+p.id;
+        if(det.dataset.key!==dk){det.dataset.key=dk;det.open=!hasCatalogPromo&&!(cutRef.promoPrice&&Object.values(cutRef.promoPrice).some(v=>v!==''&&v!=null));}
       }
       $('plPhotoStyle').value=cutRef.cut?'cut':'frame';
       $('plCutOptions').hidden=!cutRef.cut;
@@ -7801,7 +7960,13 @@
         return result;
       }finally{URL.revokeObjectURL(url);}
     }
+    let scenePending=0;
     async function loadScene(){
+      scenePending++;previewDialog.classList.add('is-loading');
+      try{return await loadSceneInner();}
+      finally{if(--scenePending<=0){scenePending=0;previewDialog.classList.remove('is-loading');}}
+    }
+    async function loadSceneInner(){
       const p=cur();if(!p) return;
       if(p.aiPlan&&p.photos.length&&(p.aiPlan.format!==p.format||p.aiPlan.photos.length!==p.photos.length)){const np=makePlan(p);if(np){p.aiPlan=np;persist();}}
       const v=++sceneVersion;
@@ -7854,7 +8019,7 @@
       context.setTransform(1,0,0,1,0,0);
       context.clearRect(0,0,format.w,format.h);
       return drawScene(context,format.w,format.h,post,
-        {photos:scene.photos,tok:scene.tok,background:scene.background,artwork:scene.artwork,integrated:scene.integrated,active:mode==='edit'?activeKey:null},mode);
+        {photos:scene.photos,tok:post.tpl==='presentes'?tokensFor(post):scene.tok,background:scene.background,artwork:scene.artwork,integrated:scene.integrated,active:mode==='edit'?activeKey:null},mode);
     }
     function setPreviewMode(final){
       if(final)closeMaskEditor();
@@ -8166,7 +8331,7 @@
       try{
         const b=await exportBlob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fileName(b);
         document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-        ui.plStatus.textContent='';
+        ui.plStatus.textContent='';showToast('Imagem salva.');
       }catch(_){ui.plStatus.textContent='Não foi possível baixar. Alguma foto do catálogo pode bloquear a exportação; tente baixar a foto e importá-la pela galeria.';}
     });
     ui.plShare.addEventListener('click',async()=>{
@@ -8177,6 +8342,74 @@
         else ui.plStatus.textContent='Seu navegador não permite compartilhar arquivos. Use “Baixar imagem”.';
       }catch(err){if(err&&err.name!=='AbortError') ui.plStatus.textContent='Não foi possível compartilhar a imagem.';}
     });
+
+    /* ----- exportar a semana inteira ----- */
+    {
+      const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+      const crc32=u8=>{let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=crcTable[(c^u8[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0;};
+      function makeZip(files){
+        const enc=new TextEncoder(),parts=[],central=[];let offset=0;
+        const d=new Date(),time=(d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1),date=((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate();
+        for(const f of files){
+          const name=enc.encode(f.name),crc=crc32(f.data),size=f.data.length;
+          const lh=new DataView(new ArrayBuffer(30));
+          lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(8,0,true);lh.setUint16(10,time,true);lh.setUint16(12,date,true);
+          lh.setUint32(14,crc,true);lh.setUint32(18,size,true);lh.setUint32(22,size,true);lh.setUint16(26,name.length,true);lh.setUint16(28,0,true);
+          parts.push(new Uint8Array(lh.buffer),name,f.data);
+          const ch=new DataView(new ArrayBuffer(46));
+          ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(10,0,true);ch.setUint16(12,time,true);ch.setUint16(14,date,true);
+          ch.setUint32(16,crc,true);ch.setUint32(20,size,true);ch.setUint32(24,size,true);ch.setUint16(28,name.length,true);ch.setUint32(42,offset,true);
+          central.push(new Uint8Array(ch.buffer),name);
+          offset+=30+name.length+size;
+        }
+        const cdSize=central.reduce((n,x)=>n+x.length,0);
+        const end=new DataView(new ArrayBuffer(22));
+        end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);end.setUint32(12,cdSize,true);end.setUint32(16,offset,true);
+        return new Blob([...parts,...central,new Uint8Array(end.buffer)],{type:'application/zip'});
+      }
+      let busy=false;
+      async function collectWeek(button,label){
+        const start=weekStart,list=state.posts.filter(x=>inWeek(x,start)).sort((a,b)=>(a.date+(a.id||'')).localeCompare(b.date+(b.id||'')));
+        if(!list.length){showToast('Não há postagens nesta semana.');return null;}
+        const keepId=state.sel.id,out=[],skipped=[];
+        try{
+          for(let i=0;i<list.length;i++){
+            const post=list[i];button.textContent='Preparando '+(i+1)+'/'+list.length+'…';
+            state.sel.id=post.id;activeKey=null;selectedPhoto=null;
+            await loadScene();
+            if(scene?.id!==post.id||!canExportPhotos()){skipped.push(post);continue;}
+            const b=await exportBlob();
+            out.push({name:String(out.length+1).padStart(2,'0')+'-'+fileName(b),blob:b});
+          }
+        }finally{
+          state.sel.id=keepId;activeKey=null;selectedPhoto=null;
+          if(cur())await loadScene();
+          button.textContent=label;
+        }
+        if(skipped.length)showToast(skipped.length+' arte(s) ficaram de fora por falta de foto ou revisão.');
+        return out.length?out:null;
+      }
+      async function runWeek(button,label,action){
+        if(busy)return;busy=true;button.disabled=true;
+        try{const out=await collectWeek(button,label);if(out)await action(out);}
+        catch(err){if(!(err&&err.name==='AbortError'))showToast('Não foi possível exportar a semana.');}
+        finally{busy=false;button.textContent=label;renderWeek();}
+      }
+      const dl=$('plDownloadWeek'),sh=$('plShareWeek');
+      dl.addEventListener('click',()=>runWeek(dl,dl.textContent,async out=>{
+        const files=await Promise.all(out.map(async o=>({name:o.name,data:new Uint8Array(await o.blob.arrayBuffer())})));
+        const blob=out.length===1?out[0].blob:makeZip(files),a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);a.download=out.length===1?out[0].name:'trama-semana-'+weekStart+'.zip';
+        document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
+        showToast(out.length+' arte(s) baixada(s).');
+      }));
+      sh.hidden=!canShare;
+      sh.addEventListener('click',()=>runWeek(sh,sh.textContent,async out=>{
+        const files=out.map(o=>new File([o.blob],o.name,{type:o.blob.type}));
+        if(navigator.canShare({files}))await navigator.share({files,title:'Artes da semana'});
+        else showToast('Este aparelho não permite compartilhar vários arquivos. Use “Baixar semana”.');
+      }));
+    }
 
     /* ----- eventos gerais ----- */
     ui.plPrev.addEventListener('click',()=>{weekStart=addDays(weekStart,-7);state.sel.day=addDays(state.sel.day||weekStart,-7);selectDay(state.sel.day);});
@@ -8533,6 +8766,43 @@
       s.ref.zoom=z;
       persist();paintNow();later('post-thumb',saveThumb,400);
     });
+
+    {
+      /* ===== Melhorias de edição no celular ===== */
+      const dlg=previewDialog,ctrls=$('plPreviewControls');
+      /* acordeão: abrir uma seção fecha as outras do mesmo grupo */
+      ctrls.addEventListener('toggle',e=>{
+        const d=e.target;if(!(d instanceof HTMLDetailsElement)||!d.open||d.id==='plLayers')return;
+        for(const o of d.parentElement.children)if(o!==d&&o instanceof HTMLDetailsElement&&o.open&&o.id!=='plLayers')o.open=false;
+      },true);
+      for(const root of [$('plWorkspace')]){
+        if(!root)continue;
+        root.addEventListener('toggle',e=>{
+          const d=e.target;if(!(d instanceof HTMLDetailsElement)||!d.open||!d.parentElement||!d.parentElement.closest('.pl-editor,.pl-ai-panel'))return;
+          for(const o of d.parentElement.children)if(o!==d&&o instanceof HTMLDetailsElement&&o.open)o.open=false;
+        },true);
+      }
+      /* prévia grande / pequena (lembra a escolha) */
+      const sizeBtn=$('plStageSize');let small=false;
+      try{small=localStorage.getItem('tramaStageSmall')==='1';}catch(_){}
+      const applySize=()=>{dlg.classList.toggle('stage-small',small);sizeBtn.setAttribute('aria-pressed',String(small));};
+      applySize();
+      sizeBtn.addEventListener('click',()=>{small=!small;try{localStorage.setItem('tramaStageSmall',small?'1':'0');}catch(_){}applySize();});
+      /* teclado aberto: prévia encolhe e o diálogo acompanha a área visível */
+      const vv=window.visualViewport;
+      const fit=()=>{if(vv&&dlg.open)dlg.style.setProperty('--pl-vvh',Math.round(vv.height)+'px');};
+      if(vv){vv.addEventListener('resize',fit);vv.addEventListener('scroll',fit);}
+      dlg.addEventListener('close',()=>dlg.style.removeProperty('--pl-vvh'));
+      const isField=t=>t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)&&!/^(checkbox|range|color|button)$/.test(t.type||'');
+      ctrls.addEventListener('focusin',e=>{if(isField(e.target)){dlg.classList.add('kb-open');fit();setTimeout(()=>{try{e.target.scrollIntoView({block:'center',behavior:'smooth'});}catch(_){}},250);}});
+      ctrls.addEventListener('focusout',()=>setTimeout(()=>{if(!isField(document.activeElement))dlg.classList.remove('kb-open');},150));
+      /* tocar fora de um campo fecha o teclado */
+      ctrls.addEventListener('pointerdown',e=>{const a=document.activeElement;if(isField(a)&&!e.target.closest('input,textarea,select,label,button,summary'))a.blur();});
+      /* dica de uso só na primeira vez */
+      let seen=false;try{seen=localStorage.getItem('tramaHintSeen')==='1';}catch(_){}
+      dlg.addEventListener('close',()=>{if(dlg.classList.contains('show-hint')){try{localStorage.setItem('tramaHintSeen','1');}catch(_){}dlg.classList.remove('show-hint');}});
+      new MutationObserver(()=>{if(dlg.open&&!seen){dlg.classList.add('show-hint');seen=true;}}).observe(dlg,{attributes:true,attributeFilter:['open']});
+    }
     canvas.addEventListener('wheel',e=>{
       const p=cur();if(!p||ui.plFinalPreview.checked||!lastP||lastP.d!==p)return;
       const pt=canvasPoint(e),hit=[...lastP.photoHits].reverse().find(h=>pt.x>=h.x&&pt.x<=h.x+h.w&&pt.y>=h.y&&pt.y<=h.y+h.h);
@@ -8544,7 +8814,7 @@
     canvas.addEventListener('pointerdown',e=>{
       if(e.pointerType!=='touch')return;
       touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
-      if(touches.size===2&&selectedRef()&&lastP){
+      if(touches.size===2&&(selectedRef()||(activeKey&&fieldInputs[activeKey]))&&lastP){
         const [a,b]=[...touches.values()];
         pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,last:1};
         gesture=null;hideGuides();e.preventDefault();
@@ -8555,10 +8825,16 @@
       touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
       if(pinch&&touches.size===2){
         const [a,b]=[...touches.values()],r=(Math.hypot(a.x-b.x,a.y-b.y)||1)/pinch.d0;
-        scaleSelected(r/pinch.last);pinch.last=r;e.preventDefault();
+        if(activeKey&&fieldInputs[activeKey]){
+          const pp=cur(),st=pp&&((pp.textStyles??={})[activeKey]??={font:'',color:'',scale:1});
+          if(st){st.scale=clamp((Number(st.scale)||1)*(r/pinch.last),4/12,3);
+            const box=fieldInputs[activeKey].closest('[data-k]')||ui.plInlineField,num=box.querySelector('input[type=number]');if(num)num.value=Math.round(st.scale*12);
+            paintNow();}
+        }else scaleSelected(r/pinch.last);
+        pinch.last=r;e.preventDefault();
       }
     });
-    const endTouch=e=>{touches.delete(e.pointerId);if(touches.size<2&&pinch){pinch=null;saveComposition();}hideGuides();};
+    const endTouch=e=>{touches.delete(e.pointerId);if(touches.size<2&&pinch){pinch=null;if(activeKey){persist();later('post-thumb',saveThumb,400);}else saveComposition();}hideGuides();};
     canvas.addEventListener('pointerup',endTouch);canvas.addEventListener('pointercancel',endTouch);
     previewDialog.addEventListener('keydown',e=>{
       if(!previewDialog.open||ui.plFinalPreview.checked)return;
@@ -8633,6 +8909,10 @@
       const p=cur();if(!p) return;
       const c=JSON.parse(JSON.stringify(p));c.id=uid();c.published=false;c.ready=false;state.posts.push(c);state.sel.id=c.id;persist(true);renderAll();showToast('Postagem duplicada.');
     });
+    $('plPromoDup').addEventListener('click',()=>{
+      ui.plDuplicate.click();
+      setTimeout(()=>{const d=$('plPromoPriceEdit');if(d&&!d.hidden){d.open=true;const i=$('plPromoCash');i.focus();try{i.select();}catch(_){}}},500);
+    });
     ui.plDelete.addEventListener('click',()=>{
       const p=cur();if(!p) return;
       if(!confirm('Excluir esta postagem do planejamento?')) return;
@@ -8671,6 +8951,13 @@
       showToast('A marcação foi mantida. A imagem não pôde ser compartilhada.');
     }
     $('plClosePosted').addEventListener('click',()=>$('plPostedDialog').close());
+    {
+      const img=$('plPostedImage'),dl=$('plPostedDownload'),sh=$('plPostedShare');
+      const getFile=async()=>{const b=await (await fetch(img.src)).blob();const ext=b.type==='image/jpeg'?'jpg':b.type==='image/webp'?'webp':'png';return new File([b],'trama-postada-'+(cur()?.date||'arte')+'.'+ext,{type:b.type||'image/png'});};
+      dl.addEventListener('click',async()=>{try{const f=await getFile(),a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);showToast('Imagem salva.');}catch(_){showToast('Não foi possível baixar esta imagem.');}});
+      sh.hidden=!canShare;
+      sh.addEventListener('click',async()=>{try{const f=await getFile();if(navigator.canShare({files:[f]}))await navigator.share({files:[f]});else showToast('Este aparelho não permite compartilhar arquivos.');}catch(e){if(!(e&&e.name==='AbortError'))showToast('Não foi possível compartilhar.');}});
+    }
     $('plRecordPosted').addEventListener('click',()=>{
       const day=state.sel.day;
       if(!isoRe.test(day))return;
@@ -8679,7 +8966,6 @@
       const p=cur();
       if(value&&p&&p.photos.length)savePostedImage(p).catch(reportPostedImageError);
     });
-    ui.plTime.addEventListener('change',()=>{const p=cur();if(!p)return;p.time=ui.plTime.value||undefined;p.notified=false;persist(true);});
     function renderReminder(){
       const pend=postsOn(toISO(new Date())).filter(p=>!p.published),box=ui.plReminder;
       if(!pend.length){box.hidden=true;return;}
