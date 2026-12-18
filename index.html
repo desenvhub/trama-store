@@ -21,6 +21,14 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
+  /* Guarda, por item, uma "impressão digital" do que o servidor tinha na última sincronização. */
+  window.tramaHash = function(str){ var h = 5381; for(var i=0;i<str.length;i++){ h = ((h<<5)+h+str.charCodeAt(i))|0; } return String(h)+':'+str.length; };
+  window.tramaSyncLoad = function(kind){ try{ return JSON.parse(localStorage.getItem('trama_synced_'+kind)||'null'); }catch(e){ return null; } };
+  window.tramaSyncSave = function(kind, jsonMap){
+    try{ var o = {}; Object.keys(jsonMap).forEach(function(k){ o[k] = window.tramaHash(jsonMap[k]); }); localStorage.setItem('trama_synced_'+kind, JSON.stringify(o)); }catch(e){}
+  };
+</script>
+<script>
   /* ================= FIREBASE (sincronização entre dispositivos) ================= */
   const firebaseConfig = {
     apiKey: "AIzaSyBj9JskW4G50_ziM1NLh3EX0EnoEluJx3A",
@@ -31,6 +39,23 @@
     messagingSenderId: "250165693676",
     appId: "1:250165693676:web:3ada372301612d336329c9"
   };
+  /* Abriu sem internet e o Firebase não carregou? Usa uma versão "vazia":
+     o app funciona com os dados guardados neste aparelho e sobe tudo quando
+     a internet voltar e a página for atualizada. */
+  window.TRAMA_OFFLINE_STUB = (typeof firebase === 'undefined');
+  if(window.TRAMA_OFFLINE_STUB){
+    (function(){
+      var ref = function(){
+        var r = {};
+        ['on','off','once'].forEach(function(m){ r[m] = function(){ return r; }; });
+        ['set','update','remove','transaction'].forEach(function(m){ r[m] = function(){ return Promise.reject(new Error('sem internet')); }; });
+        r.child = function(){ return ref(); };
+        r.push = function(){ return ref(); };
+        return r;
+      };
+      window.firebase = { initializeApp: function(){}, database: function(){ return { ref: ref }; } };
+    })();
+  }
   firebase.initializeApp(firebaseConfig);
   const tramaDB = firebase.database();
   const salesRef = tramaDB.ref('vendas');
@@ -9485,7 +9510,7 @@
          alteração fica guardada aqui e sobe assim que a sincronização
          terminar. */
       pendingSalesChanges = true;
-      showToast('Conectando ao servidor… sua alteração será salva em instantes.');
+      showToast(navigator.onLine === false ? 'Sem internet. Salvo neste aparelho; sobe sozinho quando a conexão voltar.' : 'Conectando ao servidor… sua alteração será salva em instantes.');
       return;
     }
     flushSalesChanges(salesListToMap(sales));
@@ -9551,9 +9576,11 @@
      aparelho — assim nada feito nos primeiros segundos se perde. */
   (function registerSalesBaseline(){
     var map = salesListToMap(sales);
+    var saved = window.tramaSyncLoad('vendas');
+    if(saved){ baselineSalesJson = saved; return; }
     Object.keys(map).forEach(function(k){
       var json = saleJson(map[k]);
-      if(json !== null) baselineSalesJson[k] = json;
+      if(json !== null) baselineSalesJson[k] = window.tramaHash(json);
     });
   })();
 
@@ -9580,6 +9607,7 @@
       if(json !== null) remoteSalesJson[k] = json;
     });
 
+    window.tramaSyncSave('vendas', remoteSalesJson);
     var firstSync = !salesSyncReady;
     var mergedMap = remoteMap;
 
@@ -9592,9 +9620,9 @@
         var localJson = saleJson(localMap[k]);
         if(localJson === null) return;
         var eraConhecida = Object.prototype.hasOwnProperty.call(baselineSalesJson, k);
-        var alteradaAqui = eraConhecida && localJson !== baselineSalesJson[k];
+        var alteradaAqui = eraConhecida && window.tramaHash(localJson) !== baselineSalesJson[k];
         var novaAqui = !eraConhecida && !remoteMap[k];
-        if(alteradaAqui || novaAqui) mergedMap[k] = localMap[k];
+        if(alteradaAqui || novaAqui){ mergedMap[k] = localMap[k]; pendingSalesChanges = true; }
       });
       salesSyncReady = true;
     }
@@ -11858,6 +11886,7 @@
 
   /* ================= EXPORTAR EXCEL ================= */
   document.getElementById('btnExportExcel').addEventListener('click', ()=>{
+    if(typeof XLSX === 'undefined'){ showToast('Exportar planilha precisa de internet (ou de um acesso anterior com conexão).'); return; }
     const filtered = getFilteredSales();
     if(filtered.length === 0){
       showToast('Não há vendas para exportar.');
@@ -11937,7 +11966,7 @@
          poderia apagar peças cadastradas em outro aparelho, então a alteração
          fica guardada aqui e sobe assim que a sincronização terminar. */
       pendingCatalogChanges = true;
-      showToast('Conectando ao servidor… sua alteração será salva em instantes.');
+      showToast(navigator.onLine === false ? 'Sem internet. Salvo neste aparelho; sobe sozinho quando a conexão voltar.' : 'Conectando ao servidor… sua alteração será salva em instantes.');
       return;
     }
     flushCatalogChanges(catalogListToMap(items));
@@ -12057,6 +12086,7 @@
   }
   async function uploadIfBase64(dataUrl, pathHint){
     if(!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return dataUrl;
+    if(navigator.onLine === false) throw new Error('Sem internet: enviar fotos para o catálogo precisa de conexão. Tente de novo quando ela voltar.');
     if(CLOUDINARY_CLOUD_NAME === 'SEU_CLOUD_NAME_AQUI' || CLOUDINARY_UPLOAD_PRESET === 'SEU_UPLOAD_PRESET_AQUI'){
       throw new Error('Configure o Cloud name e o upload preset do Cloudinary no código antes de enviar fotos (veja CLOUDINARY_CLOUD_NAME / CLOUDINARY_UPLOAD_PRESET).');
     }
@@ -12178,9 +12208,11 @@ function guessColorHex(name){
      aparelho — assim nada digitado nos primeiros segundos se perde. */
   (function registerCatalogBaseline(){
     var map = catalogListToMap(catalog);
+    var saved = window.tramaSyncLoad('catalogo');
+    if(saved){ baselineCatalogJson = saved; return; }
     Object.keys(map).forEach(function(k){
       var json = itemJson(map[k]);
-      if(json !== null) baselineCatalogJson[k] = json;
+      if(json !== null) baselineCatalogJson[k] = window.tramaHash(json);
     });
   })();
 
@@ -12263,6 +12295,7 @@ function guessColorHex(name){
       if(json !== null) remoteCatalogJson[k] = json;
     });
 
+    window.tramaSyncSave('catalogo', remoteCatalogJson);
     var firstSync = !catalogSyncReady;
     var mergedMap = remoteMap;
 
@@ -12275,9 +12308,9 @@ function guessColorHex(name){
         var localJson = itemJson(localMap[k]);
         if(localJson === null) return;
         var eraConhecida = Object.prototype.hasOwnProperty.call(baselineCatalogJson, k);
-        var alteradaAqui = eraConhecida && localJson !== baselineCatalogJson[k];
+        var alteradaAqui = eraConhecida && window.tramaHash(localJson) !== baselineCatalogJson[k];
         var novaAqui = !eraConhecida && !remoteMap[k];
-        if(alteradaAqui || novaAqui) mergedMap[k] = localMap[k];
+        if(alteradaAqui || novaAqui){ mergedMap[k] = localMap[k]; pendingCatalogChanges = true; }
       });
       catalogSyncReady = true;
     }
@@ -12365,7 +12398,7 @@ function guessColorHex(name){
     }
     if(!promoSyncReady){
       pendingPromoChanges = true;
-      showToast('Conectando ao servidor… sua alteração será salva em instantes.');
+      showToast(navigator.onLine === false ? 'Sem internet. Salvo neste aparelho; sobe sozinho quando a conexão voltar.' : 'Conectando ao servidor… sua alteração será salva em instantes.');
       return;
     }
     flushPromoChanges(promoListToMap(items));
@@ -12373,7 +12406,9 @@ function guessColorHex(name){
   let promotions = loadPromotions();
   (function(){
     var m = promoListToMap(promotions);
-    Object.keys(m).forEach(function(k){ var j = promoJson(m[k]); if(j !== null) baselinePromoJson[k] = j; });
+    var saved = window.tramaSyncLoad('promocoes');
+    if(saved){ baselinePromoJson = saved; return; }
+    Object.keys(m).forEach(function(k){ var j = promoJson(m[k]); if(j !== null) baselinePromoJson[k] = window.tramaHash(j); });
   })();
 
   promotionsRef.on('value', snap=>{
@@ -12384,6 +12419,7 @@ function guessColorHex(name){
     remotePromoJson = {};
     Object.keys(remoteMap).forEach(function(k){ var j = promoJson(remoteMap[k]); if(j !== null) remotePromoJson[k] = j; });
 
+    window.tramaSyncSave('promocoes', remotePromoJson);
     var firstSync = !promoSyncReady;
     var merged = remoteMap;
     if(firstSync){
@@ -12392,9 +12428,9 @@ function guessColorHex(name){
         var lj = promoJson(localMap[k]);
         if(lj === null) return;
         var conhecida = Object.prototype.hasOwnProperty.call(baselinePromoJson, k);
-        var alterada = conhecida && lj !== baselinePromoJson[k];
+        var alterada = conhecida && window.tramaHash(lj) !== baselinePromoJson[k];
         var nova = !conhecida && !remoteMap[k];
-        if(alterada || nova) merged[k] = localMap[k];
+        if(alterada || nova){ merged[k] = localMap[k]; pendingPromoChanges = true; }
       });
       promoSyncReady = true;
     }
@@ -13143,6 +13179,7 @@ function guessColorHex(name){
   });
   revEl('revXlsx').addEventListener('click', ()=>{
     if(!revNeedSelection()) return;
+    if(typeof XLSX === 'undefined'){ showToast('Exportar planilha precisa de internet (ou de um acesso anterior com conexão).'); return; }
     const rows = revSelectedRows().map(r => ({
       'Peça': r.name, 'Cor': r.color, 'Tamanhos': r.sizes.join(' / '),
       'Preço à vista (R$)': Number(r.price.toFixed(2)), 'Preço no cartão (R$)': Number(r.card.toFixed(2)),
@@ -16311,5 +16348,23 @@ function visualizarCatalogoClientes(){
 }
 </script>
 
+
+<div id="offlineBar" role="status" style="display:none;position:fixed;left:0;right:0;bottom:0;z-index:99999;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:#4A443C;color:#EFEAE1;font:600 13px/1.35 Jost,system-ui,sans-serif;text-align:center;">Sem internet — você pode continuar usando. O que mudar fica salvo neste aparelho e sobe quando a conexão voltar.</div>
+<script>
+(function(){
+  var bar = document.getElementById('offlineBar');
+  function sync(){ bar.style.display = navigator.onLine === false ? 'block' : 'none'; }
+  window.addEventListener('offline', sync);
+  window.addEventListener('online', function(){
+    sync();
+    if(window.TRAMA_OFFLINE_STUB && typeof showToast === 'function') showToast('Internet voltou. Atualize a página para sincronizar suas alterações.', 8000);
+    else if(typeof showToast === 'function') showToast('Internet de volta. Sincronizando…');
+  });
+  sync();
+  if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
+    window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  }
+})();
+</script>
 </body>
 </html>
