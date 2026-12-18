@@ -2347,8 +2347,7 @@
   .cg-sizes{display:flex;gap:4px;flex-wrap:wrap;margin-top:9px}
   .cg-size{font-size:12px;font-weight:600;min-width:26px;text-align:center;padding:2px 8px;border-radius:6px;background:var(--paper-deep);color:var(--ink-soft)}
   @media(max-width:640px){.cg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
-  /* formulário de nova peça só ocupa espaço quando está aberto */
-  #page-catalogo .card:has(> .card-title > #catalogFormToggleBtn[aria-expanded="false"]){display:none}
+  #catalogFormToggleBtn + .card-title-right:empty{display:none}
 
   /* detalhar peças: ações sempre visíveis, sem rolar para o lado */
   #catalogTable{width:100%}
@@ -2839,23 +2838,6 @@
           </div>
         </div>
 
-        <!-- Peças (grade) -->
-        <div class="card" id="catalogListCard">
-          <div class="cg-bar">
-            <input type="text" id="cgSearch" class="filter-search" placeholder="Buscar peça" aria-label="Buscar peça">
-            <button type="button" class="btn btn-secondary" id="btnOpenCatalogList">Detalhar peças</button>
-            <button type="button" class="btn btn-secondary" id="btnBaixa">🎁 Baixa por brinde/sorteio</button>
-            <button type="button" class="btn btn-primary" id="cgNewPiece">+ Nova peça</button>
-          </div>
-          <div class="cg-chips" id="cgChips">
-            <button type="button" class="cg-chip active" data-f="all">Todas</button>
-            <button type="button" class="cg-chip" data-f="promo">Em promoção</button>
-          </div>
-          <span id="catalogListCount" hidden>0</span>
-          <div class="cg-grid" id="cgGrid"></div>
-          <div class="empty-state" id="cgEmpty" style="display:none;"><div class="big">Nenhuma peça para mostrar</div></div>
-        </div>
-
         <!-- Formulário -->
         <div class="card">
           <div class="card-title">
@@ -3000,6 +2982,22 @@
               <button class="btn btn-secondary" id="btnClearCatalogForm">Limpar campos</button>
             </div>
           </div>
+        </div>
+
+        <!-- Peças (grade) -->
+        <div class="card" id="catalogListCard">
+          <div class="cg-bar">
+            <input type="text" id="cgSearch" class="filter-search" placeholder="Buscar peça" aria-label="Buscar peça">
+            <button type="button" class="btn btn-secondary" id="btnOpenCatalogList">Detalhar peças</button>
+            <button type="button" class="btn btn-secondary" id="btnBaixa">🎁 Baixa por brinde/sorteio</button>
+          </div>
+          <div class="cg-chips" id="cgChips">
+            <button type="button" class="cg-chip active" data-f="all">Todas</button>
+            <button type="button" class="cg-chip" data-f="promo">Em promoção</button>
+          </div>
+          <span id="catalogListCount" hidden>0</span>
+          <div class="cg-grid" id="cgGrid"></div>
+          <div class="empty-state" id="cgEmpty" style="display:none;"><div class="big">Nenhuma peça para mostrar</div></div>
         </div>
 
         <!-- Conjuntos (2 peças já cadastradas, com preço de cada uma) -->
@@ -15208,10 +15206,6 @@ let editingCatalogId = null;
     cgFilter = b.dataset.f;
     document.querySelectorAll('#cgChips .cg-chip').forEach(x=> x.classList.toggle('active', x === b));
     renderCatalogGrid();
-  });
-  document.getElementById('cgNewPiece').addEventListener('click', ()=>{
-    openCatalogForm(true);
-    const f = document.getElementById('catalogForm'); if(f && f.scrollIntoView) f.scrollIntoView({behavior:'smooth', block:'start'});
   });
 
   function renderCatalogAll(){
