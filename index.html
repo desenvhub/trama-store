@@ -12278,15 +12278,12 @@ function guessColorHex(name){
     return b;
   };
   window.getAllCatalogPieces = function({includeOutOfStock=false}={}){
+    // mais recente cadastrada primeiro (sem data, vale a ordem de cadastro: o último da lista é o mais novo)
     return catalog
-      .filter(function(c){ return includeOutOfStock || catalogTotalQty(c) > 0; })
-      .slice()
-      .sort(function(a,b){
-        var aPromo = !!(a.promo && a.promoOriginal && a.promoOriginal > a.price);
-        var bPromo = !!(b.promo && b.promoOriginal && b.promoOriginal > b.price);
-        if(aPromo !== bPromo) return aPromo ? -1 : 1;
-        return (a.name || '').localeCompare(b.name || '', 'pt-BR');
-      })
+      .map(function(c,i){ return {c:c,i:i}; })
+      .filter(function(o){ return includeOutOfStock || catalogTotalQty(o.c) > 0; })
+      .sort(function(x,y){ return (Number(y.c.createdAt)||0) - (Number(x.c.createdAt)||0) || y.i - x.i; })
+      .map(function(o){ return o.c; })
       .map(function(c){
         return {
           id: c.id,
@@ -14632,7 +14629,9 @@ let editingCatalogId = null;
         if(stock === 'promo' && !(c.promo && c.promoOriginal && c.promoOriginal > c.price)) return false;
         return true;
       })
-      .sort((a,b)=> b.createdAt - a.createdAt);
+      .map((c,i)=>({c,i}))
+      .sort((x,y)=> (Number(y.c.createdAt)||0) - (Number(x.c.createdAt)||0) || y.i - x.i)
+      .map(o=>o.c);
   }
 
   function updateCatSizeFilterOptions(){
@@ -15323,7 +15322,9 @@ let editingCatalogId = null;
       .slice()
       .filter(piece => !q || piece.name.toLowerCase().includes(q) || piece.color.toLowerCase().includes(q))
       .filter(piece => currentPriceTab === 'sold' ? catalogTotalQty(piece) <= 0 : catalogTotalQty(piece) > 0)
-      .sort((a,b)=> a.name.localeCompare(b.name, 'pt-BR'));
+      .map((piece,i)=>({piece,i}))
+      .sort((x,y)=> (Number(y.piece.createdAt)||0) - (Number(x.piece.createdAt)||0) || y.i - x.i)
+      .map(o=>o.piece);
 
     priceCardsGrid.innerHTML = '';
     if(!pieces.length){
