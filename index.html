@@ -2323,6 +2323,42 @@
   @keyframes plspin{to{transform:rotate(360deg);}}
   #plPreviewDialog.is-loading .pl-stage::before{content:"";position:absolute;inset:0;background:rgba(255,255,255,.45);border-radius:8px;z-index:3;pointer-events:none;}
   #plPreviewDialog.is-loading .pl-stage::after{content:"";position:absolute;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid rgba(135,103,60,.25);border-top-color:var(--bronze);border-radius:50%;animation:plspin .8s linear infinite;z-index:4;pointer-events:none;}
+
+  /* grade de peças do catálogo */
+  .cg-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .cg-bar input{flex:1;min-width:150px;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:14px}
+  .cg-bar input:focus{outline:2px solid var(--bronze-light);outline-offset:0}
+  .cg-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .cg-chip{font:inherit;font-size:13px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+  .cg-chip.active{background:var(--bronze);border-color:var(--bronze);color:#fff}
+  .cg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+  .cg-card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left;padding:0;font:inherit;color:var(--ink)}
+  .cg-card:hover{border-color:var(--bronze)}
+  .cg-photo{aspect-ratio:3/4;background:var(--paper) center/cover no-repeat;position:relative;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+  .cg-photo svg{width:34px;height:34px}
+  .cg-tag{position:absolute;top:8px;left:8px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;background:#211D18;color:#C7A567}
+  .cg-info{padding:10px 12px 12px}
+  .cg-name{font-family:'Playfair Display',serif;font-weight:600;font-size:14.5px;line-height:1.25;margin:0}
+  .cg-color{font-size:12.5px;color:var(--ink-soft);margin:2px 0 8px}
+  .cg-row{display:flex;justify-content:space-between;align-items:baseline;font-size:12.5px;color:var(--ink-soft);margin-top:2px}
+  .cg-row b{font-family:'Playfair Display',serif;font-size:15px;color:var(--ink)}
+  .cg-row.vista b{color:var(--ok)}
+  .cg-old{font-size:11.5px;text-decoration:line-through;color:var(--muted);margin-right:5px;font-weight:400}
+  .cg-sizes{display:flex;gap:4px;flex-wrap:wrap;margin-top:9px}
+  .cg-size{font-size:12px;font-weight:600;min-width:26px;text-align:center;padding:2px 8px;border-radius:6px;background:var(--paper-deep);color:var(--ink-soft)}
+  @media(max-width:640px){.cg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+  /* formulário de nova peça só ocupa espaço quando está aberto */
+  #page-catalogo .card:has(> .card-title > #catalogFormToggleBtn[aria-expanded="false"]){display:none}
+
+  /* detalhar peças: ações sempre visíveis, sem rolar para o lado */
+  #catalogTable{width:100%}
+  #catalogTable th.cat-actions,#catalogTable td.cat-actions{position:sticky;right:0;background:var(--card);box-shadow:-8px 0 8px -8px rgba(33,29,24,.18);z-index:1}
+  #catalogTable tbody tr:hover td.cat-actions{background:var(--table-hover)}
+  #catalogTable td.cat-actions .row-actions{display:flex;gap:6px;justify-content:flex-end}
+  @media(max-width:640px){
+    #catalogTable th:nth-child(3),#catalogTable td:nth-child(3),#catalogTable th:nth-child(4),#catalogTable td:nth-child(4),#catalogTable th:nth-child(7),#catalogTable td:nth-child(7){display:none}
+    #catalogTable td.wrap{min-width:130px}
+  }
 </style>
 <style>
   /* celular: cliente, peça, tamanho e valor ocupam a linha toda */
@@ -2803,19 +2839,21 @@
           </div>
         </div>
 
-        <!-- Lista (resumo) -->
-        <div class="card pending-card-compact" id="catalogListCard">
-          <div class="card-title pending-card-title" style="color:var(--ink);">
-            <div class="pending-title-wrap" style="color:var(--ink);"><div class="t-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.73Z"/><path d="M3.27 6.96 12 12l8.73-5.04M12 22.08V12"/></svg></div>Peças cadastradas</div>
-          </div>
-          <div class="pending-summary-row">
-            <div class="pending-summary-item">
-              <span class="pending-summary-label">Quantidade</span>
-              <span class="pending-summary-value" id="catalogListCount" style="color:var(--ink);">0</span>
-            </div>
-            <button type="button" class="btn btn-secondary" id="btnOpenCatalogList" style="margin-left:auto;">Detalhar peças</button>
+        <!-- Peças (grade) -->
+        <div class="card" id="catalogListCard">
+          <div class="cg-bar">
+            <input type="text" id="cgSearch" class="filter-search" placeholder="Buscar peça" aria-label="Buscar peça">
+            <button type="button" class="btn btn-secondary" id="btnOpenCatalogList">Detalhar peças</button>
             <button type="button" class="btn btn-secondary" id="btnBaixa">🎁 Baixa por brinde/sorteio</button>
+            <button type="button" class="btn btn-primary" id="cgNewPiece">+ Nova peça</button>
           </div>
+          <div class="cg-chips" id="cgChips">
+            <button type="button" class="cg-chip active" data-f="all">Todas</button>
+            <button type="button" class="cg-chip" data-f="promo">Em promoção</button>
+          </div>
+          <span id="catalogListCount" hidden>0</span>
+          <div class="cg-grid" id="cgGrid"></div>
+          <div class="empty-state" id="cgEmpty" style="display:none;"><div class="big">Nenhuma peça para mostrar</div></div>
         </div>
 
         <!-- Formulário -->
@@ -3148,17 +3186,7 @@
                 <table class="sales-table" id="catalogTable">
                   <thead>
                     <tr>
-                      <th>Foto</th>
-                      <th>Produto</th>
-                      <th>Cor</th>
-                      <th>Categoria</th>
-                      <th>Gênero</th>
-                      <th>Tamanhos / Qtd.</th>
-                      <th>Custo</th>
-                      <th>Venda à vista</th>
-                      <th>Venda cartão</th>
-                      <th>Total</th>
-                      <th>Ações</th>
+                      <th>Foto</th><th>Produto</th><th>Tamanhos / Qtd.</th><th>Custo</th><th>À vista</th><th>Cartão</th><th>Total</th><th class="cat-actions">Ações</th>
                     </tr>
                   </thead>
                   <tbody id="catalogTableBody"></tbody>
@@ -14683,16 +14711,13 @@ let editingCatalogId = null;
         : escapeHtml(piece.color);
       tr.innerHTML = `
         <td></td>
-        <td class="wrap">${escapeHtml(piece.name)}</td>
-        <td>${colorCell}</td>
-        <td>${escapeHtml(piece.category || '—')}</td>
-        <td>${escapeHtml(piece.gender || '—')}</td>
+        <td class="wrap"><div style="font-weight:600;">${escapeHtml(piece.name)}</div><div style="font-size:12.5px;color:var(--ink-soft);">${colorCell}</div><div style="font-size:11.5px;color:var(--muted);">${escapeHtml([piece.category, piece.gender].filter(Boolean).join(' · '))}</div></td>
         <td class="wrap">${escapeHtml(sizesLabel)}</td>
         <td class="cell-value">${formatCurrency(piece.cost)}</td>
         <td class="cell-value">${formatCurrency(piece.price)}</td>
         <td class="cell-value">${formatCurrency(cardPrice)}</td>
         <td class="cell-value">${qtyCell}</td>
-        <td></td>
+        <td class="cat-actions"></td>
       `;
       const photoCell = tr.children[0];
       const photoBtn = document.createElement('div');
@@ -14708,7 +14733,7 @@ let editingCatalogId = null;
       }
       photoCell.appendChild(photoBtn);
 
-      const actionsCell = tr.children[10];
+      const actionsCell = tr.children[7];
       const actionsWrap = document.createElement('div');
       actionsWrap.className = 'row-actions';
       const editBtn = document.createElement('div');
@@ -14730,6 +14755,8 @@ let editingCatalogId = null;
       actionsWrap.appendChild(dupBtn);
       actionsWrap.appendChild(delBtn);
       actionsCell.appendChild(actionsWrap);
+      tr.style.cursor = 'pointer';
+      tr.addEventListener('click', e=>{ if(e.target.closest('.icon-btn, .row-actions')) return; startEditCatalog(piece.id); });
 
       catTbody.appendChild(tr);
     });
@@ -15146,7 +15173,49 @@ let editingCatalogId = null;
   }
   document.getElementById('btnBaixa').addEventListener('click', abrirBaixa);
 
+  let cgFilter = 'all';
+  function renderCatalogGrid(){
+    const grid = document.getElementById('cgGrid'); if(!grid) return;
+    const q = document.getElementById('cgSearch').value.trim().toLowerCase();
+    const list = catalog.filter(p => catalogTotalQty(p) > 0)
+      .filter(p => cgFilter !== 'promo' || (p.promo && Number(p.promoOriginal) > Number(p.price)))
+      .filter(p => !q || [p.name, p.color, p.category, p.subcategory].join(' ').toLowerCase().includes(q))
+      .sort((a,b)=> (b.createdAt||0) - (a.createdAt||0));
+    grid.innerHTML = '';
+    document.getElementById('cgEmpty').style.display = list.length ? 'none' : 'block';
+    list.forEach(p=>{
+      const promo = !!(p.promo && Number(p.promoOriginal) > Number(p.price));
+      const off = promo ? Math.round(100 - Number(p.price) / Number(p.promoOriginal) * 100) : 0;
+      const cardPrice = p.priceCard != null && p.priceCard !== '' ? p.priceCard : p.price;
+      const sizes = (p.sizes || []).filter(z => Number(z.qty) > 0).map(z => '<span class="cg-size">' + escapeHtml(String(z.size)) + '</span>').join('');
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'cg-card'; b.dataset.id = p.id;
+      b.innerHTML = '<div class="cg-photo">' + (p.photo ? '' : photoIconSvg) + (promo && off > 0 ? '<span class="cg-tag">' + off + '% OFF</span>' : '') + '</div>'
+        + '<div class="cg-info"><p class="cg-name">' + escapeHtml(p.name) + '</p><p class="cg-color">' + escapeHtml(p.color || '') + '</p>'
+        + '<div class="cg-row vista"><span>À vista</span><span>' + (promo ? '<span class="cg-old">' + formatCurrency(p.promoOriginal) + '</span>' : '') + '<b>' + formatCurrency(p.price) + '</b></span></div>'
+        + '<div class="cg-row"><span>Cartão</span><b>' + formatCurrency(cardPrice) + '</b></div>'
+        + '<div class="cg-sizes">' + sizes + '</div></div>';
+      if(p.photo) b.querySelector('.cg-photo').style.backgroundImage = 'url("' + String(p.photo).replace(/"/g, '%22') + '")';
+      grid.appendChild(b);
+    });
+  }
+  document.getElementById('cgGrid').addEventListener('click', e=>{
+    const c = e.target.closest('.cg-card'); if(c) startEditCatalog(c.dataset.id);
+  });
+  document.getElementById('cgSearch').addEventListener('input', renderCatalogGrid);
+  document.getElementById('cgChips').addEventListener('click', e=>{
+    const b = e.target.closest('.cg-chip'); if(!b) return;
+    cgFilter = b.dataset.f;
+    document.querySelectorAll('#cgChips .cg-chip').forEach(x=> x.classList.toggle('active', x === b));
+    renderCatalogGrid();
+  });
+  document.getElementById('cgNewPiece').addEventListener('click', ()=>{
+    openCatalogForm(true);
+    const f = document.getElementById('catalogForm'); if(f && f.scrollIntoView) f.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+
   function renderCatalogAll(){
+    renderCatalogGrid();
     renderCatalogTable();
     renderCatalogTotals();
     updateCatalogListCount();
@@ -15249,8 +15318,8 @@ let editingCatalogId = null;
       const sizes = piece.sizes || [];
 
       const sizesHtml = sizes.length
-        ? sizes.map(s => `<span class="size-pill${s.qty > 0 ? '' : ' out'}">${escapeHtml(String(s.size))}${s.qty > 0 ? ` · ${s.qty}` : ' · esgotado'}</span>`).join('')
-        : '<span class="size-pill out">Sem tamanhos cadastrados</span>';
+        ? sizes.filter(s => s.qty > 0).map(s => `<span class="size-pill">${escapeHtml(String(s.size))}</span>`).join('')
+        : '';
 
       const card = document.createElement('div');
       card.className = 'price-card';
@@ -15267,7 +15336,6 @@ let editingCatalogId = null;
             <div class="price-card-price-row"><span>À vista</span><span class="val">${formatCurrency(piece.price)}</span></div>
             <div class="price-card-price-row"><span>Cartão</span><span class="val">${formatCurrency(cardPrice)}</span></div>
           </div>
-          <div class="price-card-total">${totalQty > 0 ? `${totalQty} un. em estoque` : 'Vendida — sem estoque'}</div>
           <div class="price-card-sizes">${sizesHtml}</div>
         </div>
       `;
