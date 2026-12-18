@@ -2358,6 +2358,10 @@
     #catalogTable th:nth-child(3),#catalogTable td:nth-child(3),#catalogTable th:nth-child(4),#catalogTable td:nth-child(4),#catalogTable th:nth-child(7),#catalogTable td:nth-child(7){display:none}
     #catalogTable td.wrap{min-width:130px}
   }
+
+  .cg-del{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--danger);display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .cg-del svg{width:15px;height:15px}
+  .cg-del:hover{background:var(--danger);color:#fff;border-color:var(--danger)}
 </style>
 <style>
   /* celular: cliente, peça, tamanho e valor ocupam a linha toda */
@@ -2980,6 +2984,7 @@
             <div class="form-actions">
               <button class="btn btn-primary" id="btnSaveCatalog">Adicionar peça</button>
               <button class="btn btn-secondary" id="btnClearCatalogForm">Limpar campos</button>
+              <button type="button" class="btn btn-secondary" id="btnDeleteCatPiece" style="display:none;color:var(--danger);border-color:var(--danger);margin-left:auto;">Excluir peça</button>
             </div>
           </div>
         </div>
@@ -14313,12 +14318,14 @@ let editingCatalogId = null;
     catFormTitle.textContent = 'Nova peça';
     btnSaveCatalog.textContent = 'Adicionar peça';
     btnCancelEditCat.style.display = 'none';
+    document.getElementById('btnDeleteCatPiece').style.display = 'none';
   }
+  document.getElementById('btnDeleteCatPiece').addEventListener('click', ()=>{ if(editingCatalogId) deleteCatalogItem(editingCatalogId); });
 
   btnClearCatalogForm.addEventListener('click', resetCatalogForm);
   btnCancelEditCat.addEventListener('click', resetCatalogForm);
 
-  btnSaveCatalog.addEventListener('click', async ()=>{
+  async function saveCatalogPieceImpl(){
     const name = gName.value.trim();
     const color = gColor.value.trim();
     const category = gCategory.value;
@@ -14407,6 +14414,13 @@ let editingCatalogId = null;
       groupId = uid();
     }
 
+    if(!editingCatalogId){
+      const repetida = catalog.some(c => (c.createdAt || 0) > Date.now() - 120000
+        && String(c.name || '').toLowerCase() === name.toLowerCase()
+        && String(c.color || '').toLowerCase() === color.toLowerCase());
+      if(repetida && !confirm('Você acabou de cadastrar "' + name + '" nessa mesma cor. Cadastrar de novo?')) return;
+    }
+
     // ---- envia as fotos novas pra hospedagem de imagens antes de salvar (evita catálogo pesado) ----
     const originalBtnLabel = btnSaveCatalog.textContent;
     btnSaveCatalog.disabled = true;
@@ -14473,10 +14487,22 @@ let editingCatalogId = null;
       catalog = catalog.filter(c => !removedIds.includes(c.id));
     }
 
-    showToast(editingCatalogId ? 'Peça atualizada.' : 'Peça adicionada ao catálogo.');
-    saveCatalog(catalog);
-    resetCatalogForm();
-    renderCatalogAll();
+    showToast(editingCatalogId ? 'Peça atualizada.' : 'Peça adicionada. Pode cadastrar a próxima.');
+    try{ saveCatalog(catalog); }catch(e){ console.error(e); showToast('A peça foi adicionada, mas deu erro ao sincronizar: ' + (e && e.message || e)); }
+    try{ resetCatalogForm(); }
+    catch(e){
+      console.error(e);
+      [gName,gColor,gCost,gPrice,gPriceCard,gPromoOriginal].forEach(el=>{ try{ el.value=''; }catch(_){} });
+      editingCatalogId = null;
+    }
+    try{ renderCatalogAll(); }catch(e){ console.error(e); }
+    try{ gName.focus(); }catch(e){}
+  }
+  btnSaveCatalog.addEventListener('click', async ()=>{
+    if(window.__catSaving) return;
+    window.__catSaving = true;
+    try{ await saveCatalogPieceImpl(); }
+    finally{ window.__catSaving = false; }
   });
 
   function startEditCatalog(id, opts){
@@ -14532,6 +14558,7 @@ let editingCatalogId = null;
       btnSaveCatalog.textContent = 'Salvar alterações';
     }
     btnCancelEditCat.style.display = 'inline';
+    document.getElementById('btnDeleteCatPiece').style.display = isDuplicate ? 'none' : '';
     document.getElementById('catalogForm').scrollIntoView({ behavior:'smooth', block:'start' });
   }
 
@@ -15193,12 +15220,16 @@ let editingCatalogId = null;
         + '<div class="cg-row vista"><span>À vista</span><span>' + (promo ? '<span class="cg-old">' + formatCurrency(p.promoOriginal) + '</span>' : '') + '<b>' + formatCurrency(p.price) + '</b></span></div>'
         + '<div class="cg-row"><span>Cartão</span><b>' + formatCurrency(cardPrice) + '</b></div>'
         + '<div class="cg-sizes">' + sizes + '</div></div>';
+      const del = document.createElement('span'); del.className = 'cg-del'; del.setAttribute('role','button'); del.setAttribute('aria-label','Excluir peça'); del.title = 'Excluir'; del.innerHTML = trashIconSvg;
+      b.querySelector('.cg-photo').appendChild(del);
       if(p.photo) b.querySelector('.cg-photo').style.backgroundImage = 'url("' + String(p.photo).replace(/"/g, '%22') + '")';
       grid.appendChild(b);
     });
   }
   document.getElementById('cgGrid').addEventListener('click', e=>{
-    const c = e.target.closest('.cg-card'); if(c) startEditCatalog(c.dataset.id);
+    const c = e.target.closest('.cg-card'); if(!c) return;
+    if(e.target.closest('.cg-del')){ e.stopPropagation(); deleteCatalogItem(c.dataset.id); return; }
+    startEditCatalog(c.dataset.id);
   });
   document.getElementById('cgSearch').addEventListener('input', renderCatalogGrid);
   document.getElementById('cgChips').addEventListener('click', e=>{
