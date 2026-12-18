@@ -4130,6 +4130,11 @@
         F('cartao2','Cartão · preço (por)','','sans',34,1,{group:'Peça 2',ph:'Usa o preço do catálogo'})],
         inlineToggle:'promo',
         toggles:[{k:'promo',l:'Promoção: mostrar preço "de / por"',d:false},{k:'cat',l:'Espaço do link do catálogo',d:true},{k:'wpp',l:'Compre pelo WhatsApp',d:true},{k:'wppNum',l:'WhatsApp em texto (desmarque para usar link)',d:true}]},
+      {id:'looks', name:'Inspire-se · Monte seu look', engine:'looks', max:3, fields:[
+        F('script','Frase de destaque','Inspire-se','script',150,1),
+        F('sub','Frase de apoio','Monte seu look com as peças da Trama','sans',36,2),
+        F('acc','Rótulo dos acessórios','ACESSÓRIOS','caps',24,1)],
+        toggles:[{k:'acc',l:'Espaço para acessórios',d:true},{k:'plus',l:'Sinal de + entre as peças',d:true}]},
       {id:'batalha', name:'Batalha de looks', engine:'battle', max:2, fields:[
         F('question','Pergunta da enquete','Qual look você usaria?','serif',76,3),
         F('lookA','Nome da primeira peça','{lookA}','sans',39,2),
@@ -4323,6 +4328,7 @@
       'dicas-natal':'🎄 Dicas de estilo para o Natal!\n\n1. Saia do básico e experimente novas combinações.\n2. Traga um toque de cor para sua produção: vermelho, verde e tons neutros são apostas certeiras.\n3. Aposte em acessórios para finalizar com personalidade.\n\nNeste Natal, seu estilo também merece ser celebrado! ✨\n\n#dicasdeestilo #natal #lookdenatal '+TAGS,
       'dicas-ano':'🥂 Dicas de estilo para o Ano Novo!\n\n1. Ouse nos brilhos e nas texturas! Aposte em tons claros, amanteigados ou cores vibrantes.\n2. Combine peças clássicas com tendências atuais.\n3. Escolha um look que seja a sua cara!\n\nEntre no novo ano sendo sua melhor versão! ❤️\n\n#dicasdeestilo #anonovo #lookdereveillon '+TAGS,
       natal:'🎄 Looks de Natal selecionados para a ceia em família.\n\n#natal #lookdenatal '+TAGS,
+      looks:'✨ Inspire-se! Monte seu look com as peças da Trama e finalize com acessórios.\n\nVeja o catálogo pelo link da bio.\n\n#inspiracaodelook #lookdodia '+TAGS,
       presentes:'🎁 Escolhas especiais para surpreender sem gastar muito!\n\n#presentes #natal '+TAGS,
       promo_fimano:'🎁 Ofertas de fim de ano na Trama Store! Presentes e looks para fechar o ano com estilo.\n\nAproveite enquanto durar o estoque.\n\n#promocao #fimdeano '+TAGS,
       ano_feliz:'🥂 Feliz Ano Novo! Que a virada traga novos começos, conquistas e muito estilo.\n\n#feliznovo #anonovo '+TAGS,
@@ -5707,6 +5713,56 @@
       }
     };
 
+    /* inspire-se: até 3 peças grandes (roupas e calçados) + acessórios livres (fotos 4 a 6) */
+    ENGINES.looks = function(P){
+      const {c,W,H,th}=P,pad=46,n=P.n,showAcc=P.opt('acc'),plus=P.opt('plus');
+      const hdr=flow(P,[{t:'logo',w:170},{t:'text',f:P.field('script'),c:'accent',gb:2},{t:'text',f:P.field('sub'),c:'soft',gb:8}],W-pad*2,1);
+      const top=P.story?P.safeTop+6:30;
+      hdr.draw(W/2,top);
+      const y0=top+hdr.h+18,y1=H-P.safeBottom-10;
+      const accH=showAcc?(P.story?W*.27:W*.2):0;
+      const R={x:pad,y:y0,w:W-pad*2,h:Math.max(260,y1-y0-accH)};
+      const g=plus?W*.05:W*.028,rad=W*.022;
+      let boxes=[],pl=[];
+      if(n===1){
+        const w=Math.min(R.w,R.h*.8),h=Math.min(R.h,w*1.5),w2=Math.min(R.w,h/1.5);
+        boxes=[{x:R.x+(R.w-w2)/2,y:R.y+(R.h-h)/2,w:w2,h}];
+      }else if(n===2){
+        const w=(R.w-g)/2,h=Math.min(R.h,w*1.5),y=R.y+(R.h-h)/2;
+        boxes=[{x:R.x,y,w,h},{x:R.x+w+g,y,w,h}];
+        pl=[[R.x+w+g/2,y+h/2]];
+      }else{
+        const w1=(R.w-g)*.54,w2=R.w-g-w1,hh=Math.min(R.h,w1*1.6),y=R.y+(R.h-hh)/2,h2=(hh-g)/2;
+        boxes=[{x:R.x,y,w:w1,h:hh},{x:R.x+w1+g,y,w:w2,h:h2},{x:R.x+w1+g,y:y+h2+g,w:w2,h:h2}];
+        pl=[[R.x+w1+g/2,y+hh/2],[R.x+w1+g+w2/2,y+h2+g/2]];
+      }
+      boxes.forEach((b,i)=>{
+        c.save();
+        c.shadowColor='rgba(70,45,20,.28)';c.shadowBlur=W*.045;c.shadowOffsetY=W*.014;
+        rr(c,b.x,b.y,b.w,b.h,rad);c.fillStyle='#fff';c.fill();
+        c.restore();
+        slot(P,i,b,{r:rad,lockShape:true});
+      });
+      if(plus&&n>1){
+        const s=W*.016;
+        pl.forEach(([px,py])=>{
+          c.save();c.strokeStyle=th.accent;c.lineWidth=5;c.lineCap='round';
+          c.beginPath();c.moveTo(px-s,py);c.lineTo(px+s,py);c.moveTo(px,py-s);c.lineTo(px,py+s);c.stroke();c.restore();
+        });
+      }
+      if(!showAcc)return;
+      const field=P.field('acc'),label=P.text('acc'),ly=y1-accH+W*.005,lh=W*.05;
+      if(label){
+        c.save();c.strokeStyle=th.accent;c.globalAlpha=.55;c.lineWidth=2;
+        const half=W*.12;
+        c.beginPath();c.moveTo(pad,ly+lh/2);c.lineTo(W/2-half-20,ly+lh/2);c.moveTo(W/2+half+20,ly+lh/2);c.lineTo(W-pad,ly+lh/2);c.stroke();c.restore();
+        drawTextBlock(P,field,layoutText(P,field,label,half*2,1),W/2,ly,th.accent,{maxW:half*2+40});
+      }
+      /* acessórios livres: ao adicionar a foto (de preferência sem fundo), arraste e redimensione como quiser */
+      const d=Math.min(W*.2,accH-lh-W*.03),ag=W*.04,aw=d*3+ag*2,ax=(W-aw)/2,ay=ly+lh+W*.02;
+      for(let i=0;i<3;i++)slot(P,3+i,{x:ax+i*(d+ag),y:ay,w:d,h:d},{free:true,r:d/2});
+    };
+
     ENGINES.mural = function(P){
       const {c,W,H,th}=P,pad=44;
       const header=flow(P,[{t:'logo',w:P.story?190:150}],W-120,1);
@@ -6799,7 +6855,7 @@
       const arrangement=photoArrangement(P.d);
       if(arrangement!=='side'){
         ENGINES.bands(P,arrangement);
-      }else if(extras.length&&P.tpl.id!=='semana'){
+      }else if(extras.length&&P.tpl.id!=='semana'&&P.tpl.engine!=='looks'){
         const stripH=Math.min(H*.24,W*.45);
         P.H=H-stripH;
         ENGINES[P.tpl.engine](P);
@@ -6932,7 +6988,7 @@
     function selectPost(id){state.sel.id=id;activeKey=null;persist();renderAll();}
     function createPost(date,tplId,extra){
       const used=new Set(postsOn(date).map(p=>p.tpl));
-      const order=['essencia','mural','detalhes','destaque','novidades','estilo','elegancia','redes','promo','presentes','colecao','polaroid','look','boasemana','dicas','frase','contato'];
+      const order=['essencia','mural','detalhes','destaque','novidades','estilo','elegancia','redes','promo','presentes','colecao','polaroid','looks','look','boasemana','dicas','frase','contato'];
       const occ=occasionFor(date);
       const tpl=tplId||(occ&&occ.auto.find(t=>!used.has(t)))||order.find(t=>!used.has(t))||'essencia';
       const p=blankPost(Object.assign({date,tpl,base:(occ&&state.prefs.occBase!==false&&BASES[occ.base])?occ.base:state.prefs.base,format:'story'},extra||{}));
