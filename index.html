@@ -3577,6 +3577,8 @@
             </div>
             <label class="pl-group" id="plLogoSizeWrap" hidden><span class="pl-lbl">Tamanho da logo (12 é o padrão)</span>
               <input type="number" id="plLogoSize" min="6" max="20" step="1" value="12" inputmode="numeric"></label>
+            <label class="pl-group" id="plIconSizeWrap" hidden><span class="pl-lbl">Tamanho do desenho do meio (12 é o padrão)</span>
+              <input type="number" id="plIconSize" min="4" max="24" step="1" value="12" inputmode="numeric"></label>
             <label class="pl-group"><span class="pl-lbl">Tamanho dos textos </span>
               <input type="number" id="plScale" min="4" max="36" step="1" value="12" inputmode="numeric" aria-label="Tamanho dos textos (12 é o padrão do modelo)"></label>
             </div></details>
@@ -4578,10 +4580,16 @@
     const imgCache = new Map();
     function loadImage(src,noCache){
       if(!noCache && imgCache.has(src)) return imgCache.get(src);
-      const im=new Image();
-      if(!/^(data|blob):/.test(src)) im.crossOrigin='anonymous';
-      im.src=src;
-      const pr=im.decode().then(()=>im);
+      const local=/^(data|blob):/.test(src);
+      /* celulares (Safari/iOS) às vezes rejeitam decode(): tenta de novo por onload e, por último, sem CORS só para exibir */
+      const attempt=(cors,useDecode)=>new Promise((res,rej)=>{
+        const im=new Image();
+        if(cors)im.crossOrigin='anonymous';
+        im.onload=()=>res(im);im.onerror=()=>rej(new Error('imagem'));
+        im.src=src;
+        if(useDecode)im.decode().then(()=>res(im),()=>{});
+      });
+      const pr=attempt(!local,true).catch(()=>attempt(!local,false)).catch(()=>local?Promise.reject(new Error('imagem')):attempt(false,false));
       if(!noCache){imgCache.set(src,pr);pr.catch(()=>imgCache.delete(src));}
       return pr;
     }
@@ -5479,17 +5487,20 @@
       const arrowsOn=P.opt('arrows')&&linkOn&&(!P.story||!P.d.linkPosition||P.d.linkPosition==='bottom');
       const arrowH=arrowsOn?W*.15:0;
       const y0=(P.story?P.safeTop:0)+W*.07,y1=H-P.safeBottom-arrowH-W*.015;
-      const T=flow(P,[{t:'logo',w:230}],w,1);
+      const logoK=clamp(Number(P.d.opts.logoSize)||12,6,20)/12,iconK=clamp(Number(P.d.opts.iconSize)||12,4,24)/12;
+      const T=flow(P,[{t:'logo',w:230*logoK}],w,1);
       const M=flow(P,[
         {t:'text',f:P.field('kicker'),c:'accent'},
         {t:'text',f:P.field('title'),c:'ink',gb:14},
         {t:'text',f:P.field('sub'),c:'soft',gb:22},
         {t:'text',f:P.field('cta'),c:'accent',gb:18}],w,1);
-      const d=Math.min(W*.2,(y1-y0)*.17),gap=W*.04;
+      const iconOn=!P.off('@icon'),d=iconOn?Math.min(W*.2*iconK,(y1-y0)*.17*iconK,(y1-y0)*.4):0,gap=iconOn?W*.04:W*.03;
       const total=T.h+gap+d+gap+M.h,top=y0+Math.max(0,(y1-y0-total)/2);
       T.draw(W/2,top);
       /* ícone: balão de conversa com coração e aviso de novidade */
       const cx=W/2,cy=top+T.h+gap+d/2,r=d/2;
+      P.seen.add('@icon');
+      if(iconOn)drawMovableElement(P,'@icon',cx-r,cy-r,d,d,()=>{
       c.save();
       c.shadowColor='rgba(70,45,20,.25)';c.shadowBlur=W*.03;c.shadowOffsetY=W*.01;
       c.beginPath();c.arc(cx,cy,r,0,Math.PI*2);c.fillStyle=th.accent;c.fill();
@@ -5503,6 +5514,7 @@
       c.beginPath();c.arc(nx,ny,nr,0,Math.PI*2);c.fillStyle='#fff';c.fill();
       c.beginPath();c.arc(nx,ny,nr*.62,0,Math.PI*2);c.fillStyle=th.accent;c.fill();
       c.restore();
+      });
       M.draw(W/2,top+T.h+gap+d+gap);
       /* setas apontando para o espaço do link */
       if(arrowsOn){
@@ -5834,10 +5846,6 @@
         pl=[[R.x+w1+g/2,y+hh/2],[R.x+w1+g+w2/2,y+h2+g/2]];
       }
       boxes.forEach((b,i)=>{
-        c.save();
-        c.shadowColor='rgba(70,45,20,.28)';c.shadowBlur=W*.045;c.shadowOffsetY=W*.014;
-        rr(c,b.x,b.y,b.w,b.h,rad);c.fillStyle='#fff';c.fill();
-        c.restore();
         slot(P,i,b,{r:rad,lockShape:true});
       });
       if(plus&&n>1){
@@ -7097,6 +7105,7 @@
       const occ=occasionFor(date);
       const tpl=tplId||(occ&&occ.auto.find(t=>!used.has(t)))||order.find(t=>!used.has(t))||'essencia';
       const p=blankPost(Object.assign({date,tpl,base:(occ&&state.prefs.occBase!==false&&BASES[occ.base])?occ.base:state.prefs.base,format:'story'},extra||{}));
+      if(p.tpl==='grupo'&&p.link==='none')p.link='whatsapp';
       state.posts.push(p);state.sel.day=date;state.sel.id=p.id;persist(true);
       if(!extra) renderAll();
       return p;
@@ -7109,7 +7118,7 @@
       try{const r=JSON.parse(localStorage.getItem('tramaRecentModels')||'[]').filter(x=>x!==tpl);r.unshift(tpl);localStorage.setItem('tramaRecentModels',JSON.stringify(r.slice(0,6)));}catch(_){}
       modelDialog.close();
       if(cur()!==p||p.tpl===tpl)return;
-      const next={...p,tpl,texts:{},textStyles:{},offsets:{},elementLayers:{},opts:{},hide:{},removed:[],side:null,thumb:null};
+      const next={...p,tpl,link:tpl==='grupo'&&p.link==='none'?'whatsapp':p.link,texts:{},textStyles:{},offsets:{},elementLayers:{},opts:{},hide:{},removed:[],side:null,thumb:null};
       const slots=TPL[tpl].max;
       const own=p.photos.filter(photo=>photo.k!=='f');
       next.photos=(TPL[tpl].fixedPhoto?[{k:'f',id:TPL[tpl].fixedPhoto,fx:.5,fy:1,fit:'cover'},...own]:own).map((photo,i)=>{
@@ -7554,7 +7563,8 @@
       ui.plLogo.checked=p.logo!==false;
       ui.plOccBase.checked=state.prefs.occBase!==false;
       ui.plScale.value=Math.round((p.scale||1)*12);
-      $('plLogoSizeWrap').hidden=p.tpl!=='semana';$('plLogoSize').value=p.opts.logoSize||12;
+      $('plLogoSizeWrap').hidden=!['semana','grupo'].includes(p.tpl);$('plLogoSize').value=p.opts.logoSize||12;
+      $('plIconSizeWrap').hidden=p.tpl!=='grupo';$('plIconSize').value=p.opts.iconSize||12;
       (ui.plLink.closest('.pl-group,.pl-field,label')||ui.plLink).hidden=p.tpl==='semana';
       if(p.tpl==='semana')ui.plLinkBox.hidden=true;
       ui.plLink.value=p.link;ui.plCopyLink.disabled=p.link==='none';
@@ -8379,7 +8389,7 @@
     }
 
     /* ----- excluir elementos da arte (o restante se reorganiza) ----- */
-    const ELEMENT_NAMES={'@logo':'Logo','@heart':'Coração','@swash':'Traço decorativo','@tag':'Etiqueta com a logo','@link':'Espaço do link','@battleLink':'Espaço do link','@cat':'Espaço do link do catálogo','@wpp':'Compre pelo WhatsApp','@info':'Nomes, preços e tamanhos','@question':'Frase de encerramento','@footer':'Rodapé','@aiTitle':'Frase da arte'};
+    const ELEMENT_NAMES={'@icon':'Desenho do meio','@logo':'Logo','@heart':'Coração','@swash':'Traço decorativo','@tag':'Etiqueta com a logo','@link':'Espaço do link','@battleLink':'Espaço do link','@cat':'Espaço do link do catálogo','@wpp':'Compre pelo WhatsApp','@info':'Nomes, preços e tamanhos','@question':'Frase de encerramento','@footer':'Rodapé','@aiTitle':'Frase da arte'};
     const elementName=(p,key)=>TPL[p.tpl].fields.find(f=>f.k===key)?.l||ELEMENT_NAMES[key]||key;
     function removableElements(p){
       const t=TPL[p.tpl],e=t.engine,out=[],add=(key,detail='')=>out.push({key,detail}),hide=p.hide||{};
@@ -8396,7 +8406,7 @@
         const v=String(p.texts[f.k]??String(f.d).replace(/\{(\w+)\}/g,(m,k)=>tok[k]||'')).trim();
         if(v)add(f.k,v);
       }
-      for(const key of ['@logo','@heart','@swash'])if(!hide[key]&&lastP?.seen.has(key))add(key);
+      for(const key of ['@logo','@heart','@swash','@icon'])if(!hide[key]&&lastP?.seen.has(key))add(key);
       const opt=k=>p.opts[k]??t.toggles?.find(x=>x.k===k)?.d;
       if(!hide['@tag']&&(e==='tag'||p.tpl==='novidades')&&opt('tag'))add('@tag');
       if(e==='semana'){
@@ -8565,7 +8575,7 @@
         ...photos.map(i=>button('Foto '+(i+1),selectedPhoto===i,()=>{
           closeMaskEditor();closeInlineText();activeKey=null;selectedPhoto=zoomIndex=i;updatePhotoControls(post);paintNow();
         })),
-        ...keys.map(key=>button(TPL[post.tpl].fields.find(field=>field.k===key)?.l||({'@logo':'Logo','@heart':'Coração','@swash':'Traço','@battleLink0':'Espaço para link 1','@battleLink1':'Espaço para link 2'}[key]||key),activeKey===key,()=>{
+        ...keys.map(key=>button(TPL[post.tpl].fields.find(field=>field.k===key)?.l||({'@icon':'Desenho do meio','@logo':'Logo','@heart':'Coração','@swash':'Traço','@battleLink0':'Espaço para link 1','@battleLink1':'Espaço para link 2'}[key]||key),activeKey===key,()=>{
           closeMaskEditor();selectedPhoto=null;ui.plPhotoAdjust.hidden=true;
           if(fieldInputs[key])openInlineText(key);else{closeInlineText();activeKey=key;paintNow();}
         }))
@@ -9000,6 +9010,11 @@
     $('plLogoSize').addEventListener('change',()=>{
       const p=cur();if(!p)return;
       p.opts.logoSize=$('plLogoSize').value=clamp(Math.round(Number($('plLogoSize').value)||12),6,20);
+      saveComposition();
+    });
+    $('plIconSize').addEventListener('change',()=>{
+      const p=cur();if(!p)return;
+      p.opts.iconSize=$('plIconSize').value=clamp(Math.round(Number($('plIconSize').value)||12),4,24);
       saveComposition();
     });
     ui.plScale.addEventListener('change',()=>{
