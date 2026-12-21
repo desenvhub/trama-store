@@ -4589,7 +4589,13 @@
         im.src=src;
         if(useDecode)im.decode().then(()=>res(im),()=>{});
       });
-      const pr=attempt(!local,true).catch(()=>attempt(!local,false)).catch(()=>local?Promise.reject(new Error('imagem')):attempt(false,false));
+      const viaProxy=()=>new Promise((res,rej)=>{
+        /* servidor da foto sem CORS: busca por um espelho com CORS liberado, assim a foto aparece e também sai no download */
+        const im=new Image();im.crossOrigin='anonymous';
+        im.onload=()=>res(im);im.onerror=()=>rej(new Error('imagem'));
+        im.src='https://images.weserv.nl/?url='+encodeURIComponent(src.replace(/^https?:\/\//,''))+'&output=jpg&q=92&w=1600&we';
+      });
+      const pr=attempt(!local,true).catch(()=>attempt(!local,false)).catch(()=>local?Promise.reject(new Error('imagem')):viaProxy()).catch(()=>local?Promise.reject(new Error('imagem')):attempt(false,false));
       if(!noCache){imgCache.set(src,pr);pr.catch(()=>imgCache.delete(src));}
       return pr;
     }
@@ -8763,7 +8769,7 @@
         const missing=selectedStyles(p).filter(style=>!complete.has(style.id));
         return !missing.length||confirm('Estilos sem foto: '+missing.map(style=>style.name).join(', ')+'. Continuar mesmo assim?');
       }
-      if(photoMinimumMessage(p,scene.photos))return false;
+      {const minMsg=photoMinimumMessage(p,scene.photos);if(minMsg){ui.plStatus.textContent=minMsg;showToast(minMsg);return false;}}
       const missing=missingPhotoSlots(p,scene.photos);
       return !missing.length||confirm('A arte está sem '+photoLabel(missing)+'. Continuar mesmo assim?');
     }
