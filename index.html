@@ -10937,7 +10937,28 @@
     document.getElementById('btnNewSale').focus();
   });
 
-  btnSaveSale.addEventListener('click', ()=>{ try{ salvarVendaClick(); }catch(err){ console.error('Erro ao salvar a venda:', err); showToast('Não foi possível salvar a venda: ' + (err && err.message ? err.message : 'erro inesperado')); } });
+  let salvandoVenda = false;
+  btnSaveSale.addEventListener('click', ()=>{
+    if(salvandoVenda) return; /* evita registrar duas vezes (e abater o estoque duas vezes) com cliques repetidos */
+    salvandoVenda = true;
+    /* Salvaguarda: guarda o estoque e as vendas como estavam. Se qualquer coisa falhar no meio,
+       tudo volta ao que era — nunca fica estoque abatido sem a venda registrada. */
+    const estoqueAntes = catalog.map(piece => ({ piece, sizes: JSON.parse(JSON.stringify(piece.sizes || [])) }));
+    const vendasAntes = sales.slice();
+    try{ salvarVendaClick(); }
+    catch(err){
+      console.error('Erro ao salvar a venda:', err);
+      try{
+        estoqueAntes.forEach(e => { e.piece.sizes = e.sizes; });
+        sales = vendasAntes;
+        saveSalesLocalOnly(sales);
+        try{ saveCatalog(catalog); }catch(e2){ console.error(e2); }
+        renderAll();
+      }catch(e3){ console.error('Falha ao desfazer:', e3); }
+      showToast('A venda NÃO foi registrada e o estoque foi mantido como estava. Tente de novo. (' + (err && err.message ? err.message : 'erro inesperado') + ')');
+    }
+    finally{ salvandoVenda = false; }
+  });
   function salvarVendaClick(){
     const customer = fCustomer.value.trim();
     let itemBase = fItem.value.trim().replace(/( \+\d+ peças?)+$/, '');
@@ -11036,15 +11057,7 @@
       }
       showToast('Venda atualizada.');
     } else {
-      if(selectedCatalogId && selectedCatalogSize){
-        adjustCatalogStock(selectedCatalogId, selectedCatalogSize, -1);
-      }
-      extraItemsData.forEach(ei => {
-        if(ei.catalogId && ei.catalogSize) adjustCatalogStock(ei.catalogId, ei.catalogSize, -1);
-      });
-      if(selectedCatalogId || extraItemsData.length){
-        try{ saveCatalog(catalog); renderCatalogAll(); }catch(err){ console.error('Erro ao salvar o estoque:', err); }
-      }
+      /* primeiro registra a venda; só depois abate o estoque (assim, se algo falhar, o estoque não some sem venda) */
       sales.push({
         id: uid(),
         customer, item: displayItem, value: totalValue, payment, paymentOther, paid, date, dueDate,
@@ -11057,6 +11070,15 @@
         kitName: soldKit ? soldKit.name : null,
         createdAt: Date.now()
       });
+      if(selectedCatalogId && selectedCatalogSize){
+        adjustCatalogStock(selectedCatalogId, selectedCatalogSize, -1);
+      }
+      extraItemsData.forEach(ei => {
+        if(ei.catalogId && ei.catalogSize) adjustCatalogStock(ei.catalogId, ei.catalogSize, -1);
+      });
+      if(selectedCatalogId || extraItemsData.length){
+        try{ saveCatalog(catalog); renderCatalogAll(); }catch(err){ console.error('Erro ao salvar o estoque:', err); }
+      }
       showToast(selectedCatalogId || extraItemsData.length ? 'Venda adicionada. Estoque atualizado.' : 'Venda adicionada.');
     }
     try{ saveSales(sales); }catch(err){ console.error('Erro ao salvar vendas:', err); showToast('Venda guardada neste aparelho; não foi possível enviar ao servidor agora.'); }
