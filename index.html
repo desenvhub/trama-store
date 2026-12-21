@@ -10937,7 +10937,8 @@
     document.getElementById('btnNewSale').focus();
   });
 
-  btnSaveSale.addEventListener('click', ()=>{
+  btnSaveSale.addEventListener('click', ()=>{ try{ salvarVendaClick(); }catch(err){ console.error('Erro ao salvar a venda:', err); showToast('Não foi possível salvar a venda: ' + (err && err.message ? err.message : 'erro inesperado')); } });
+  function salvarVendaClick(){
     const customer = fCustomer.value.trim();
     let itemBase = fItem.value.trim().replace(/( \+\d+ peças?)+$/, '');
     const chosenSize = fSizeField.style.display !== 'none' ? fSize.value : autoSizeValue;
@@ -11022,8 +11023,7 @@
           if(ei.catalogId && ei.catalogSize) adjustCatalogStock(ei.catalogId, ei.catalogSize, -1);
         });
         if(selectedCatalogId || previousItems.length || extraItemsData.length){
-          saveCatalog(catalog);
-          renderCatalogAll();
+          try{ saveCatalog(catalog); renderCatalogAll(); }catch(err){ console.error('Erro ao salvar o estoque:', err); }
         }
         const novoAmountPaid = paid ? totalValue : Math.min(Number(sales[idx].amountPaid) || 0, totalValue);
         sales[idx] = { ...sales[idx], customer, item: displayItem, value: totalValue, payment, paymentOther, paid, date, dueDate, photo: currentPhotoData, catalogId: finalCatalogId, catalogSize: finalCatalogSize, items: extraItemsData.map(({originalCatalogId, ...rest}) => rest), amountPaid: novoAmountPaid };
@@ -11043,8 +11043,7 @@
         if(ei.catalogId && ei.catalogSize) adjustCatalogStock(ei.catalogId, ei.catalogSize, -1);
       });
       if(selectedCatalogId || extraItemsData.length){
-        saveCatalog(catalog);
-        renderCatalogAll();
+        try{ saveCatalog(catalog); renderCatalogAll(); }catch(err){ console.error('Erro ao salvar o estoque:', err); }
       }
       sales.push({
         id: uid(),
@@ -11064,7 +11063,7 @@
     resetForm();
     openSaleForm(false);
     renderAll();
-  });
+  }
 
   function startEdit(id){
     const sale = sales.find(s=>s.id === id);
@@ -12244,7 +12243,7 @@
     var updates = {};
     Object.keys(byId).forEach(function(key){
       var json = itemJson(byId[key]);
-      if(json !== null && json !== remoteCatalogJson[key]) updates[key] = byId[key];
+      if(json !== null && json !== remoteCatalogJson[key]) updates[key] = JSON.parse(json); /* Firebase recusa campos 'undefined' */
     });
     /* Exclusão é o único tipo de gravação que pode fazer peça sumir, então
        ela exige dupla confirmação: a peça precisa estar fora da lista sendo
@@ -12258,10 +12257,15 @@
     if(typeof navigator !== 'undefined' && navigator.onLine === false){
       showToast('Sem internet agora. A alteração está guardada e sobe sozinha quando a conexão voltar.');
     }
-    catalogRef.update(updates).catch(function(e){
+    try{
+      catalogRef.update(updates).catch(function(e){
+        console.error('Erro ao sincronizar catálogo:', e);
+        showToast('Não foi possível salvar no servidor. Verifique sua internet e tente novamente.');
+      });
+    }catch(e){
       console.error('Erro ao sincronizar catálogo:', e);
-      showToast('Não foi possível salvar no servidor. Verifique sua internet e tente novamente.');
-    });
+      showToast('Não foi possível enviar o catálogo ao servidor agora. A alteração ficou guardada neste aparelho.');
+    }
   }
   function saveCatalogLocalOnly(items){
     try{
