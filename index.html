@@ -3006,6 +3006,7 @@
           <div class="cg-chips" id="cgChips">
             <button type="button" class="cg-chip active" data-f="all">Todas</button>
             <button type="button" class="cg-chip" data-f="promo">Em promoção</button>
+            <button type="button" class="cg-chip" data-f="out">Sem estoque</button>
           </div>
           <span id="catalogListCount" hidden>0</span>
           <div class="cg-grid" id="cgGrid"></div>
@@ -15493,7 +15494,8 @@ let editingCatalogId = null;
   function renderCatalogGrid(){
     const grid = document.getElementById('cgGrid'); if(!grid) return;
     const q = document.getElementById('cgSearch').value.trim().toLowerCase();
-    const list = catalog.filter(p => catalogTotalQty(p) > 0)
+    /* "Sem estoque" mostra as peças zeradas; ao buscar pelo nome, elas também aparecem (para dar para corrigir o estoque) */
+    const list = catalog.filter(p => cgFilter === 'out' ? catalogTotalQty(p) <= 0 : (q ? true : catalogTotalQty(p) > 0))
       .filter(p => cgFilter !== 'promo' || (p.promo && Number(p.promoOriginal) > Number(p.price)))
       .filter(p => !q || [p.name, p.color, p.category, p.subcategory].join(' ').toLowerCase().includes(q))
       .sort((a,b)=> (b.createdAt||0) - (a.createdAt||0));
@@ -15503,7 +15505,8 @@ let editingCatalogId = null;
       const promo = !!(p.promo && Number(p.promoOriginal) > Number(p.price));
       const off = promo ? Math.round(100 - Number(p.price) / Number(p.promoOriginal) * 100) : 0;
       const cardPrice = p.priceCard != null && p.priceCard !== '' ? p.priceCard : p.price;
-      const sizes = (p.sizes || []).filter(z => Number(z.qty) > 0).map(z => '<span class="cg-size">' + escapeHtml(String(z.size)) + '</span>').join('');
+      const semEstoque = catalogTotalQty(p) <= 0;
+      const sizes = semEstoque ? '<span class="cg-size" style="background:#f3dcdc;color:#8a2b2b">Sem estoque</span>' : (p.sizes || []).filter(z => Number(z.qty) > 0).map(z => '<span class="cg-size">' + escapeHtml(String(z.size)) + '</span>').join('');
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'cg-card'; b.dataset.id = p.id;
       b.innerHTML = '<div class="cg-photo">' + (p.photo ? '' : photoIconSvg) + (promo && off > 0 ? '<span class="cg-tag">' + off + '% OFF</span>' : '') + '</div>'
